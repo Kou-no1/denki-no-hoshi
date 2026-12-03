@@ -1,6 +1,40 @@
 /* Application UI */
 (function main(){
  const {lessons,courses}=Curriculum, specs=Circuit.specs;
+ const Ruby = (function rubyTools(){
+ const pairs=`自由実験室:じゆうじっけんしつ 順方向電圧:じゅんほうこうでんあつ 低電圧回路:ていでんあつかいろ 無負荷電圧:むふかでんあつ 一次電圧:いちじでんあつ 二次電圧:にじでんあつ 回路実験:かいろじっけん 外部動画:がいぶどうが 管理設定:かんりせってい 研究記録:けんきゅうきろく 固定抵抗:こていていこう 公式教材:こうしききょうざい 公式手順:こうしきてじゅん 公式動画:こうしきどうが 高校物理:こうこうぶつり 使用状況:しようじょうきょう 時間変化:じかんへんか 自動街灯:じどうがいとう 自由研究:じゆうけんきゅう 実機操作:じっきそうさ 実験機能:じっけんきのう 実験記録:じっけんきろく 充電時間:じゅうでんじかん 充電電圧:じゅうでんでんあつ 消費電力:しょうひでんりょく 条件分岐:じょうけんぶんき 接続許可:せつぞくきょか 直接並列:ちょくせつへいれつ 点灯時間:てんとうじかん 点滅周期:てんめつしゅうき 電圧変化:でんあつへんか 内部抵抗:ないぶていこう 発電電力:はつでんでんりょく 保存設定:ほぞんせってい 方位磁針:ほういじしん 理想導線:りそうどうせん 異符号:いふごう 右端子:みぎたんし 左端子:ひだりたんし 家庭用:かていよう 過負荷:かふか 画面内:がめんない 回転数:かいてんすう 回転中:かいてんちゅう 回路図:かいろず 学習用:がくしゅうよう 乾電池:かんでんち 起電力:きでんりょく 計測値:けいそくち 検流計:けんりゅうけい 研究室:けんきゅうしつ 光電池:こうでんち 時定数:じていすう 実験室:じっけんしつ 実物風:じつぶつふう 受信中:じゅしんちゅう 周波数:しゅうはすう 消灯中:しょうとうちゅう 接続先:せつぞくさき 絶対値:ぜったいち 選択中:せんたくちゅう 相対値:そうたいち 蓄電器:ちくでんき 直接:ちょくせつ 転送後:てんそうご 点灯中:てんとうちゅう 電磁石:でんじしゃく 電流計:でんりゅうけい 豆電球:まめでんきゅう 発展例:はってんれい 発電機:はつでんき 発電量:はつでんりょう 保護者:ほごしゃ 満充電:まんじゅうでん 未対応:みたいおう 模式図:もしきず 理想化:りそうか 発明家:はつめいか 安全:あんぜん 以上:いじょう 以下:いか 未満:みまん 依存:いぞん 移動:いどう 一定:いってい 一般:いっぱん 一方:いっぽう 一覧:いちらん 印刷:いんさつ 引力:いんりょく 運動:うんどう 永久:えいきゅう 温度:おんど 化学:かがく 仮想:かそう 仮定:かてい 何度:なんど 回転:かいてん 回路:かいろ 確認:かくにん 角度:かくど 学年:がくねん 完了:かんりょう 簡易:かんい 観察:かんさつ 関係:かんけい 基準:きじゅん 機種:きしゅ 気温:きおん 記録:きろく 逆向:ぎゃくむ 距離:きょり 教材:きょうざい 極性:きょくせい 近似:きんじ 金属:きんぞく 計算:けいさん 警告:けいこく 結果:けっか 見直:みなお 現在:げんざい 固定:こてい 交換:こうかん 公式:こうしき 効率:こうりつ 合図:あいず 再生:さいせい 最初:さいしょ 削除:さくじょ 試料:しりょう 時間:じかん 磁場:じば 磁石:じしゃく 磁力:じりょく 自分:じぶん 実機:じっき 実験:じっけん 実行:じっこう 実物:じつぶつ 手回:てまわ 手動:しゅどう 種類:しゅるい 修理:しゅうり 終了:しゅうりょう 充電:じゅうでん 重力:じゅうりょく 消灯:しょうとう 省略:しょうりゃく 紹介:しょうかい 場合:ばあい 場所:ばしょ 条件:じょうけん 状態:じょうたい 成功:せいこう 正負:せいふ 接続:せつぞく 設定:せってい 絶対:ぜったい 先生:せんせい 選択:せんたく 想定:そうてい 装置:そうち 測定:そくてい 速度:そくど 他方:たほう 対応:たいおう 端子:たんし 蓄電:ちくでん 直流:ちょくりゅう 直列:ちょくれつ 追加:ついか 停止:ていし 鉄心:てっしん 転送:てんそう 点灯:てんとう 点滅:てんめつ 電圧:でんあつ 電荷:でんか 電気:でんき 電場:でんば 電線:でんせん 電池:でんち 電流:でんりゅう 電力:でんりょく 途中:とちゅう 動画:どうが 導線:どうせん 導体:どうたい 入門:にゅうもん 入力:にゅうりょく 任意:にんい 拍手:はくしゅ 発見:はっけん 発光:はっこう 発生:はっせい 発電:はつでん 発明:はつめい 半分:はんぶん 反応:はんのう 反対:はんたい 反転:はんてん 比較:ひかく 比例:ひれい 必要:ひつよう 表示:ひょうじ 負荷:ふか 部品:ぶひん 並列:へいれつ 別々:べつべつ 変化:へんか 変換:へんかん 片側:かたがわ 保存:ほぞん 放電:ほうでん 本物:ほんもの 無限:むげん 名前:なまえ 命令:めいれい 面積:めんせき 目安:めやす 目標:もくひょう 様子:ようす 理解:りかい 両端:りょうたん 両方:りょうほう 学習:がくしゅう 準備:じゅんび 研究:けんきゅう 利用:りよう 高校:こうこう 中学:ちゅうがく 物理:ぶつり 電磁気:でんじき 磁界:じかい 法則:ほうそく 抵抗器:ていこうき 抵抗値:ていこうち 抵抗:ていこう 交流:こうりゅう 画面:がめん 理想:りそう 倍率:ばいりつ 単位:たんい 正解:せいかい 達成:たっせい 称号:しょうごう 獲得:かくとく 進捗:しんちょく 教師:きょうし 解答:かいとう 問題:もんだい 予想:よそう 説明:せつめい 解説:かいせつ 記入:きにゅう 番号:ばんごう 実施:じっし 日付:ひづけ 氏名:しめい 授業:じゅぎょう 児童:じどう 選択肢:せんたくし 一括:いっかつ 共有:きょうゆう 出力:しゅつりょく 画像:がぞう 図鑑:ずかん 書込:かきこ 接続中:せつぞくちゅう 開始:かいし 停止:ていし 学校:がっこう 低電圧:ていでんあつ 計測:けいそく 磁極:じきょく 電源:でんげん 電気量:でんきりょう 電力量:でんりょくりょう 数値:すうち 容量:ようりょう 周期:しゅうき 連続:れんぞく 発熱:はつねつ 閾値:いきち 最大:さいだい 最小:さいしょう 自動:じどう 手順:てじゅん 変数:へんすう 速:はや 暗:くら 一:いち 右:みぎ 押:お 音:おと 下:した 何:なに 回:かい 開:ひら 外:はず 学:まな 乾:かわ 巻:ま 丸:まる 気:き 起:お 逆:ぎゃく 強:つよ 極:きょく 繰:く 結:むす 件:けん 見:み 個:こ 後:あと 光:ひかり 向:む 好:す 考:かんが 高:たか 込:こ 今:いま 左:ひだり 作:つく 算:ざん 残:のこ 使:つか 試:ため 次:つぎ 弱:よわ 取:と 手:て 出:だ 順:じゅん 書:か 小:ちい 消:け 数:かず 青:あお 切:き 選:えら 前:まえ 組:く 増:ふ 側:がわ 足:た 速:はや 待:ま 替:か 代:か 大:おお 短:みじか 値:あたい 置:お 蓄:たくわ 調:しら 長:なが 通:とお 鉄:てつ 貼:は 伝:つた 答:こた 同:おな 道:みち 読:よ 届:とど 入:い 比:くら 必:かなら 表:あらわ 秒:びょう 付:つ 分:ふん 閉:と 変:か 返:かえ 方:かた 本:ほん 明:あか 木:き 戻:もど 約:やく 欄:らん 立:た 流:なが 輪:わ 例:れい 半:はん 正:ただ 負:まけ 回数:かいすう 赤:あか 黄:き 白:しろ 黒:くろ 近:ちか 遠:とお 多:おお 少:すく 低:ひく 星:ほし 級:きゅう 段:だん 位:い 全:ぜん 最:さい 体:たい 名:な 地:ち 点:てん 中:ちゅう 先:さき 対:たい 機:き 号:ごう 線:せん 量:りょう 倍:ばい 度:ど 表:ひょう 問:もん 数学:すうがく 理科:りか 電磁誘導:でんじゆうどう 電子:でんし 静電気:せいでんき 電気力:でんきりょく 電気抵抗:でんきていこう 加熱:かねつ 有効利用:ゆうこうりよう 簡単:かんたん 複数:ふくすう 正常:せいじょう 反対側:はんたいがわ 方向:ほうこう 適切:てきせつ 危険:きけん 不要:ふよう 必ず:かならず 短絡:たんらく 資料:しりょう 一緒:いっしょ 練習:れんしゅう 初期値:しょきち 初:はじ 読書:どくしょ 時:とき`;
+ const dict=Object.fromEntries(pairs.split(/\s+/).map(p=>p.split(":")));
+ const keys=Object.keys(dict).filter(k=>/^\p{Script=Han}+$/u.test(k)).sort((a,b)=>b.length-a.length);
+ const pattern=new RegExp(keys.join("|"),"gu");
+ const context=(word,offset,s)=>{
+  const after=s.slice(offset+word.length),before=s.slice(0,offset);
+  if(word==="回"&&/^[すさしせそ]/.test(after))return "まわ";
+  if(word==="光"&&/^[るらりっれ]/.test(after))return "ひか";
+  if(word==="一"&&after.startsWith("つ"))return "ひと";
+  if(word==="小"&&/^\d/.test(after))return "しょう";
+  if(word==="何"&&after.startsWith("の"))return "なん";
+  if(word==="入"&&!/^[れりらるっ]/.test(after))return "いり";
+  if(word==="切"&&!/^[れりらるっ]/.test(after))return "きり";
+  if(word==="表"&&after.startsWith("す"))return "あらわ";
+  if(word==="消"&&after.startsWith("え"))return "き";
+  if(word==="代"&&after.startsWith("わ"))return "か";
+  if(word==="書"&&after.startsWith("き"))return "か";
+  if(word==="後"&&/[転送実験充電]$/.test(before))return "ご";
+  if(word==="数"&&after.startsWith("値"))return "すう";
+  if(word==="外"&&after.startsWith("の"))return "そと";
+  return dict[word];
+ };
+ const decorateText=(s,mode="html")=>String(s).replace(pattern,(w,offset,all)=>{const y=context(w,offset,all);return mode==="plain"?`${w}（${y}）`:mode==="kana"?y:`<ruby>${w}<rp>（</rp><rt>${y}</rt><rp>）</rp></ruby>`});
+ function decorate(html){
+  const tokens=String(html).match(/<!--[\s\S]*?-->|<\/?[A-Za-z][\w:-]*(?:\s+(?:[^"'<>]|"[^"]*"|'[^']*')*)?\s*\/?>|[^<]+|</g)||[];
+  let skip=0,option=0;
+  return tokens.map(t=>{
+   if(t[0]==="<"&&t.length>1){const m=t.match(/^<(\/?)([\w:-]+)/),tag=m?.[2]?.toLowerCase();if(["svg","pre","textarea","script","style","ruby"].includes(tag))skip=Math.max(0,skip+(m[1]?-1:1));if(tag==="option")option=Math.max(0,option+(m[1]?-1:1));return t;}
+   return skip?t:decorateText(t,option?"plain":"html");
+  }).join("");
+ }
+ return {decorate,decorateText,dict};
+})();
  const labTargets={"5-1":"巻き数を120回以上にする","5-2":"電流を0.7A以上にする","5-3":"電流の向きを−1にして極を逆にする","6-1":"120回/分以上で回す","6-2":"光の強さを80%以上にする","6-3":"充電または放電の時間を4秒以上にする","6-4":"蓄えるエネルギーを5J以上にして比較する","m-6":"電力を6W以上にする","m-7":"電流(A)÷距離(cm)を1以上にする","m-8":"速さの絶対値を5以上にする","m-9":"周波数を3Hz以上にする","h-1":"2つの電荷を異符号にして引力を観察する","h-2":"電場を1000V/m以上にする","h-3":"面積(cm²)÷距離(mm)を30以上にする","h-4":"時定数を2秒以上にする","h-5":"周波数を48〜52Hzにする","h-6":"二次電圧を一次電圧の2倍以上にする","h-7":"速度と磁場の角度を0°にする"}, embeddedVideos={"light":["6nWwnq8aYh8","ナイトライトの紹介"],"temp":["mrHn8eZ9eqg","温度センサー"],"sound":["R27sgiMcjYg","拍手でライト（発展例）"],"button":["7JNEF01WR4w","micro:bitの入門"],"blink":["7JNEF01WR4w","micro:bitの入門"]};
  const $=s=>document.querySelector(s), app=$("#app");
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -10,10 +44,14 @@
  const write=(k,v)=>{try{localStorage.setItem("denki-v1:"+k,JSON.stringify(v));return true}catch{return false}};
  let completed=read("completed",{}), albums=read("albums",[]), course=null,lesson=null,parts=[],wires=[],selected=null,pending=null,schematic=false,boardMode="wire",labState={},observations=[],pred=null,quiz=null,feedback="",hint=false,serialPort=null,serialReader=null,serialActive=false,blinkStart=0,blinkTimer=null,progState={},undoStack=[],drag=null;
  const isSchool=()=>course?.startsWith("g");
+ const rubyEnabled=()=>!course||course==="free"||course==="code"||isSchool();
+ const annotate=html=>rubyEnabled()?Ruby.decorate(html):html;
+ const rubyText=t=>rubyEnabled()?Ruby.decorateText(t):t;
+ const kana=t=>rubyEnabled()?Ruby.decorateText(t,"kana"):t;
  const courseInfo=()=>courses.find(c=>c[0]===course);
  const homeLink=()=>'<button class="back" data-action="home">← コース一覧</button>';
  const icon={battery:"🔋",bulb:"💡",motor:"⚙",switch:"⌁",resistor:"▤",led:"◈",ammeter:"Ⓐ",voltmeter:"Ⓥ",conductor:"▣",coil:"🧲"};
- function setPage(html){app.innerHTML=html;window.scrollTo(0,0)}
+ function setPage(html){app.innerHTML=annotate(html);window.scrollTo(0,0)}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
  function resetNav(){stopBlink();closeSerial();lesson=null;selected=null;pending=null;feedback=""}
  function home(){
@@ -37,7 +75,7 @@
  function free(){begin({id:"free",course:"free",kind:"board",title:"自由実験室",desc:"部品を追加し、端子を2つ選んでつなごう。回路を保存して発明アルバムに残そう。",parts:[{id:"b",type:"battery",x:100,y:100,value:3},{id:"l",type:"bulb",x:355,y:100,value:10}],wires:[]})}
  function footer(){
   if(lesson.id==="free")return "";
-  return `<section class="reflection"><h2>実験して、考えよう</h2><p>${lesson.question}</p><div class="choices">${lesson.options.map((q,i)=>`<button class="choice ${quiz===i?"chosen":""}" data-quiz="${i}" aria-pressed="${quiz===i}">${String.fromCharCode(65+i)}. ${esc(q)}</button>`).join("")}</div><label for="memo">実験メモ（任意）</label><textarea id="memo" rows="2" placeholder="気づいたことを書こう">${esc(pred??"")}</textarea><div class="actions"><button class="primary" data-action="check">ミッションクリアを確認</button><button class="secondary" data-action="hint">ヒント ${hint?"▲":"▼"}</button></div>${hint?`<p class="hint">${esc(lesson.hint)}</p>`:""}<p role="status" class="feedback">${esc(feedback)}</p>${completed[lesson.id]?'<button class="secondary" data-action="next">次のミッションへ →</button>':""}</section>`;
+  return `<section class="reflection"><h2>実験して、考えよう</h2><p>${lesson.question}</p><div class="choices">${lesson.options.map((q,i)=>`<button class="choice ${quiz===i?"chosen":""}" data-quiz="${i}" aria-pressed="${quiz===i}">${String.fromCharCode(65+i)}. ${esc(q)}</button>`).join("")}</div><label for="memo">実験メモ（任意）</label><textarea id="memo" rows="2" placeholder="きづいたことを かこう">${esc(pred??"")}</textarea><div class="actions"><button class="primary" data-action="check">ミッションクリアを確認</button><button class="secondary" data-action="hint">ヒント ${hint?"▲":"▼"}</button></div>${hint?`<p class="hint">${esc(lesson.hint)}</p>`:""}<p role="status" class="feedback">${esc(feedback)}</p>${completed[lesson.id]?'<button class="secondary" data-action="next">次のミッションへ →</button>':""}</section>`;
  }
  function renderLesson(){
   const focus=document.activeElement?.dataset?.keep;
@@ -64,7 +102,7 @@
    case "conductor":svg=lead+`<rect x="-26" y="-13" width="52" height="26" rx="3" fill="${p.value?"#b6c4c9":"#d3aa7d"}" stroke="#7f8990"/>`;break;
    case "coil":svg=lead+'<path class="partline" d="M-26 0q5-22 10 0t10 0t10 0t10 0t10 0"/>';break;
   }
-  return `<g class="component ${selected===p.id?"selected":""}" transform="translate(${p.x} ${p.y})" data-part="${p.id}" role="button" tabindex="0" aria-label="${lab}を選択"><rect class="hit" x="-38" y="-34" width="76" height="68" rx="7"/>${svg}<text text-anchor="middle" y="43" class="partlabel">${lab}</text>${(!isSchool()||p.type==="battery"||p.type==="ammeter"||p.type==="voltmeter")?`<text text-anchor="middle" y="58" class="partvalue">${p.type==="battery"?num(p.value)+"V":p.type==="ammeter"?num(Math.abs(result.current),3)+"A":p.type==="voltmeter"?num(Math.abs(result.voltage))+"V":p.type==="resistor"?num(p.value)+"Ω":""}</text>`:""}</g>${["a","b"].map((t,i)=>`<g data-terminal="${p.id}:${t}" role="button" tabindex="0" aria-label="${lab} ${t==="a"?"左":"右"}端子" transform="translate(${p.x+(i?b:a)} ${p.y})"><circle r="16" fill="transparent"/><circle r="7" class="terminal ${pending===p.id+":"+t?"pending":""}"/><circle r="2.5" fill="#fff"/></g>`).join("")}`;
+  return `<g class="component ${selected===p.id?"selected":""}" transform="translate(${p.x} ${p.y})" data-part="${p.id}" role="button" tabindex="0" aria-label="${lab}を選択"><rect class="hit" x="-38" y="-34" width="76" height="68" rx="7"/>${svg}<text text-anchor="middle" y="43" class="partlabel">${esc(rubyEnabled()?Ruby.decorateText(lab,"kana"):lab)}</text>${(!isSchool()||p.type==="battery"||p.type==="ammeter"||p.type==="voltmeter")?`<text text-anchor="middle" y="58" class="partvalue">${p.type==="battery"?num(p.value)+"V":p.type==="ammeter"?num(Math.abs(result.current),3)+"A":p.type==="voltmeter"?num(Math.abs(result.voltage))+"V":p.type==="resistor"?num(p.value)+"Ω":""}</text>`:""}</g>${["a","b"].map((t,i)=>`<g data-terminal="${p.id}:${t}" role="button" tabindex="0" aria-label="${lab} ${t==="a"?"左":"右"}端子" transform="translate(${p.x+(i?b:a)} ${p.y})"><circle r="16" fill="transparent"/><circle r="7" class="terminal ${pending===p.id+":"+t?"pending":""}"/><circle r="2.5" fill="#fff"/></g>`).join("")}`;
  }
  function palette(){return course==="g3"?["battery","bulb","switch","conductor"]:course==="g4"?["battery","bulb","motor","switch","ammeter"]:Object.keys(specs)}
  function boardHTML(){
@@ -78,7 +116,7 @@
   const X=x=>36+Math.min(x,12)/12*310,Y=y=>150-Math.min(y,max)/max*118;
   return `<section class="graph-panel"><h3>電圧と電流の関係（抵抗器）</h3><svg viewBox="0 0 370 184" class="graph"><path d="M36 15V150H346" class="axis"/><path d="M36 150L346 ${Y(12/r.value)}" stroke="#287a99" stroke-width="3"/><circle cx="${X(v)}" cy="${Y(i)}" r="6" fill="#e3a64b"/><text x="36" y="12">電流 A</text><text x="302" y="178">電圧 V</text><text x="5" y="33">${num(max,2)}</text><text x="30" y="164">0</text><text x="333" y="164">12</text></svg><p>現在：${num(v)}V、${num(i,3)}A　I = V ÷ R</p></section>`;
  }
- function updateWorkspace(){const node=$("#workspace");if(!node)return;node.innerHTML=lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML();if(lesson.kind==="program")updateProgram()}
+ function updateWorkspace(){const node=$("#workspace");if(!node)return;node.innerHTML=annotate(lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML());if(lesson.kind==="program")updateProgram()}
  function connected(a,b){const stack=[a],seen=new Set();while(stack.length){const x=stack.pop();if(x===b)return true;if(seen.has(x))continue;seen.add(x);for(const [s,t] of wires){if(s===x)stack.push(t);if(t===x)stack.push(s)}}return false}
  function across(a,b){return connected(a+":a",b+":a")&&connected(a+":b",b+":b")||connected(a+":a",b+":b")&&connected(a+":b",b+":a")}
  function boardGoal(){
@@ -100,7 +138,7 @@
  }
  function graph(g){
   const pts=g.points, xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(0,...ys),maxY=Math.max(.0001,...ys),X=x=>48+(x-minX)/(maxX-minX||1)*308,Y=y=>168-(y-minY)/(maxY-minY||1)*140;
-  return `<div class="graph-panel"><h3>${g.label}</h3><svg class="graph" viewBox="0 0 380 209"><path d="M48 18V168H356" class="axis"/>${[0,.25,.5,.75,1].map(t=>`<path d="M48 ${Y(minY+(maxY-minY)*t)}H356" stroke="#cbd5d7" stroke-dasharray="3 4"/><text x="41" y="${Y(minY+(maxY-minY)*t)+4}" text-anchor="end">${num(minY+(maxY-minY)*t,2)}</text>`).join("")}<path d="${pts.map(([x,y],i)=>`${i?"L":"M"}${X(x)} ${Y(y)}`).join(" ")}" stroke="#287a99" stroke-width="2.5" fill="none"/><text x="7" y="11">${g.y}</text><text x="356" y="202" text-anchor="end">${g.x}</text><text x="48" y="184">${num(minX)}</text><text x="356" y="184" text-anchor="end">${num(maxX)}</text></svg></div>`;
+  return `<div class="graph-panel"><h3>${g.label}</h3><svg class="graph" viewBox="0 0 380 209"><path d="M48 18V168H356" class="axis"/>${[0,.25,.5,.75,1].map(t=>`<path d="M48 ${Y(minY+(maxY-minY)*t)}H356" stroke="#cbd5d7" stroke-dasharray="3 4"/><text x="41" y="${Y(minY+(maxY-minY)*t)+4}" text-anchor="end">${num(minY+(maxY-minY)*t,2)}</text>`).join("")}<path d="${pts.map(([x,y],i)=>`${i?"L":"M"}${X(x)} ${Y(y)}`).join(" ")}" stroke="#287a99" stroke-width="2.5" fill="none"/><text x="7" y="11">${esc(kana(g.y))}</text><text x="356" y="202" text-anchor="end">${esc(kana(g.x))}</text><text x="48" y="184">${num(minX)}</text><text x="356" y="184" text-anchor="end">${num(maxX)}</text></svg></div>`;
  }
  function labArt(kind,z){
   const s=labState,ratio=Math.max(0,Math.min(1,z.ratio??0));let body="";
@@ -137,7 +175,7 @@
  }
  function updateProgram(){
   if(lesson?.kind!=="program")return;
-  const on=programOn();app.querySelectorAll(".micro-led").forEach(e=>e.setAttribute("fill",on?"#f75c5c":"#4c5358"));if($("#program-status"))$("#program-status").textContent=on?"● LED 点灯":"○ LED 消灯";
+  const on=programOn();app.querySelectorAll(".micro-led").forEach(e=>e.setAttribute("fill",on?"#f75c5c":"#4c5358"));if($("#program-status"))$("#program-status").innerHTML=rubyText(on?"● LED 点灯":"○ LED 消灯");
   if($("#sensorout"))$("#sensorout").textContent=progState.sensor;if($("#sensor"))$("#sensor").value=progState.sensor;if($("#threshold-out"))$("#threshold-out").textContent=progState.threshold;if($("#delay-out"))$("#delay-out").textContent=progState.delay+"ms";if($("#code"))$("#code").textContent=codeText();
  }
  function programGoal(){const p=lesson.program,s=progState;return p==="blink"?s.enabled:p==="button"?programOn(1)&&!programOn(0):p==="light"?programOn(0)&&!programOn(255):p==="temp"?!programOn(15)&&programOn(40):!programOn(10)&&programOn(240)}
@@ -154,16 +192,16 @@
   }catch(e){if(lesson===activeLesson)notify("USB接続できませんでした。接続許可とMakeCodeの使用状況を確認してください。")}
   finally{await closeSerial();if(lesson===activeLesson)updateWorkspace()}
  }
- function notify(msg){const node=$("#toast");node.textContent=msg;node.classList.add("show");clearTimeout(notify.timer);notify.timer=setTimeout(()=>node.classList.remove("show"),4500)}
+ function notify(msg){const node=$("#toast");node.innerHTML=rubyText(esc(msg));node.classList.add("show");clearTimeout(notify.timer);notify.timer=setTimeout(()=>node.classList.remove("show"),4500)}
  function album(){
   resetNav();course=null;setPage(`${homeLink()}<header class="lesson-head"><h1>発明アルバム</h1><p>このブラウザに保存した回路</p></header>${albums.length?albums.map((a,i)=>`<div class="album-row"><span><b>${esc(a.name)}</b><small>${esc(a.date)}・${a.parts.length}部品</small></span><button class="secondary" data-album="${i}">開く</button><button class="danger" data-delete-album="${i}">削除</button></div>`).join(""):"<p>まだ回路がないよ。実験室で保存しよう。</p>"}`);
  }
- function save(){const name=prompt("回路の名前",lesson.title);if(!name?.trim())return;const a={name:name.trim().slice(0,60),date:new Date().toLocaleDateString("ja-JP"),parts:clone(parts),wires:clone(wires)};const next=[a,...albums].slice(0,80);if(write("albums",next)){albums=next;notify("発明アルバムに保存したよ！")}else notify("保存できません。ブラウザの保存設定を確認してください。")}
+ function save(){const name=prompt(rubyEnabled()?"かいろの なまえ":"回路の名前",lesson.title);if(!name?.trim())return;const a={name:name.trim().slice(0,60),date:new Date().toLocaleDateString("ja-JP"),parts:clone(parts),wires:clone(wires)};const next=[a,...albums].slice(0,80);if(write("albums",next)){albums=next;notify("発明アルバムに保存したよ！")}else notify("保存できません。ブラウザの保存設定を確認してください。")}
  function check(){const ok=lesson.kind==="board"?boardGoal():lesson.kind==="lab"?Experiments[lesson.experiment].goal(labState):programGoal();if(!ok)feedback="まだ実験の目標に届いていないよ。ヒントを見て条件を見直そう。";else if(quiz!==lesson.answer)feedback="実験は成功！ 理解チェックの答えも考えてみよう。";else {completed[lesson.id]={date:new Date().toISOString(),memo:pred??""};write("completed",completed);feedback="🎉 ミッションクリア！ 研究記録に追加したよ。"}refreshFooter()}
- function refreshFooter(){const r=$(".reflection");if(r)r.outerHTML=footer()}
+ function refreshFooter(){const r=$(".reflection");if(r)r.outerHTML=annotate(footer())}
  function action(name){
   switch(name){
-   case "print":window.print();break;case "video":{const v=embeddedVideos[lesson.program];const target=$("#video-container");if(v&&target)target.innerHTML=`<iframe title="${esc(v[1])}" src="https://www.youtube-nocookie.com/embed/${v[0]}?cc_load_policy=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px"></iframe><p class="tiny">再生できない場合は下の公式教材リンクから見よう。</p>`;break;}case "home":home();break;case "back":course==="free"?home():coursePage(course);break;case "free":free();break;case "album":album();break;
+   case "print":window.print();break;case "video":{const v=embeddedVideos[lesson.program];const target=$("#video-container");if(v&&target)target.innerHTML=annotate(`<iframe title="${esc(v[1])}" src="https://www.youtube-nocookie.com/embed/${v[0]}?cc_load_policy=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px"></iframe><p class="tiny">再生できない場合は下の公式教材リンクから見よう。</p>`);break;}case "home":home();break;case "back":course==="free"?home():coursePage(course);break;case "free":free();break;case "album":album();break;
    case "real":schematic=false;updateWorkspace();break;case "schematic":schematic=true;updateWorkspace();break;
    case "undo":{const a=undoStack.pop();if(a){parts=a.parts;wires=a.wires;selected=null;pending=null;updateWorkspace()}break}
    case "reset":begin(lesson);break;case "save":save();break;
@@ -172,8 +210,8 @@
    case "move":boardMode=boardMode==="move"?"wire":"move";pending=null;updateWorkspace();break;
    case "hint":hint=!hint;refreshFooter();break;case "check":check();break;
    case "next":{const ls=lessons.filter(l=>l.course===course),next=ls[ls.findIndex(l=>l.id===lesson.id)+1];next?begin(next):coursePage(course);break}
-   case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();$("#observations").innerHTML=observationHTML();break}
-   case "clear-record":observations=[];$("#observations").innerHTML=observationHTML();break;
+   case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();$("#observations").innerHTML=annotate(observationHTML());break}
+   case "clear-record":observations=[];$("#observations").innerHTML=annotate(observationHTML());break;
    case "blink":progState.enabled=!progState.enabled;blinkStart=Date.now();stopBlink();if(progState.enabled)blinkTimer=setInterval(updateProgram,60);updateWorkspace();break;
    case "button-a":if(lesson.program==="button"){progState.sensor=progState.sensor?0:1;updateProgram()}break;
    case "copy-code":if(navigator.clipboard)navigator.clipboard.writeText(codeText()).then(()=>notify("コードをコピーしたよ！"),()=>notify("コード欄から手動でコピーしてね。"));else notify("コード欄から手動でコピーしてね。");break;
@@ -185,7 +223,7 @@
   const d=t.dataset;
   if(d.action){action(d.action);return}if(d.course){coursePage(d.course);return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
-  if(d.deleteAlbum!==undefined){if(confirm("この回路を削除しますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}}return}
+  if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
   if(d.add){if(parts.length>=16){notify("部品は16個までだよ。");return}checkpoint();const type=d.add,id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spots=[];for(let y=60;y<=245;y+=92)for(let x=65;x<=420;x+=115)spots.push([x,y]);const [x,y]=spots.find(([x,y])=>parts.every(p=>Math.abs(p.x-x)>90||Math.abs(p.y-y)>70))??[240,155];parts.push({id,type,x,y,value:specs[type].value,closed:false});selected=id;pending=null;updateWorkspace();return}
   if(d.terminal){const key=d.terminal;if(!pending||pending===key){pending=pending===key?null:key}else{if(!wires.some(([a,b])=>a===pending&&b===key||b===pending&&a===key)){checkpoint();wires.push([pending,key])}pending=null}boardMode="wire";updateWorkspace();return}
@@ -196,7 +234,7 @@
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
   const t=e.target;if(t.id==="memo"){pred=t.value;return}
-  if(t.dataset.lab){labState[t.dataset.lab]=+t.value;const ex=Experiments[lesson.experiment],c=ex.controls.find(c=>c.key===t.dataset.lab);$("#out-"+c.key).textContent=(c.key==="mode"?(+t.value?"放電":"充電"):t.value)+" "+c.unit;$("#lab-result").innerHTML=labResult(ex,ex.calc(labState));return}
+  if(t.dataset.lab){labState[t.dataset.lab]=+t.value;const ex=Experiments[lesson.experiment],c=ex.controls.find(c=>c.key===t.dataset.lab);$("#out-"+c.key).innerHTML=rubyText((c.key==="mode"?(+t.value?"放電":"充電"):t.value)+" "+c.unit);$("#lab-result").innerHTML=annotate(labResult(ex,ex.calc(labState)));return}
   if(["sensor","threshold","delay"].includes(t.id)){progState[t.id]=+t.value;updateProgram();return}
   if(t.id==="partvalue"){const p=parts.find(p=>p.id===selected);if(p){if(!t.dataset.started){checkpoint();t.dataset.started="1"}p.value=+t.value;const output=t.closest("label").querySelector("output");output.textContent=t.value+" "+specs[p.type].unit}}
  });
