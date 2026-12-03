@@ -160,7 +160,7 @@
  }
  function begin(l){
   stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";observations=[];quiz=null;pred=null;hint=false;undoStack=[];
-  if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires)}
+  if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires);if(["3-4","3-5"].includes(l.id))selected=parts.find(p=>p.type==="conductor")?.id??null}
   if(l.kind==="lab")labState=Object.fromEntries(Experiments[l.experiment].controls.map(c=>[c.key,c.start]));
   if(l.kind==="program"){const s=l.program;progState={sensor:s==="temp"?20:s==="button"?0:120,threshold:s==="temp"?28:100,op:s==="light"?">":"<",delay:600,enabled:false}}
   renderLesson();
@@ -245,6 +245,7 @@
   const X=x=>36+Math.min(x,12)/12*310,Y=y=>150-Math.min(y,max)/max*118;
   return `<section class="graph-panel"><h3>電圧と電流の関係（抵抗器）</h3><svg viewBox="0 0 370 184" class="graph"><path d="M36 15V150H346" class="axis"/><path d="M36 150L346 ${Y(12/r.value)}" stroke="#287a99" stroke-width="3"/><circle cx="${X(v)}" cy="${Y(i)}" r="6" fill="#e3a64b"/><text x="36" y="12">電流 A</text><text x="302" y="178">電圧 V</text><text x="5" y="33">${num(max,2)}</text><text x="30" y="164">0</text><text x="333" y="164">12</text></svg><p>現在：${num(v)}V、${num(i,3)}A　I = V ÷ R</p></section>`;
  }
+ function showInspector(){const panel=$("#workspace")?.querySelector?.(".circuit-sidebar"),ins=panel?.querySelector?.(".inspector");if(!panel||!ins||!panel.clientHeight||panel.scrollHeight<=panel.clientHeight)return;const p=panel.getBoundingClientRect(),r=ins.getBoundingClientRect();if(r.top<p.top+8||r.top>p.bottom-100)panel.scrollTop+=r.top-p.top-10}
  function updateWorkspace(){const node=$("#workspace");if(!node)return;const panel=node.querySelector?.(".circuit-sidebar"),scroll=panel?.scrollTop||0;const openLists=panel?[...panel.querySelectorAll("details[open]")].map(d=>d.classList.contains("part-list")?"part-list":"wire-list"):[];node.innerHTML=annotate(lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML());const next=node.querySelector?.(".circuit-sidebar");if(next){for(const name of openLists){const el=next.querySelector("."+name);if(el)el.open=true}next.scrollTop=scroll}if(lesson.kind==="program")updateProgram()}
  function connected(a,b){const stack=[a],seen=new Set();while(stack.length){const x=stack.pop();if(x===b)return true;if(seen.has(x))continue;seen.add(x);for(const [s,t] of wires){if(s===x)stack.push(t);if(t===x)stack.push(s)}}return false}
  function across(a,b){return connected(a+":a",b+":a")&&connected(a+":b",b+":b")||connected(a+":a",b+":b")&&connected(a+":b",b+":a")}
@@ -361,10 +362,10 @@
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
-  if(d.add){if(parts.length>=16){notify("部品は16個までだよ。");return}checkpoint();const type=d.add,id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spots=[];for(let y=60;y<=245;y+=92)for(let x=65;x<=420;x+=115)spots.push([x,y]);const [x,y]=spots.find(([x,y])=>parts.every(p=>Math.abs(p.x-x)>90||Math.abs(p.y-y)>70))??[240,155];parts.push({id,type,x,y,value:specs[type].value,closed:false});selected=id;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace();return}
+  if(d.add){if(parts.length>=16){notify("部品は16個までだよ。");return}checkpoint();const type=d.add,id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spots=[];for(let y=60;y<=245;y+=92)for(let x=65;x<=420;x+=115)spots.push([x,y]);const [x,y]=spots.find(([x,y])=>parts.every(p=>Math.abs(p.x-x)>90||Math.abs(p.y-y)>70))??[240,155];parts.push({id,type,x,y,value:specs[type].value,closed:false});selected=id;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace();showInspector();return}
   if(d.terminal){const key=d.terminal;wireSelected=null;wireEditing=false;selected=null;if(!pending||pending===key){pending=pending===key?null:key;wirePoints=[]}else{if(!wires.some(([a,b])=>a===pending&&b===key||b===pending&&a===key)){checkpoint();wires.push([pending,key,{style:wireStyle,points:clone(wirePoints)}])}pending=null;wirePoints=[]}boardMode="wire";updateWorkspace();return}
   if(d.wire!==undefined){if(Date.now()<ignoreWireClickUntil)return;wireSelected=+d.wire;wireEditing=false;selected=null;pending=null;wirePoints=[];boardMode="wire";updateWorkspace();return}
-  if(d.part){selected=d.part;pending=null;wirePoints=[];wireSelected=null;wireEditing=false;updateWorkspace();return}
+  if(d.part){selected=d.part;pending=null;wirePoints=[];wireSelected=null;wireEditing=false;updateWorkspace();showInspector();return}
   if(d.boardBg&&pending){const p=pointAt(e);if(p&&wirePoints.length<12&&!parts.some(x=>Routing.inside(p,Routing.obstacle(x)))){wirePoints.push(p);updateWorkspace()}return}
   if(d.boardBg&&wireEditing&&wireSelected!==null){const p=pointAt(e);if(p&&!parts.some(x=>Routing.inside(p,Routing.obstacle(x)))){checkpoint();addWirePoint(wireSelected,p);updateWorkspace()}return}
   if(d.boardBg&&wireSelected!==null){wireSelected=null;wireEditing=false;updateWorkspace();return}
