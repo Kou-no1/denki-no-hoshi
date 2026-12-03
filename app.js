@@ -25,7 +25,7 @@
    return svg(line(p)+dots(p)+battery(100,46)+bulb(100,16,"switch-cycle")+`<g transform="translate(39 31)"><rect x="-3" y="-10" width="6" height="20" fill="#f8fbf8"/><circle cy="-9" r="2.8" fill="#718996"/><circle cy="9" r="2.8" fill="#718996"/><path class="preview-switch" d="M0 9L-12-7" stroke="#ad6648" stroke-width="2.5" stroke-linecap="round"/></g>`);
   }
   if(id==="g4"){
-   const p="M25 16H175V46H25Z";return svg(line(p)+dots(p)+battery(73,46)+battery(112,46)+motor(100,16));
+   const p="M25 16H175V46H25Z";return svg(line(p)+`<path d="${p}" class="preview-flow always"/>`+battery(73,46)+battery(112,46)+motor(100,16));
   }
   if(id==="g5")return svg(coil(100,22));
   if(id==="g6"){
@@ -34,7 +34,7 @@
   if(id==="code")return svg(`<rect x="15" y="9" width="67" height="43" rx="7" fill="#e4efee" stroke="#87b5b6"/><circle cx="34" cy="30" r="10" fill="#f3c86a" class="preview-sensor"/><path d="M47 30H65m-6-5 6 5-6 5" stroke="#5e8a98" stroke-width="2" fill="none"/><path d="M85 30H112" class="preview-line"/><path d="M85 30H112" class="preview-flow always"/><rect x="120" y="5" width="65" height="51" rx="7" fill="#2e434e"/>${Array.from({length:25},(_,i)=>`<rect x="${132+i%5*8.5}" y="${11+Math.floor(i/5)*8.5}" width="5.5" height="5.5" rx="1" fill="#54636c" class="${[1,3,5,6,7,8,9,11,12,13,17].includes(i)?"preview-led":""}"/>`).join("")}`);
   if(id==="mid")return svg(`<g transform="translate(18 8)"><path d="M0 43H78M8 51V0" class="preview-axis"/><path d="M8 43L72 7" stroke="#478ba5" stroke-width="2" fill="none"/><circle cx="8" cy="43" r="4" fill="#dd9b43" class="preview-graph-dot"/></g><g transform="translate(143 31)"><path d="M-24 13A27 27 0 0 1 24 13" fill="#f1f5f3" stroke="#6b8b99"/><path d="M-17 6l-3-4m9-8-1-5M0-13v-6m11 8 1-5m7 14 3-4" stroke="#6b8b99" fill="none"/><path d="M0 12L-19 1" class="preview-needle" stroke="#c27d4f" stroke-width="2"/><circle cy="12" r="3" fill="#526f7e"/></g>`);
   if(id==="high"){const p=Array.from({length:121},(_,i)=>`${i?"L":"M"}${i} ${31-15*Math.sin(i/40*2*Math.PI)}`).join(" ");return svg(`<rect x="10" y="6" width="180" height="50" rx="6" fill="#243d4b"/><path d="M17 31H183M40 8V54M80 8V54M120 8V54M160 8V54" stroke="#547481" opacity=".65"/><svg x="16" y="7" width="168" height="48" viewBox="0 7 168 48" overflow="hidden"><g class="preview-wave">${[0,120,240].map(x=>`<path transform="translate(${x} 0)" d="${p}" stroke="#82e0df" stroke-width="2" fill="none" stroke-linecap="round"/>`).join("")}</g></svg>`);}
-  return svg(line("M36 16H86M114 16H164V46H36V16")+battery(100,46)+bulb(100,16,"free-cycle")+`<g class="preview-wire-place"><path d="M86 16H88M112 16H114" class="preview-line"/><circle cx="86" cy="16" r="3" fill="#4d92a4"/><circle cx="114" cy="16" r="3" fill="#4d92a4"/></g><g class="preview-free-switch"><path d="M36 16H86" stroke="#c47e53" stroke-width="3" fill="none"/></g>`);
+  return svg(line("M36 16H86M114 16H164V46H120M80 46H36")+battery(100,46)+bulb(100,16,"free-cycle")+`<path d="M86 16H88M112 16H114M80 46H84M116 46H120" class="preview-line"/><g><circle cx="36" cy="16" r="3" fill="#4d92a4"/><circle cx="36" cy="46" r="3" fill="#4d92a4"/></g><g class="preview-wire-place"><path d="M36 16L36 46" stroke="#428fa4" stroke-width="3.2" stroke-linecap="round" fill="none"/></g>`);
  }
  function preview(id){
   const x=info[id]||info.free,col=x.i%4,row=Math.floor(x.i/4);
