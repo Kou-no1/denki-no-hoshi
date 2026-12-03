@@ -1,0 +1,204 @@
+/* Application UI */
+(function main(){
+ const {lessons,courses}=Curriculum, specs=Circuit.specs;
+ const $=s=>document.querySelector(s), app=$("#app");
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+ const num=(x,d=2)=>Number.isFinite(x)?Number(x.toFixed(d)).toString():"—";
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ const read=(k,d)=>{try{return JSON.parse(localStorage.getItem("denki-v1:"+k))??d}catch{return d}};
+ const write=(k,v)=>{try{localStorage.setItem("denki-v1:"+k,JSON.stringify(v));return true}catch{return false}};
+ let completed=read("completed",{}), albums=read("albums",[]), course=null,lesson=null,parts=[],wires=[],selected=null,pending=null,schematic=false,boardMode="wire",labState={},observations=[],pred=null,quiz=null,feedback="",hint=false,serialPort=null,serialReader=null,serialActive=false,blinkStart=0,blinkTimer=null,progState={},undoStack=[],drag=null;
+ const isSchool=()=>course?.startsWith("g");
+ const courseInfo=()=>courses.find(c=>c[0]===course);
+ const homeLink=()=>'<button class="back" data-action="home">← コース一覧</button>';
+ const icon={battery:"🔋",bulb:"💡",motor:"⚙",switch:"⌁",resistor:"▤",led:"◈",ammeter:"Ⓐ",voltmeter:"Ⓥ",conductor:"▣",coil:"🧲"};
+ function setPage(html){app.innerHTML=html;window.scrollTo(0,0)}
+ function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
+ function resetNav(){stopBlink();closeSerial();lesson=null;selected=null;pending=null;feedback=""}
+ function home(){
+  resetNav();course=null;
+  const done=lessons.filter(l=>completed[l.id]).length;
+  setPage(`<section class="hero"><div><p class="eyebrow">MANABITANE / SCIENCE LAB 01</p><h1>でんきの<span>ほし</span></h1><p class="lead">つなぐ。ためす。発見する。</p><p>豆電球から、micro:bit、そして高校物理まで。<br>自分の手で電気のひみつを見つけよう。</p><div class="progress"><span style="width:${done/lessons.length*100}%"></span></div><p class="tiny">研究記録　${done} / ${lessons.length} ミッション</p></div><svg class="hero-art" viewBox="0 0 290 220" aria-hidden="true"><g fill="none" stroke="#6999ac" stroke-width="3"><path d="M45 145V65H112M178 65H248V145H169M122 145H45"/><circle cx="145" cy="65" r="33" stroke="#fbd780"/><path d="m125 45 40 40m0-40-40 40"/></g><circle cx="145" cy="65" r="48" fill="#fbd780" opacity=".12"/><rect x="122" y="130" width="47" height="30" rx="5" fill="#ddb969"/><rect x="119" y="137" width="5" height="16" fill="#a5b9c5"/><text x="145" y="151" text-anchor="middle" fill="#233b4c" font-size="14" font-weight="bold">1.5V</text><g fill="#83d9d8"><circle cx="45" cy="105" r="5"/><circle cx="248" cy="107" r="5"/><circle cx="88" cy="65" r="5"/><circle cx="210" cy="65" r="5"/></g><text x="145" y="200" text-anchor="middle" font-size="13" fill="#a5c6d6">ELECTRICITY / DISCOVERY</text></svg></section>
+  <section class="section-head"><h2>研究室をえらぶ</h2><p>学年はいつでも切り替えられるよ。</p></section><div class="courses">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length;return `<button class="course" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span><h3>${c[2]}</h3><p>${c[3]}</p><span class="course-meta">${n}/${ls.length} 完了 <span>→</span></span></button>`}).join("")}<button class="course free" data-action="free"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span><h3>自由実験室</h3><p>好きな部品で回路を作ろう</p><span class="course-meta">実験をはじめる <span>→</span></span></button></div>
+  <section class="lower"><button class="secondary" data-action="album">📒 発明アルバム（${albums.length}件）</button><a class="secondary" href="https://www.nhk.or.jp/school/" target="_blank" rel="noopener">NHK for School ↗</a><a class="secondary" href="https://microbit.org/ja/get-started/features/sensors/" target="_blank" rel="noopener">micro:bit センサー動画 ↗</a></section><p class="notice">画面内の低電圧回路は学習用モデルです。実物のショート、家庭用コンセントへの接続は絶対にしないでください。</p>`);
+ }
+ function coursePage(id){
+  resetNav();course=id;const c=courseInfo();
+  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${c[1]} / SCIENCE LAB</p><h1>${c[2]}</h1><p>${c[3]}</p></header><div class="mission-list">${lessons.filter(l=>l.course===id).map((l,i)=>`<button class="mission" data-lesson="${l.id}"><span class="number">${String(i+1).padStart(2,"0")}</span><span><strong>${l.title}</strong><small>${l.desc}</small></span><span class="status">${completed[l.id]?"✓":"→"}</span></button>`).join("")}</div>`);
+ }
+ function begin(l){
+  stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;schematic=course==="mid"||course==="high";boardMode="wire";observations=[];quiz=null;pred=null;hint=false;undoStack=[];
+  if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires)}
+  if(l.kind==="lab")labState=Object.fromEntries(Experiments[l.experiment].controls.map(c=>[c.key,c.start]));
+  if(l.kind==="program"){const s=l.program;progState={sensor:s==="temp"?20:s==="button"?0:120,threshold:s==="temp"?28:100,op:s==="light"?">":"<",delay:600,enabled:false}}
+  renderLesson();
+ }
+ function free(){begin({id:"free",course:"free",kind:"board",title:"自由実験室",desc:"部品を追加し、端子を2つ選んでつなごう。回路を保存して発明アルバムに残そう。",parts:[{id:"b",type:"battery",x:100,y:100,value:3},{id:"l",type:"bulb",x:355,y:100,value:10}],wires:[]})}
+ function footer(){
+  if(lesson.id==="free")return "";
+  return `<section class="reflection"><h2>実験して、考えよう</h2><p>${lesson.question}</p><div class="choices">${lesson.options.map((q,i)=>`<button class="choice ${quiz===i?"chosen":""}" data-quiz="${i}" aria-pressed="${quiz===i}">${String.fromCharCode(65+i)}. ${esc(q)}</button>`).join("")}</div><label for="memo">実験メモ（任意）</label><textarea id="memo" rows="2" placeholder="気づいたことを書こう">${esc(pred??"")}</textarea><div class="actions"><button class="primary" data-action="check">ミッションクリアを確認</button><button class="secondary" data-action="hint">ヒント ${hint?"▲":"▼"}</button></div>${hint?`<p class="hint">${esc(lesson.hint)}</p>`:""}<p role="status" class="feedback">${esc(feedback)}</p>${completed[lesson.id]?'<button class="secondary" data-action="next">次のミッションへ →</button>':""}</section>`;
+ }
+ function renderLesson(){
+  const focus=document.activeElement?.dataset?.keep;
+  setPage(`<div class="lesson-nav"><button class="back" data-action="back">← ${course==="free"?"コース一覧":"ミッション一覧"}</button><span class="tiny">${courseInfo()?.[1]??"自由研究"}　${completed[lesson.id]?"✓ 完了":""}</span></div><header class="lesson-head"><p class="eyebrow">${lesson.id==="free"?"FREE EXPERIMENT":"MISSION "+lesson.id.toUpperCase()}</p><h1>${lesson.title}</h1><p>${lesson.desc}</p></header><section id="workspace">${lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML()}</section>${footer()}`);
+  if(focus)app.querySelector(`[data-keep="${focus}"]`)?.focus({preventScroll:true});
+  if(lesson.kind==="program")updateProgram();
+ }
+ function checkpoint(){undoStack.push({parts:clone(parts),wires:clone(wires)});if(undoStack.length>40)undoStack.shift()}
+ function coords(term){const [id,t]=term.split(":"),p=parts.find(p=>p.id===id);return p?{x:p.x+(t==="a"?-42:42),y:p.y}:null}
+ function pathWire(a,b){const x=(a.x+b.x)/2;return `M${a.x} ${a.y} H${x} V${b.y} H${b.x}`}
+ function shape(p,result){
+  const lit=Math.abs(result.current)>.003, bright=Math.min(1,Math.abs(result.current)*10), a=-42,b=42;
+  const lab=esc(p.type==="conductor"?(p.value?"金属":"木・プラ"):specs[p.type].name);
+  let svg="";
+  const lead='<path class="leadwire" d="M-42 0H-26M26 0H42"/>';
+  switch(p.type){
+   case "battery":svg=schematic?'<path class="partline" d="M-42 0H-10M10 0H42M-10 -21V21M10 -12V12"/><text x="-17" y="-25" class="mark">+</text><text x="16" y="-20" class="mark">−</text>':'<rect x="-33" y="-14" width="66" height="28" rx="5" fill="#d7a447"/><rect x="14" y="-14" width="19" height="28" rx="4" fill="#68747b"/><rect x="-39" y="-7" width="7" height="14" rx="2" fill="#b9c6ca"/><text x="-23" y="5" font-size="13" fill="#3b3020">+</text><text x="22" y="5" font-size="13" fill="white">−</text>';break;
+   case "bulb":svg=lead+(lit?`<circle cx="0" cy="0" r="33" fill="#f7cf63" opacity="${.1+bright*.22}"/>`:"")+`<circle r="23" fill="${schematic?"#f7f5ee":lit?"#ffdd7b":"#e2e5e3"}" stroke="#536d79" stroke-width="2"/><path d="M-15 -15L15 15M15 -15L-15 15" class="partline"/>`;break;
+   case "motor":svg=lead+`<circle r="24" fill="#e0e6e8" stroke="#536d79" stroke-width="2"/>${schematic?'<text y="5" class="mark" text-anchor="middle">M</text>':`<g class="${lit?"spin":""}" style="animation-direction:${result.current>=0?"normal":"reverse"}"><path d="M0 0C-30-8-30-28-10-19L0 0C8-30 28-30 19-10L0 0C30 8 30 28 10 19L0 0C-8 30-28 30-19 10Z" fill="#70a7a8"/><circle r="5" fill="#3d6270"/></g>`}`;break;
+   case "switch":svg=lead+`<circle cx="-25" r="4" fill="#526e79"/><circle cx="25" r="4" fill="#526e79"/><path class="partline" d="M-25 0L25 ${p.closed?0:-24}"/>`;break;
+   case "resistor":svg=lead+(schematic?'<rect x="-26" y="-10" width="52" height="20" fill="#fffaf2" stroke="#536d79" stroke-width="2"/>':'<rect x="-26" y="-12" width="52" height="24" rx="8" fill="#ceb795"/><path d="M-15-12V12M-4-12V12M10-12V12" stroke="#875843" stroke-width="4"/>');break;
+   case "led":svg=lead+(lit?'<circle r="31" fill="#eb7659" opacity=".24"/>':"")+`<path d="M-15 0L15 -15V15Z" transform="rotate(180)" fill="${lit?"#ef755e":"#f2d2ca"}" stroke="#536d79" stroke-width="2"/><path d="M15-17V17" class="partline"/><path d="M0-19l7-9m-1 5 1-5-5 2M12-18l7-9m-1 5 1-5-5 2" stroke="#bd674b" fill="none"/>`;break;
+   case "ammeter":case "voltmeter":svg=lead+`<circle r="23" fill="#fffdf6" stroke="#536d79" stroke-width="2"/><text y="6" class="mark" text-anchor="middle">${p.type==="ammeter"?"A":"V"}</text>`;break;
+   case "conductor":svg=lead+`<rect x="-26" y="-13" width="52" height="26" rx="3" fill="${p.value?"#b6c4c9":"#d3aa7d"}" stroke="#7f8990"/>`;break;
+   case "coil":svg=lead+'<path class="partline" d="M-26 0q5-22 10 0t10 0t10 0t10 0t10 0"/>';break;
+  }
+  return `<g class="component ${selected===p.id?"selected":""}" transform="translate(${p.x} ${p.y})" data-part="${p.id}" role="button" tabindex="0" aria-label="${lab}を選択"><rect class="hit" x="-38" y="-34" width="76" height="68" rx="7"/>${svg}<text text-anchor="middle" y="43" class="partlabel">${lab}</text>${(!isSchool()||p.type==="battery"||p.type==="ammeter"||p.type==="voltmeter")?`<text text-anchor="middle" y="58" class="partvalue">${p.type==="battery"?num(p.value)+"V":p.type==="ammeter"?num(Math.abs(result.current),3)+"A":p.type==="voltmeter"?num(Math.abs(result.voltage))+"V":p.type==="resistor"?num(p.value)+"Ω":""}</text>`:""}</g>${["a","b"].map((t,i)=>`<g data-terminal="${p.id}:${t}" role="button" tabindex="0" aria-label="${lab} ${t==="a"?"左":"右"}端子" transform="translate(${p.x+(i?b:a)} ${p.y})"><circle r="16" fill="transparent"/><circle r="7" class="terminal ${pending===p.id+":"+t?"pending":""}"/><circle r="2.5" fill="#fff"/></g>`).join("")}`;
+ }
+ function palette(){return course==="g3"?["battery","bulb","switch","conductor"]:course==="g4"?["battery","bulb","motor","switch","ammeter"]:Object.keys(specs)}
+ function boardHTML(){
+  const result=Circuit.solve(parts,wires), p=parts.find(x=>x.id===selected), r=p&&result.results[p.id];
+  const wireSvg=wires.map(([a,b],i)=>{const x=coords(a),y=coords(b);if(!x||!y)return "";const d=pathWire(x,y);return `<g data-wire="${i}" role="button" tabindex="0" aria-label="電線${i+1}を取り外す"><path d="${d}" class="wire-hit"/><path d="${d}" class="wire"/></g>`}).join("");
+  return `<div class="board-tools"><div class="seg"><button data-action="real" class="${!schematic?"active":""}">実物</button><button data-action="schematic" class="${schematic?"active":""}">回路図</button></div><button class="secondary" data-action="undo" ${undoStack.length?"":"disabled"}>↶ 戻す</button><button class="secondary" data-action="reset">最初から</button><button class="secondary" data-action="save">📒 保存</button></div><p class="guide">${pending?"接続先の端子を選ぼう。":boardMode==="move"?"部品を選択し、置きたい場所を押そう。":"端子（青い丸）を2つ選ぶと電線がつながるよ。電線を押すと外せる。"} </p><div class="board"><svg id="circuit" viewBox="0 0 480 310" aria-label="回路実験ボード"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#bdcdd0" opacity=".45"/></pattern></defs><rect width="480" height="310" fill="url(#grid)" data-board-bg="1"/>${wireSvg}${parts.map(p=>shape(p,result.results[p.id])).join("")}</svg></div><div class="board-status">${result.warning?`<p class="warning" role="alert">${esc(result.warning)}</p>`:`<p class="tiny">${parts.length} 部品 / ${wires.length} 本の電線　${schematic?"回路図モード":"実物風モード"}</p>`}</div><div class="parts"><span class="tiny">部品を追加</span>${palette().map(t=>`<button data-add="${t}" aria-label="${specs[t].name}を追加">${icon[t]} <span>${specs[t].name}</span></button>`).join("")}</div>
+  <div class="inspector">${p?`<h3>${esc(specs[p.type].name)} の設定</h3>${p.type==="switch"?`<button class="primary" data-action="toggle-switch">${p.closed?"入 → 切":"切 → 入"}</button>`:p.type==="conductor"?`<label>試料<select id="material"><option value="1" ${p.value?"selected":""}>アルミニウム・鉄（金属）</option><option value="0" ${p.value?"":"selected"}>木・プラスチック</option></select></label>`:specs[p.type].unit&&!((course==="g3"||course==="g4")&&p.type!=="battery")?`<label>${specs[p.type].unit==="Ω"?"抵抗値":p.type==="led"?"順方向電圧":"電池の起電力"} <output>${p.value} ${specs[p.type].unit}</output><input id="partvalue" type="range" min="${isSchool()&&p.type==="battery"?1.5:specs[p.type].min}" max="${isSchool()&&p.type==="battery"?1.5:specs[p.type].max}" step="${p.type==="battery"?.5:p.type==="led"?.1:1}" value="${p.value}"></label>`:""}${!isSchool()||p.type==="ammeter"||p.type==="voltmeter"?`<div class="measure"><span>電圧 <b>${num(r.voltage)} V</b></span><span>電流 <b>${num(r.current,3)} A</b></span><span>電力 <b>${num(r.power,3)} W</b></span></div>`:`<p>${p.type==="bulb"?(Math.abs(r.current)>.003?"💡 点灯中":"消灯中"):p.type==="motor"?(Math.abs(r.current)>.003?"回転中":"停止中"):"部品を選択中"}</p>`}<div class="actions"><button class="secondary" data-action="move">${boardMode==="move"?"移動をやめる":"部品を移動"}</button><button class="danger" data-action="delete">取り外す</button></div>`:'<p>部品を選ぶと設定や計測値が表示されるよ。</p>'}</div>${course==="mid"&&lesson.id==="m-1"?ohmGraph(result):""}<details><summary>実験モデルと安全について</summary><p>電池は内部抵抗0.15Ω、導線は理想導線。豆電球・モーターは固定抵抗の簡易モデル、LEDは簡易ダイオードです。電流の正負は左端子から右端子の向きを基準にします。電池の並列は同じ電池のみ。実物でショートや過負荷を起こさないでください。</p></details>`;
+ }
+ function ohmGraph(result){
+  const r=parts.find(p=>p.type==="resistor");if(!r)return "";const v=Math.abs(result.results[r.id].voltage),i=Math.abs(result.results[r.id].current),max=Math.max(.6,12/r.value);
+  const X=x=>36+Math.min(x,12)/12*310,Y=y=>150-Math.min(y,max)/max*118;
+  return `<section class="graph-panel"><h3>電圧と電流の関係（抵抗器）</h3><svg viewBox="0 0 370 184" class="graph"><path d="M36 15V150H346" class="axis"/><path d="M36 150L346 ${Y(12/r.value)}" stroke="#287a99" stroke-width="3"/><circle cx="${X(v)}" cy="${Y(i)}" r="6" fill="#e3a64b"/><text x="36" y="12">電流 A</text><text x="302" y="178">電圧 V</text><text x="5" y="33">${num(max,2)}</text><text x="30" y="164">0</text><text x="333" y="164">12</text></svg><p>現在：${num(v)}V、${num(i,3)}A　I = V ÷ R</p></section>`;
+ }
+ function updateWorkspace(){const node=$("#workspace");if(!node)return;node.innerHTML=lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML();if(lesson.kind==="program")updateProgram()}
+ function connected(a,b){const stack=[a],seen=new Set();while(stack.length){const x=stack.pop();if(x===b)return true;if(seen.has(x))continue;seen.add(x);for(const [s,t] of wires){if(s===x)stack.push(t);if(t===x)stack.push(s)}}return false}
+ function across(a,b){return connected(a+":a",b+":a")&&connected(a+":b",b+":b")||connected(a+":a",b+":b")&&connected(a+":b",b+":a")}
+ function boardGoal(){
+  const {results,warning}=Circuit.solve(parts,wires),g=lesson.goal;if(!g||warning)return false;
+  const i=id=>Math.abs(results[id]?.current??0),v=id=>Math.abs(results[id]?.voltage??0),near=(a,b,d=.01)=>Math.abs(a-b)<d;
+  const R=parts.find(p=>p.id==="r"),S=parts.find(p=>p.id==="r2");
+  switch(g.type){
+   case "current":return i(g.id)>=g.min;
+   case "off":return !!results[g.id]&&i(g.id)<=g.max&&parts.find(p=>p.id===g.part)?.value===g.value;
+   case "reverse":return (results[g.id]?.current??0)<-.05;
+   case "target":return near(i(g.id),g.target,g.tolerance);
+   case "parallel":return connected("b:a","b2:a")&&connected("b:b","b2:b")&&across("b","l")&&i("l")>.05&&i("b")>.01&&i("b2")>.01;
+   case "seriesMeter":{const load=results.r?"r":"l";return i("a")>.01&&near(i("a"),i(load),.001)&&!across("a",load)}
+   case "voltageMeter":return across("r","v")&&v("v")>1&&near(v("r"),v("v"),.01)&&i("r")>.01;
+   case "seriesRes":return i("r")>.01&&near(i("r"),i("r2"),.001)&&near(i("r"),.2,.015)&&!across("r","r2")&&R?.value===10&&S?.value===20;
+   case "parallelRes":return across("b","r")&&across("b","r2")&&i("r")>.01&&near(i("r"),i("r2"),.001)&&R?.value===20&&S?.value===20;
+   case "kirchhoff":return across("b","r")&&across("b","r2")&&i("r")>.01&&i("r2")>.01&&near(i("b"),i("r")+i("r2"),.001)&&R?.value===10&&S?.value===20;
+  }return false;
+ }
+ function graph(g){
+  const pts=g.points, xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(0,...ys),maxY=Math.max(.0001,...ys),X=x=>48+(x-minX)/(maxX-minX||1)*308,Y=y=>168-(y-minY)/(maxY-minY||1)*140;
+  return `<div class="graph-panel"><h3>${g.label}</h3><svg class="graph" viewBox="0 0 380 209"><path d="M48 18V168H356" class="axis"/>${[0,.25,.5,.75,1].map(t=>`<path d="M48 ${Y(minY+(maxY-minY)*t)}H356" stroke="#cbd5d7" stroke-dasharray="3 4"/><text x="41" y="${Y(minY+(maxY-minY)*t)+4}" text-anchor="end">${num(minY+(maxY-minY)*t,2)}</text>`).join("")}<path d="${pts.map(([x,y],i)=>`${i?"L":"M"}${X(x)} ${Y(y)}`).join(" ")}" stroke="#287a99" stroke-width="2.5" fill="none"/><text x="7" y="11">${g.y}</text><text x="356" y="202" text-anchor="end">${g.x}</text><text x="48" y="184">${num(minX)}</text><text x="356" y="184" text-anchor="end">${num(maxX)}</text></svg></div>`;
+ }
+ function labArt(kind,z){
+  const s=labState,ratio=Math.max(0,Math.min(1,z.ratio??0));let body="";
+  if(kind==="coil"||kind==="transformer"){
+   const turns=Math.round(4+Math.min(10,(s.n??s.n1??100)/20)),rev=(s.i??s.speed??1)<0;
+   body=`<rect x="85" y="80" width="230" height="25" rx="6" fill="#788a94"/><rect x="85" y="80" width="35" height="25" fill="${rev?"#5698bb":"#c66f5d"}"/><rect x="280" y="80" width="35" height="25" fill="${rev?"#c66f5d":"#5698bb"}"/><text x="102" y="98" fill="white" text-anchor="middle">${rev?"S":"N"}</text><text x="298" y="98" fill="white" text-anchor="middle">${rev?"N":"S"}</text>${Array.from({length:turns},(_,i)=>`<ellipse cx="${130+i*140/Math.max(1,turns-1)}" cy="92" rx="11" ry="40" stroke="#b78548" stroke-width="4" fill="none"/>`).join("")}${[0,1,2].map(i=>`<path d="M100 82Q200 ${18-i*12} 300 82M100 104Q200 ${163+i*10} 300 104" fill="none" stroke="#5d9bad" opacity="${.2+ratio*.6}" stroke-width="1.5"/>`).join("")}`;
+  }else if(kind==="generator"){body=`<g transform="translate(200 95)"><circle r="54" fill="#e3e9e6" stroke="#718c98" stroke-width="3"/><g class="${ratio>0?"spin":""}" style="animation-duration:${Math.max(.25,2/(ratio+.1))}s"><path d="M0 0H57V-25" fill="none" stroke="#486777" stroke-width="8" stroke-linecap="round"/><circle cx="57" cy="-25" r="9" fill="#d4a24c"/><circle r="10" fill="#486777"/></g></g>`}
+  else if(kind==="solar"){body=`<circle cx="75" cy="48" r="${18+ratio*13}" fill="#edbd5e"/>${[0,1,2,3].map(i=>`<path d="M${95+i*28} 62l60 64" stroke="#e1b14c" opacity="${.2+ratio*.7}" stroke-width="3" stroke-dasharray="6 4"/>`).join("")}<g transform="translate(180 70) skewX(-17)"><rect width="140" height="80" rx="4" fill="#315a7e"/>${[1,2,3].map(i=>`<path d="M${35*i} 0V80M0 ${20*i}H140" stroke="#9db8c6"/>`).join("")}</g>`}
+  else if(kind==="charges"){const d=65+(s.d??20)*2.1,q1=s.q1,q2=s.q2;body=`<circle cx="${200-d/2}" cy="92" r="25" fill="${q1>=0?"#cb7462":"#588eae"}"/><circle cx="${200+d/2}" cy="92" r="25" fill="${q2>=0?"#cb7462":"#588eae"}"/><text x="${200-d/2}" y="98" text-anchor="middle" fill="white" font-size="20">${q1>0?"+":q1<0?"−":"0"}</text><text x="${200+d/2}" y="98" text-anchor="middle" fill="white" font-size="20">${q2>0?"+":q2<0?"−":"0"}</text><text x="200" y="152" text-anchor="middle" fill="#4a626e">${esc(z.extra)}</text>`}
+  else if(kind==="field"||kind==="capacitor"){const d=45+Math.min(100,(s.d??5)*9);body=`<rect x="${200-d/2-12}" y="32" width="12" height="116" fill="#c67a6d"/><rect x="${200+d/2}" y="32" width="12" height="116" fill="#5a93b5"/>${[45,65,85,105,125].map(y=>`<text x="${200-d/2-6}" y="${y+4}" fill="white" text-anchor="middle">+</text><text x="${200+d/2+6}" y="${y+4}" fill="white" text-anchor="middle">−</text><path d="M${200-d/2+5} ${y}H${200+d/2-5}l-8-4m8 4-8 4" fill="none" stroke="#d49d55" opacity="${.35+ratio*.65}"/>`).join("")}`}
+  else if(kind==="magnet"){body=`<circle cx="200" cy="92" r="16" fill="#9babb0"/><circle cx="200" cy="92" r="5" fill="#354c5a"/>${[30,49,68].map(r=>`<circle cx="200" cy="92" r="${r}" stroke="#4b92ab" stroke-width="2" opacity="${.3+ratio*.6}" fill="none"/><path d="M${200+r} 92l-5-8m5 8 5-8" stroke="#4b92ab" fill="none"/>`).join("")}`}
+  else if(kind==="energy"){body=`<rect x="100" y="70" width="185" height="50" rx="8" stroke="#5c7680" stroke-width="3" fill="none"/><rect x="285" y="83" width="10" height="24" rx="2" fill="#5c7680"/><rect x="108" y="78" width="${169*ratio}" height="34" rx="4" fill="#e6b15c"/><text x="192" y="101" text-anchor="middle" font-weight="bold" fill="#344b57">ENERGY</text>`}
+  return body?`<svg class="lab-art" viewBox="0 0 400 180" aria-label="実験の模式図">${body}</svg>`:"";
+ }
+ function labHTML(){
+  const ex=Experiments[lesson.experiment],z=ex.calc(labState);
+  return `<div class="experiment"><div id="lab-result">${labResult(ex,z)}</div><div class="controls">${ex.controls.map(c=>`<label>${c.label}<output id="out-${c.key}">${c.key==="mode"?(labState[c.key]?"放電":"充電"):labState[c.key]} ${c.unit}</output><input type="range" data-lab="${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${labState[c.key]}"></label>`).join("")}</div><button class="secondary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button><div id="observations">${observationHTML()}</div></div><details open><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
+ }
+ function labResult(ex,z){return `${labArt(ex.kind,z)}<div class="readout"><span>${esc(z.label)}</span><strong>${typeof z.value==="number"?num(z.value,4):esc(z.value)} <small>${esc(z.unit)}</small></strong>${z.extra?`<p>${esc(z.extra)}</p>`:""}</div>${z.bars?`<div class="bars">${z.bars.map(([k,v])=>`<div><span>${k} ${num(v)}秒</span><i style="width:${v/Math.max(...z.bars.map(b=>b[1]))*100}%"></i></div>`).join("")}</div>`:""}${z.graph?graph(z.graph):""}`}
+ function observationHTML(){return observations.length?`<div class="table-scroll"><table><thead><tr>${Experiments[lesson.experiment].controls.map(c=>`<th>${esc(c.label)}</th>`).join("")}<th>結果</th></tr></thead><tbody>${observations.map(o=>`<tr>${Experiments[lesson.experiment].controls.map(c=>`<td>${esc(o.state[c.key])} ${c.unit}</td>`).join("")}<td>${esc(o.result)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="tiny">条件を変える前と後を記録して比べよう。</p>'}
+ const video={light:"https://microbit.org/ja/projects/make-it-code-it/nightlight/",temp:"https://microbit.org/ja/get-started/features/sensors/",sound:"https://microbit.org/ja/projects/make-it-code-it/clap-lights/",button:"https://microbit.org/ja/projects/make-it-code-it/",blink:"https://microbit.org/ja/projects/make-it-code-it/"};
+ function config(){const p=lesson.program;return {light:["明るさ",0,255,"input.lightLevel()"],temp:["温度",0,50,"input.temperature()"],sound:["音の大きさ",0,255,"input.soundLevel()"],button:["ボタンA",0,1,"input.buttonIsPressed(Button.A)"],blink:["待ち時間",100,2000,""]}[p]}
+ function programOn(value=progState.sensor){if(lesson.program==="blink")return progState.enabled&&(Date.now()-blinkStart)%(progState.delay*2)<progState.delay;if(lesson.program==="button")return progState.op===">"?value===1:value===0;return progState.op==="<"?value<progState.threshold:value>progState.threshold}
+ function codeText(){
+  const p=lesson.program,st=progState,display="basic.showLeds(`\\n    # # # # #\\n    # # # # #\\n    # # # # #\\n    # # # # #\\n    # # # # #\\n    `)";
+  if(p==="blink")return `basic.forever(function () {\n    ${display.replaceAll("\\n","\n")}\n    basic.pause(${st.delay})\n    basic.clearScreen()\n    basic.pause(${st.delay})\n})`;
+  const cfg=config(),condition=p==="button"?(st.op===">"?"sensor":"!sensor"):`sensor ${st.op} ${st.threshold}`;
+  return `basic.forever(function () {\n    let sensor = ${cfg[3]}\n    if (${condition}) {\n        ${display.replaceAll("\\n","\n")}\n    } else {\n        basic.clearScreen()\n    }\n    serial.writeValue("sensor", ${p==="button"?"sensor ? 1 : 0":"sensor"})\n    basic.pause(100)\n})`;
+ }
+ function programHTML(){
+  const cfg=config(),p=lesson.program,st=progState;
+  return `<div class="program-grid"><div class="device-pane"><p class="tiny">バーチャル micro:bit ${p==="sound"?"V2":""}</p><svg id="microbit" viewBox="0 0 280 210" aria-label="microbit LED表示"><rect x="20" y="25" width="240" height="155" rx="15" fill="#263641"/><path d="M25 55H255" stroke="#435563" stroke-width="2"/><rect x="119" y="15" width="42" height="15" rx="4" fill="#8b9fa8"/><g data-action="button-a" role="button" tabindex="0" aria-label="ボタンA"><rect x="38" y="78" width="38" height="38" rx="8" fill="#98a9ad"/><text x="57" y="102" text-anchor="middle" fill="#25343d">A</text></g><rect x="204" y="78" width="38" height="38" rx="8" fill="#98a9ad"/><text x="223" y="102" text-anchor="middle" fill="#25343d">B</text>${Array.from({length:25},(_,i)=>`<rect class="micro-led" x="${99+i%5*18}" y="${52+Math.floor(i/5)*18}" width="12" height="12" rx="2" fill="#4c5358"/>`).join("")}${[53,97,140,183,227].map(x=>`<circle cx="${x}" cy="169" r="12" fill="#d6b16b"/><circle cx="${x}" cy="169" r="6" fill="#263641"/>`).join("")}</svg><p id="program-status" role="status"></p>${p==="blink"?`<button class="primary" data-action="blink">${st.enabled?"停止":"実行"}</button>`:`<label>${cfg[0]}（仮想センサー）<output id="sensorout">${st.sensor}</output><input type="range" id="sensor" min="${cfg[1]}" max="${cfg[2]}" step="1" value="${st.sensor}"></label>`}<p class="tiny" id="serial-status">${serialActive?"実機データ受信中":"仮想センサー"}</p></div><div class="block-pane"><h3>プログラムを組み立てる</h3><div class="block forever">ずっと くり返す<div class="block inner">${p==="blink"?`<div class="block output">LEDをつける</div><label>待つ <output id="delay-out">${st.delay}ms</output><input id="delay" type="range" min="100" max="2000" step="100" value="${st.delay}"></label><div class="block output">LEDをけす</div><p>同じ時間だけ待つ</p>`:`<label>もし ${cfg[0]} <select id="operator"><option value="<" ${st.op==="<"?"selected":""}>${p==="button"?"を押していない":"が より小さい"}</option><option value=">" ${st.op===">"?"selected":""}>${p==="button"?"を押した":"が より大きい"}</option></select></label>${p==="button"?"":`<label>基準 <output id="threshold-out">${st.threshold}</output><input id="threshold" type="range" min="${cfg[1]}" max="${cfg[2]}" value="${st.threshold}"></label>`}<div class="block output">LEDをつける</div><p>そうでなければ</p><div class="block output">LEDをけす</div>`}</div></div></div></div>
+  <section class="transfer"><h3>本物のmicro:bitで試そう</h3><p>MakeCodeを開いて「JavaScript」に切り替え、下のコードを貼り付けよう。USBで接続してダウンロードすれば実機で試せるよ。</p><div class="actions"><button class="secondary" data-action="copy-code">コードをコピー</button><a class="primary" href="https://makecode.microbit.org/" target="_blank" rel="noopener">MakeCodeを開く ↗</a><a class="secondary" href="${video[p]}" target="_blank" rel="noopener">公式の動画・教材 ↗</a></div><details><summary>JavaScriptコードを見る</summary><pre id="code">${esc(codeText())}</pre></details>${p==="blink"?"":'<p>実機に転送後、対応するChromeでUSBシリアルを開くとセンサー値を表示できます。MakeCode側の接続・シリアルを閉じてから試してください。</p><button class="secondary" data-action="serial">'+(serialActive?"実機データ接続を終了":"USBセンサー接続（実験機能）")+'</button>'}<p class="tiny">Chromebookの管理設定・機種によってUSB接続できない場合があります。アプリからの直接書き込みは未対応。実機操作には先生・保護者の確認が必要です。</p></section>`;
+ }
+ function updateProgram(){
+  if(lesson?.kind!=="program")return;
+  const on=programOn();app.querySelectorAll(".micro-led").forEach(e=>e.setAttribute("fill",on?"#f75c5c":"#4c5358"));if($("#program-status"))$("#program-status").textContent=on?"● LED 点灯":"○ LED 消灯";
+  if($("#sensorout"))$("#sensorout").textContent=progState.sensor;if($("#sensor"))$("#sensor").value=progState.sensor;if($("#threshold-out"))$("#threshold-out").textContent=progState.threshold;if($("#delay-out"))$("#delay-out").textContent=progState.delay+"ms";if($("#code"))$("#code").textContent=codeText();
+ }
+ function programGoal(){const p=lesson.program,s=progState;return p==="blink"?s.enabled:p==="button"?programOn(1)&&!programOn(0):p==="light"?programOn(0)&&!programOn(255):p==="temp"?!programOn(15)&&programOn(40):!programOn(10)&&programOn(240)}
+ async function closeSerial(){
+  serialActive=false;const reader=serialReader,port=serialPort;serialReader=null;serialPort=null;
+  try{await reader?.cancel()}catch{}try{await port?.close()}catch{}
+ }
+ async function connectSerial(){
+  if(serialActive){await closeSerial();updateWorkspace();return}
+  if(!navigator.serial){notify("このブラウザはWeb Serialに対応していません。MakeCodeのシリアル表示を使ってね。");return}
+  const activeLesson=lesson;
+  try{const port=await navigator.serial.requestPort();if(lesson!==activeLesson)return;await port.open({baudRate:115200});if(lesson!==activeLesson){await port.close();return}serialPort=port;serialActive=true;updateWorkspace();const reader=port.readable.getReader();serialReader=reader;let textBuffer="",decoder=new TextDecoder();
+   try{while(serialActive&&lesson===activeLesson){const {value,done}=await reader.read();if(done)break;textBuffer+=decoder.decode(value,{stream:true});const lines=textBuffer.split(/\r?\n/);textBuffer=lines.pop().slice(-500);for(const line of lines){const m=line.match(/sensor\s*:\s*(-?\d+(?:\.\d+)?)/);if(m){const cfg=config();progState.sensor=Math.round(Math.max(cfg[1],Math.min(cfg[2],Number(m[1]))));updateProgram()}}}}finally{reader.releaseLock();if(serialReader===reader)serialReader=null}
+  }catch(e){if(lesson===activeLesson)notify("USB接続できませんでした。接続許可とMakeCodeの使用状況を確認してください。")}
+  finally{await closeSerial();if(lesson===activeLesson)updateWorkspace()}
+ }
+ function notify(msg){const node=$("#toast");node.textContent=msg;node.classList.add("show");clearTimeout(notify.timer);notify.timer=setTimeout(()=>node.classList.remove("show"),4500)}
+ function album(){
+  resetNav();course=null;setPage(`${homeLink()}<header class="lesson-head"><h1>発明アルバム</h1><p>このブラウザに保存した回路</p></header>${albums.length?albums.map((a,i)=>`<div class="album-row"><span><b>${esc(a.name)}</b><small>${esc(a.date)}・${a.parts.length}部品</small></span><button class="secondary" data-album="${i}">開く</button><button class="danger" data-delete-album="${i}">削除</button></div>`).join(""):"<p>まだ回路がないよ。実験室で保存しよう。</p>"}`);
+ }
+ function save(){const name=prompt("回路の名前",lesson.title);if(!name?.trim())return;const a={name:name.trim().slice(0,60),date:new Date().toLocaleDateString("ja-JP"),parts:clone(parts),wires:clone(wires)};const next=[a,...albums].slice(0,80);if(write("albums",next)){albums=next;notify("発明アルバムに保存したよ！")}else notify("保存できません。ブラウザの保存設定を確認してください。")}
+ function check(){const ok=lesson.kind==="board"?boardGoal():lesson.kind==="lab"?Experiments[lesson.experiment].goal(labState):programGoal();if(!ok)feedback="まだ実験の目標に届いていないよ。ヒントを見て条件を見直そう。";else if(quiz!==lesson.answer)feedback="実験は成功！ 理解チェックの答えも考えてみよう。";else {completed[lesson.id]={date:new Date().toISOString(),memo:pred??""};write("completed",completed);feedback="🎉 ミッションクリア！ 研究記録に追加したよ。"}refreshFooter()}
+ function refreshFooter(){const r=$(".reflection");if(r)r.outerHTML=footer()}
+ function action(name){
+  switch(name){
+   case "home":home();break;case "back":course==="free"?home():coursePage(course);break;case "free":free();break;case "album":album();break;
+   case "real":schematic=false;updateWorkspace();break;case "schematic":schematic=true;updateWorkspace();break;
+   case "undo":{const a=undoStack.pop();if(a){parts=a.parts;wires=a.wires;selected=null;pending=null;updateWorkspace()}break}
+   case "reset":begin(lesson);break;case "save":save();break;
+   case "toggle-switch":{const p=parts.find(p=>p.id===selected);if(p){checkpoint();p.closed=!p.closed;updateWorkspace()}break}
+   case "delete":checkpoint();parts=parts.filter(p=>p.id!==selected);wires=wires.filter(w=>!w.some(t=>t.split(":")[0]===selected));selected=null;pending=null;updateWorkspace();break;
+   case "move":boardMode=boardMode==="move"?"wire":"move";pending=null;updateWorkspace();break;
+   case "hint":hint=!hint;refreshFooter();break;case "check":check();break;
+   case "next":{const ls=lessons.filter(l=>l.course===course),next=ls[ls.findIndex(l=>l.id===lesson.id)+1];next?begin(next):coursePage(course);break}
+   case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();$("#observations").innerHTML=observationHTML();break}
+   case "clear-record":observations=[];$("#observations").innerHTML=observationHTML();break;
+   case "blink":progState.enabled=!progState.enabled;blinkStart=Date.now();stopBlink();if(progState.enabled)blinkTimer=setInterval(updateProgram,60);updateWorkspace();break;
+   case "button-a":if(lesson.program==="button"){progState.sensor=progState.sensor?0:1;updateProgram()}break;
+   case "copy-code":navigator.clipboard?.writeText(codeText()).then(()=>notify("コードをコピーしたよ！"),()=>notify("コード欄から手動でコピーしてね。"));break;
+   case "serial":connectSerial();break;
+  }
+ }
+ app.addEventListener("click",e=>{
+  const t=e.target.closest("[data-action],[data-course],[data-lesson],[data-add],[data-terminal],[data-wire],[data-part],[data-quiz],[data-board-bg],[data-album],[data-delete-album]");if(!t)return;
+  const d=t.dataset;
+  if(d.action){action(d.action);return}if(d.course){coursePage(d.course);return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));return}
+  if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
+  if(d.deleteAlbum!==undefined){if(confirm("この回路を削除しますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}}return}
+  if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
+  if(d.add){if(parts.length>=16){notify("部品は16個までだよ。");return}checkpoint();const type=d.add,id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spots=[];for(let y=60;y<=245;y+=92)for(let x=65;x<=420;x+=115)spots.push([x,y]);const [x,y]=spots.find(([x,y])=>parts.every(p=>Math.abs(p.x-x)>90||Math.abs(p.y-y)>70))??[240,155];parts.push({id,type,x,y,value:specs[type].value,closed:false});selected=id;pending=null;updateWorkspace();return}
+  if(d.terminal){const key=d.terminal;if(!pending||pending===key){pending=pending===key?null:key}else{if(!wires.some(([a,b])=>a===pending&&b===key||b===pending&&a===key)){checkpoint();wires.push([pending,key])}pending=null}boardMode="wire";updateWorkspace();return}
+  if(d.wire!==undefined){checkpoint();wires.splice(+d.wire,1);pending=null;updateWorkspace();return}
+  if(d.part){selected=d.part;pending=null;updateWorkspace();return}
+  if(d.boardBg&&boardMode==="move"&&selected){const svg=$("#circuit"),point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const p=point.matrixTransform(svg.getScreenCTM().inverse()),target=parts.find(x=>x.id===selected);if(target){checkpoint();target.x=Math.max(48,Math.min(432,Math.round(p.x/5)*5));target.y=Math.max(40,Math.min(247,Math.round(p.y/5)*5));boardMode="wire";updateWorkspace()}}
+ });
+ app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
+ app.addEventListener("input",e=>{
+  const t=e.target;if(t.id==="memo"){pred=t.value;return}
+  if(t.dataset.lab){labState[t.dataset.lab]=+t.value;const ex=Experiments[lesson.experiment],c=ex.controls.find(c=>c.key===t.dataset.lab);$("#out-"+c.key).textContent=(c.key==="mode"?(+t.value?"放電":"充電"):t.value)+" "+c.unit;$("#lab-result").innerHTML=labResult(ex,ex.calc(labState));return}
+  if(["sensor","threshold","delay"].includes(t.id)){progState[t.id]=+t.value;updateProgram();return}
+  if(t.id==="partvalue"){const p=parts.find(p=>p.id===selected);if(p){p.value=+t.value;const output=t.closest("label").querySelector("output");output.textContent=t.value+" "+specs[p.type].unit}}
+ });
+ app.addEventListener("change",e=>{const t=e.target;if(t.id==="operator"){progState.op=t.value;updateProgram()}if(t.id==="partvalue"){updateWorkspace()}if(t.id==="material"){const p=parts.find(p=>p.id===selected);if(p){checkpoint();p.value=+t.value;updateWorkspace()}}});
+ home();
+})();
