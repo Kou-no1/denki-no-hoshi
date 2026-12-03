@@ -157,7 +157,8 @@
  }
  function coursePage(id){
   resetNav();course=id;const c=courseInfo();
-  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${c[1]} / SCIENCE LAB</p><h1>${c[2]}</h1><p>${c[3]}</p></header><div class="mission-list">${lessons.filter(l=>l.course===id).map((l,i)=>`<button class="mission" data-lesson="${l.id}"><span class="number">${String(i+1).padStart(2,"0")}</span><span><strong>${l.title}</strong><small>${l.desc}</small></span><span class="status">${completed[l.id]?"✓":"→"}</span></button>`).join("")}</div>`);
+  const tones=["amber","sky","mint","peach","rose","lilac"];
+  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${c[1]} / SCIENCE LAB</p><h1>${c[2]}</h1><p>${c[3]}</p></header><div class="mission-list">${lessons.filter(l=>l.course===id).map((l,i)=>`<button class="mission mission-card tone-${tones[i%tones.length]} ${completed[l.id]?"is-complete":""}" data-lesson="${l.id}"><div class="mission-card-top"><span class="number">${String(i+1).padStart(2,"0")}</span><span class="status" aria-label="${completed[l.id]?"完了":"未完了"}">${completed[l.id]?"✓ 完了":"→"}</span></div><div class="mission-card-copy"><strong>${l.title}</strong><small>${l.desc}</small></div><span class="mission-card-foot">${l.kind==="board"?"回路を作る":l.kind==="lab"?"実験する":"プログラミング"} <span aria-hidden="true">→</span></span></button>`).join("")}</div>`);
  }
  function begin(l){
   stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;confirmWire=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
@@ -182,7 +183,7 @@
  function pointAt(e){const svg=$("#circuit");if(!svg)return null;const matrix=svg.getScreenCTM();if(!matrix)return null;const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(matrix.inverse());return {x:Math.max(8,Math.min(472,Math.round(p.x))),y:Math.max(8,Math.min(302,Math.round(p.y)))}}
  function moveCandidate(id,point,all=parts){
   const p=all.find(x=>x.id===id);if(!p||!point||!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
-  const x=Math.max(48,Math.min(432,Math.round(point.x/5)*5)),y=Math.max(p.type==="bulb"?55:40,Math.min(245,Math.round(point.y/5)*5));
+  const x=Math.max(48,Math.min(432,Math.round(point.x/5)*5)),y=Math.max(p.type==="bulb"?55:p.type==="coil"?50:40,Math.min(245,Math.round(point.y/5)*5));
   const a=Routing.obstacle({...p,x,y});
   const conflict=all.some(q=>{if(q.id===id)return false;const b=Routing.obstacle(q);return a.l-3<b.r+3&&a.r+3>b.l-3&&a.t<b.b&&a.b>b.t});
   return {id,x,y,valid:(x===p.x&&y===p.y)||!conflict};
@@ -275,8 +276,8 @@
  function coilObjects(state){
   if(state.object==="none")return "";
   return Array.from({length:4},(_,i)=>{
-   const x=[-35,-21,21,35][i],attached=i<state.count,dx=attached?(x<0?-33:33)-x:0,dy=attached?-16:0;
-   return `<g transform="translate(${x} 24)"><g class="magnetic-object" style="transform:translate(${dx}px,${dy}px) rotate(${attached?(x<0?-23:23):0}deg)">${ironObject(state.object)}</g></g>`;
+   const x=[-35,35,-21,21][i],attached=i<state.count,dx=attached?(x<0?-34:34)-x:0,dy=attached?(i<2?-17:-6):0;
+   return `<g transform="translate(${x} 24)"><g class="magnetic-object ${attached?"is-attached":""}" style="--pull-x:${dx}px;--pull-y:${dy}px;--pull-angle:${attached?(x<0?-16:16):0}deg">${ironObject(state.object)}</g></g>`;
   }).join("");
  }
  function coilVisual(p,result){
@@ -379,6 +380,7 @@
   if(kind==="coil"||kind==="transformer"){
    const turns=Math.round(4+Math.min(10,(s.n??s.n1??100)/20)),rev=(s.i??s.speed??1)<0;
    body=`<rect x="85" y="80" width="230" height="25" rx="6" fill="#788a94"/><rect x="85" y="80" width="35" height="25" fill="${rev?"#5698bb":"#c66f5d"}"/><rect x="280" y="80" width="35" height="25" fill="${rev?"#c66f5d":"#5698bb"}"/><text x="102" y="98" fill="white" text-anchor="middle">${rev?"S":"N"}</text><text x="298" y="98" fill="white" text-anchor="middle">${rev?"N":"S"}</text>${Array.from({length:turns},(_,i)=>`<ellipse cx="${130+i*140/Math.max(1,turns-1)}" cy="92" rx="11" ry="40" stroke="#b78548" stroke-width="4" fill="none"/>`).join("")}${[0,1,2].map(i=>`<path d="M100 82Q200 ${18-i*12} 300 82M100 104Q200 ${163+i*10} 300 104" fill="none" stroke="#5d9bad" opacity="${.2+ratio*.6}" stroke-width="1.5"/>`).join("")}`;
+   if(["coil","coilCurrent","polarity"].includes(lesson.experiment)){const count=Math.min(4,Math.floor(ratio*4+.15));body+=Array.from({length:4},(_,i)=>{const x=[95,305,112,288][i],attached=i<count,dx=attached?(x<200?3:-3):0,dy=attached?(i<2?-40:-21):0;return `<g transform="translate(${x} 152)"><g class="magnetic-object ${attached?"is-attached":""}" style="--pull-x:${dx}px;--pull-y:${dy}px;--pull-angle:0deg"><g transform="scale(1.65)">${ironObject("clip")}</g></g></g>`}).join("")}
   }else if(kind==="generator"){body=`<g transform="translate(200 95)"><circle r="54" fill="#e3e9e6" stroke="#718c98" stroke-width="3"/><g class="${ratio>0?"spin":""}" style="animation-duration:${Math.max(.25,2/(ratio+.1))}s"><path d="M0 0H57V-25" fill="none" stroke="#486777" stroke-width="8" stroke-linecap="round"/><circle cx="57" cy="-25" r="9" fill="#d4a24c"/><circle r="10" fill="#486777"/></g></g>`}
   else if(kind==="solar"){body=`<circle cx="75" cy="48" r="${18+ratio*13}" fill="#edbd5e"/>${[0,1,2,3].map(i=>`<path d="M${95+i*28} 62l60 64" stroke="#e1b14c" opacity="${.2+ratio*.7}" stroke-width="3" stroke-dasharray="6 4"/>`).join("")}<g transform="translate(180 70) skewX(-17)"><rect width="140" height="80" rx="4" fill="#315a7e"/>${[1,2,3].map(i=>`<path d="M${35*i} 0V80M0 ${20*i}H140" stroke="#9db8c6"/>`).join("")}</g>`}
   else if(kind==="charges"){const d=65+(s.d??20)*2.1,q1=s.q1,q2=s.q2;body=`<circle cx="${200-d/2}" cy="92" r="25" fill="${q1>=0?"#cb7462":"#588eae"}"/><circle cx="${200+d/2}" cy="92" r="25" fill="${q2>=0?"#cb7462":"#588eae"}"/><text x="${200-d/2}" y="98" text-anchor="middle" fill="white" font-size="20">${q1>0?"+":q1<0?"−":"0"}</text><text x="${200+d/2}" y="98" text-anchor="middle" fill="white" font-size="20">${q2>0?"+":q2<0?"−":"0"}</text><text x="200" y="152" text-anchor="middle" fill="#4a626e">${esc(z.extra)}</text>`}
