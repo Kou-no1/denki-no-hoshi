@@ -136,6 +136,7 @@
  return {terminal,geometry,path,closestSegment,clear,obstacle,inside};
 })();
  let wireStyle="curve",wireSelected=null,wirePoints=[],wireEditing=false,wireDrag=null,ignoreWireClickUntil=0;
+ let movePreview=null,partDrag=null,ignorePartClickUntil=0;
  const isSchool=()=>course?.startsWith("g");
  const rubyEnabled=()=>!course||course==="free"||course==="code"||isSchool();
  const annotate=html=>rubyEnabled()?Ruby.decorate(html):html;
@@ -146,7 +147,7 @@
  const icon={battery:"🔋",bulb:"💡",motor:"⚙",switch:"⌁",resistor:"▤",led:"◈",ammeter:"Ⓐ",voltmeter:"Ⓥ",conductor:"▣",coil:"🧲"};
  function setPage(html){app.innerHTML=annotate(html);window.scrollTo(0,0)}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
- function resetNav(){stopBlink();closeSerial();lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
+ function resetNav(){stopBlink();closeSerial();movePreview=null;partDrag=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
  function home(){
   resetNav();course=null;
   const done=lessons.filter(l=>completed[l.id]).length;
@@ -159,7 +160,7 @@
   setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${c[1]} / SCIENCE LAB</p><h1>${c[2]}</h1><p>${c[3]}</p></header><div class="mission-list">${lessons.filter(l=>l.course===id).map((l,i)=>`<button class="mission" data-lesson="${l.id}"><span class="number">${String(i+1).padStart(2,"0")}</span><span><strong>${l.title}</strong><small>${l.desc}</small></span><span class="status">${completed[l.id]?"✓":"→"}</span></button>`).join("")}</div>`);
  }
  function begin(l){
-  stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";observations=[];quiz=null;pred=null;hint=false;undoStack=[];
+  stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
   if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires);if(["3-4","3-5"].includes(l.id))selected=parts.find(p=>p.type==="conductor")?.id??null}
   if(l.kind==="lab")labState=Object.fromEntries(Experiments[l.experiment].controls.map(c=>[c.key,c.start]));
   if(l.kind==="program"){const s=l.program;progState={sensor:s==="temp"?20:s==="button"?0:120,threshold:s==="temp"?28:100,op:s==="light"?">":"<",delay:600,enabled:false}}
@@ -179,6 +180,67 @@
  function checkpoint(){undoStack.push({parts:clone(parts),wires:clone(wires)});if(undoStack.length>40)undoStack.shift()}
  function coords(term){const [id,t]=term.split(":"),p=parts.find(p=>p.id===id);return p?Routing.terminal(p,t):null}
  function pointAt(e){const svg=$("#circuit");if(!svg)return null;const matrix=svg.getScreenCTM();if(!matrix)return null;const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(matrix.inverse());return {x:Math.max(8,Math.min(472,Math.round(p.x))),y:Math.max(8,Math.min(302,Math.round(p.y)))}}
+ function moveCandidate(id,point,all=parts){
+  const p=all.find(x=>x.id===id);if(!p||!point||!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
+  const x=Math.max(48,Math.min(432,Math.round(point.x/5)*5)),y=Math.max(p.type==="bulb"?55:40,Math.min(245,Math.round(point.y/5)*5));
+  const a=Routing.obstacle({...p,x,y});
+  const conflict=all.some(q=>{if(q.id===id)return false;const b=Routing.obstacle(q);return a.l-3<b.r+3&&a.r+3>b.l-3&&a.t<b.b&&a.b>b.t});
+  return {id,x,y,valid:(x===p.x&&y===p.y)||!conflict};
+ }
+ function ghostMarkup(preview,result){
+  if(!preview)return "";const p=parts.find(x=>x.id===preview.id);if(!p)return "";
+  const g={...p,x:0,y:0},b=Routing.obstacle(g);
+  const artwork=shape(g,result.results[p.id]).replace(/\s(?:data-part|data-terminal|role|tabindex|aria-label)="[^"]*"/g,"");
+  return `<g class="move-ghost ${preview.valid?"":"invalid"}" data-preview-id="${esc(p.id)}" transform="translate(${preview.x} ${preview.y})" aria-hidden="true" pointer-events="none"><rect class="ghost-outline" x="${b.l-7}" y="${b.t-4}" width="${b.r-b.l+14}" height="${b.b-b.t+8}" rx="8"/><ellipse class="ghost-shadow" cx="0" cy="12" rx="33" ry="9"/><g class="ghost-artwork">${artwork}</g></g>`;
+ }
+ function paintMovePreview(){
+  const board=$("#circuit"),layer=$("#move-ghost-layer");if(!board||!layer)return;
+  const moving=boardMode==="move"&&selected;board.classList.toggle("is-moving",!!moving);
+  board.querySelectorAll(".part-instance").forEach(el=>el.classList.toggle("is-moving-part",!!moving&&el.dataset.partInstance===selected));
+  let ghost=layer.firstElementChild;
+  if(!moving||!movePreview){layer.innerHTML="";ghost=null}
+  else{if(!ghost||ghost.dataset.previewId!==movePreview.id){layer.innerHTML=ghostMarkup(movePreview,Circuit.solve(parts,wires));ghost=layer.firstElementChild}if(ghost){ghost.setAttribute("transform",`translate(${movePreview.x} ${movePreview.y})`);ghost.classList.toggle("invalid",!movePreview.valid)}}
+  const status=$("#move-status");if(status){status.hidden=!moving;status.classList.toggle("invalid",!!movePreview&&!movePreview.valid);status.innerHTML=rubyText(movePreview&&!movePreview.valid?"ほかの部品と重なっているよ。":movePreview?"ここに置けるよ。":"置きたい場所に動かそう。")}
+ }
+ function startMove(id){if(!parts.some(p=>p.id===id))return false;selected=id;boardMode="move";movePreview=null;pending=null;wirePoints=[];wireSelected=null;wireEditing=false;return true}
+ function cancelMove(){movePreview=null;partDrag=null;boardMode="wire";updateWorkspace()}
+ function commitMove(candidate){
+  if(!candidate||!candidate.valid||candidate.id!==selected)return false;const p=parts.find(x=>x.id===candidate.id);if(!p)return false;
+  if(p.x!==candidate.x||p.y!==candidate.y){checkpoint();p.x=candidate.x;p.y=candidate.y}
+  movePreview=null;boardMode="wire";updateWorkspace();return true;
+ }
+ function eventInBoard(e,board){const r=board.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom}
+ function beginPartPointer(e){
+  if(lesson?.kind!=="board"||e.button>0||partDrag||wireDrag)return false;
+  const board=e.target.closest("#circuit");if(!board)return false;
+  const mode=boardMode==="move"&&!!selected,component=e.target.closest("[data-part]");
+  if(!mode&&(!component||pending||wireEditing||e.target.closest("[data-terminal],[data-wire]")))return false;
+  const id=mode?selected:component.dataset.part,p=parts.find(x=>x.id===id),point=pointAt(e);if(!p||!point)return false;
+  partDrag={id,pointer:e.pointerId,board,mode,moved:false,startClient:[e.clientX,e.clientY],dx:mode?0:p.x-point.x,dy:mode?0:p.y-point.y};
+  try{board.setPointerCapture(e.pointerId)}catch{}
+  if(mode){movePreview=moveCandidate(id,point);paintMovePreview()}
+  return true;
+ }
+ function trackPartPointer(e){
+  const d=partDrag;
+  if(d&&d.pointer===e.pointerId){
+   if(!d.moved&&Math.hypot(e.clientX-d.startClient[0],e.clientY-d.startClient[1])>=5){d.moved=true;if(!d.mode)startMove(d.id)}
+   if(d.mode||d.moved){e.preventDefault();const p=pointAt(e);if(p){movePreview=moveCandidate(d.id,{x:p.x+d.dx,y:p.y+d.dy});paintMovePreview()}}
+   return true;
+  }
+  if(boardMode==="move"&&selected&&e.pointerType!=="touch"&&e.target.closest("#circuit")){movePreview=moveCandidate(selected,pointAt(e));paintMovePreview();return true}
+  return false;
+ }
+ function finishPartPointer(e,cancel=false){
+  const d=partDrag;if(!d||d.pointer!==e.pointerId)return false;partDrag=null;
+  try{if(d.board.hasPointerCapture(e.pointerId))d.board.releasePointerCapture(e.pointerId)}catch{}
+  if(!d.mode&&!d.moved){if(!cancel){ignorePartClickUntil=Date.now()+300;selected=d.id;pending=null;wirePoints=[];wireSelected=null;wireEditing=false;boardMode="wire";updateWorkspace();showInspector()}return true}
+  ignorePartClickUntil=Date.now()+400;
+  if(cancel||!eventInBoard(e,d.board)){cancelMove();return true}
+  const point=pointAt(e),candidate=point&&moveCandidate(d.id,{x:point.x+d.dx,y:point.y+d.dy});
+  if(!commitMove(candidate)){if(!d.mode)cancelMove();else{movePreview=candidate;paintMovePreview()}}
+  return true;
+ }
  function wireMeta(i,points,style){const w=wires[i];if(!w)return;w[2]={...(w[2]||{}),style:style||w[2]?.style||wireStyle,points:points??w[2]?.points??[]}}
  function addWirePoint(i,p){const w=wires[i],a=coords(w[0]),b=coords(w[1]);if(!a||!b)return;const old=clone(w[2]?.points||[]);const at=Routing.closestSegment([a,...old,b],p);old.splice(at,0,p);wireMeta(i,old)}
  function wirePath(w){return Routing.path(Routing.geometry(parts,w,wireStyle))}
@@ -238,7 +300,7 @@
   const activeWire=wireSelected!==null&&wires[wireSelected];
   const style=activeWire?.[2]?.style||wireStyle;
   const blocked=wires.some(w=>Routing.geometry(parts,w,wireStyle)?.fallback);
-  return `<div class="circuit-layout"><aside class="circuit-sidebar" aria-label="回路の操作パネル"><div class="sidebar-header"><strong>実験道具</strong><span>TOOLBOX</span></div><section class="tool-section palette-section"><div class="tool-title"><h3>部品を追加</h3><span class="tiny">＋</span></div><div class="parts palette-grid">${palette().map(t=>`<button class="palette-tile" data-add="${t}" aria-label="${specs[t].name}を追加">${paletteArt(t)}<span>${specs[t].name}</span></button>`).join("")}</div><p class="tiny palette-help">使いたい部品を押すとボードに出るよ。</p></section><div class="inspector tool-section">${p?`<h3>選んだ部品</h3><div class="selected-part-heading">${paletteArt(p.type)}<strong>${esc(partLabel(p))}</strong></div>${p.type==="switch"?`<button class="primary" data-action="toggle-switch">${p.closed?"入 → 切":"切 → 入"}</button>`:p.type==="conductor"?`${materialButtons(p)}`:specs[p.type].unit&&!((course==="g3"||course==="g4")&&p.type!=="battery")?`<label>${specs[p.type].unit==="Ω"?"抵抗値":p.type==="led"?"順方向電圧":"電池の起電力"} <output>${p.value} ${specs[p.type].unit}</output><input id="partvalue" type="range" min="${isSchool()&&p.type==="battery"?1.5:specs[p.type].min}" max="${isSchool()&&p.type==="battery"?1.5:specs[p.type].max}" step="${p.type==="battery"?.5:p.type==="led"?.1:1}" value="${p.value}"></label>`:""}${!isSchool()||p.type==="ammeter"||p.type==="voltmeter"?`<div class="measure"><span>電圧 <b>${num(r.voltage)} V</b></span><span>電流 <b>${num(r.current,3)} A</b></span><span>電力 <b>${num(r.power,3)} W</b></span></div>`:`<p>${p.type==="bulb"?(Math.abs(r.current)>.003?"💡 点灯中":"消灯中"):p.type==="motor"?(Math.abs(r.current)>.003?"回転中":"停止中"):"部品を選択中"}</p>`}<div class="actions"><button class="secondary" data-action="move">${boardMode==="move"?"移動をやめる":"部品を移動"}</button>${["battery","led"].includes(p.type)?'<button class="secondary" data-action="flip">＋／− の向きを反転</button>':""}<button class="danger" data-action="delete">取り外す</button></div>`:'<h3>選んだ部品</h3><p class="empty-selection">ボード上の部品を押すと、ここで設定できるよ。</p>'}</div><section class="tool-section wire-section"><div class="wire-controls"><h3>電線の形</h3><div class="seg" aria-label="電線の形"><button data-wire-style="line" class="${style==="line"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 16L31 4"/></svg><span>直線・斜め</span></button><button data-wire-style="corner" class="${style==="corner"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 4H17V16H31"/></svg><span>折れ線</span></button><button data-wire-style="curve" class="${style==="curve"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 4C19 4 15 16 31 16"/></svg><span>曲線</span></button></div>${activeWire?`<button class="secondary" data-action="wire-bend">${wireEditing?"曲げ点の追加を終了":"＋ 曲げ点を追加"}</button><button class="secondary" data-action="wire-straight">曲げ点を消す</button><button class="danger" data-action="wire-delete">電線を外す</button>`:""}</div></section><details class="tool-section part-list"><summary>置いた部品（${parts.length}）</summary><div class="placed-list">${parts.map((item,i)=>`<button class="placed-button ${selected===item.id?"is-selected":""}" data-part="${item.id}" aria-pressed="${selected===item.id}">${paletteArt(item.type)}<span>${i+1}. ${esc(partLabel(item))}</span></button>`).join("")||'<p class="tiny">まだ部品がないよ。</p>'}</div></details><details class="tool-section wire-list"><summary>つないだ電線（${wires.length}）</summary><div class="placed-list">${wires.map((w,i)=>`<button class="placed-button ${wireSelected===i?"is-selected":""}" data-wire-pick="${i}" aria-pressed="${wireSelected===i}">⌁ <span>電線 ${i+1}</span></button>`).join("")||'<p class="tiny">まだ電線がないよ。</p>'}</div></details><section class="tool-section board-commands"><h3>操作</h3><div class="board-tools"><div class="seg"><button data-action="real" class="${!schematic?"active":""}">実物</button><button data-action="schematic" class="${schematic?"active":""}">回路図</button></div><button class="secondary" data-action="undo" ${undoStack.length?"":"disabled"}>↶ 戻す</button><button class="secondary" data-action="reset">最初から</button><button class="secondary" data-action="save">📒 保存</button></div></section></aside><div class="circuit-main"><div class="circuit-stage-title"><h2>回路実験ボード</h2><span class="tiny">${schematic?"回路図":"実物"}</span></div><p class="guide" role="status">${pending?"空いている場所を押すと曲げ点ができるよ。最後に接続先の端子を選ぼう。":wireEditing?"電線を通したい場所を押して曲げ点を追加しよう。":boardMode==="move"?"部品を選択し、置きたい場所を押そう。":activeWire?"電線をドラッグして曲げよう。青い点も動かせるよ。":"端子（青い丸）を2つ選ぶと電線がつながるよ。電線を選ぶと形を変えられる。電線が交差しても端子でつながなければ接続されないよ。"} </p><div class="board"><svg id="circuit" viewBox="0 0 480 310" aria-label="回路実験ボード"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#bdcdd0" opacity=".45"/></pattern></defs><rect width="480" height="310" fill="url(#grid)" data-board-bg="1"/>${wireSvg}${pendingPath()}${parts.map(p=>shape(p,result.results[p.id])).join("")}</svg></div><div class="board-status">${blocked?'<p class="warning">配線が部品と重なっています。部品や曲げ点を移動してください。</p>':""}${result.warning?`<p class="warning" role="alert">${esc(result.warning)}</p>`:`<p class="tiny">${parts.length} 部品 / ${wires.length} 本の電線　${schematic?"回路図モード":"実物風モード"}</p>`}</div>${course==="mid"&&lesson.id==="m-1"?ohmGraph(result):""}<details><summary>実験モデルと安全について</summary><p>電池は内部抵抗0.15Ω、導線は理想導線。豆電球・モーターは固定抵抗の簡易モデル、LEDは簡易ダイオードです。電流の正負は左端子から右端子の向きを基準にします。電池の並列は同じ電池のみ。実物でショートや過負荷を起こさないでください。</p></details></div></div>`;
+  return `<div class="circuit-layout"><aside class="circuit-sidebar" aria-label="回路の操作パネル"><div class="sidebar-header"><strong>実験道具</strong><span>TOOLBOX</span></div><section class="tool-section palette-section"><div class="tool-title"><h3>部品を追加</h3><span class="tiny">＋</span></div><div class="parts palette-grid">${palette().map(t=>`<button class="palette-tile" data-add="${t}" aria-label="${specs[t].name}を追加">${paletteArt(t)}<span>${specs[t].name}</span></button>`).join("")}</div><p class="tiny palette-help">使いたい部品を押すとボードに出るよ。</p></section><div class="inspector tool-section">${p?`<h3>選んだ部品</h3><div class="selected-part-heading">${paletteArt(p.type)}<strong>${esc(partLabel(p))}</strong></div>${p.type==="switch"?`<button class="primary" data-action="toggle-switch">${p.closed?"入 → 切":"切 → 入"}</button>`:p.type==="conductor"?`${materialButtons(p)}`:specs[p.type].unit&&!((course==="g3"||course==="g4")&&p.type!=="battery")?`<label>${specs[p.type].unit==="Ω"?"抵抗値":p.type==="led"?"順方向電圧":"電池の起電力"} <output>${p.value} ${specs[p.type].unit}</output><input id="partvalue" type="range" min="${isSchool()&&p.type==="battery"?1.5:specs[p.type].min}" max="${isSchool()&&p.type==="battery"?1.5:specs[p.type].max}" step="${p.type==="battery"?.5:p.type==="led"?.1:1}" value="${p.value}"></label>`:""}${!isSchool()||p.type==="ammeter"||p.type==="voltmeter"?`<div class="measure"><span>電圧 <b>${num(r.voltage)} V</b></span><span>電流 <b>${num(r.current,3)} A</b></span><span>電力 <b>${num(r.power,3)} W</b></span></div>`:`<p>${p.type==="bulb"?(Math.abs(r.current)>.003?"💡 点灯中":"消灯中"):p.type==="motor"?(Math.abs(r.current)>.003?"回転中":"停止中"):"部品を選択中"}</p>`}<div class="actions"><button class="secondary move-button ${boardMode==="move"?"move-active":""}" data-action="move" aria-pressed="${boardMode==="move"}">${boardMode==="move"?"移動をやめる":"部品を移動"}</button>${["battery","led"].includes(p.type)?'<button class="secondary" data-action="flip">＋／− の向きを反転</button>':""}<button class="danger" data-action="delete">取り外す</button></div>`:'<h3>選んだ部品</h3><p class="empty-selection">ボード上の部品を押すと、ここで設定できるよ。</p>'}</div><section class="tool-section wire-section"><div class="wire-controls"><h3>電線の形</h3><div class="seg" aria-label="電線の形"><button data-wire-style="line" class="${style==="line"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 16L31 4"/></svg><span>直線・斜め</span></button><button data-wire-style="corner" class="${style==="corner"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 4H17V16H31"/></svg><span>折れ線</span></button><button data-wire-style="curve" class="${style==="curve"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 4C19 4 15 16 31 16"/></svg><span>曲線</span></button></div>${activeWire?`<button class="secondary" data-action="wire-bend">${wireEditing?"曲げ点の追加を終了":"＋ 曲げ点を追加"}</button><button class="secondary" data-action="wire-straight">曲げ点を消す</button><button class="danger" data-action="wire-delete">電線を外す</button>`:""}</div></section><details class="tool-section part-list"><summary>置いた部品（${parts.length}）</summary><div class="placed-list">${parts.map((item,i)=>`<button class="placed-button ${selected===item.id?"is-selected":""}" data-part="${item.id}" aria-pressed="${selected===item.id}">${paletteArt(item.type)}<span>${i+1}. ${esc(partLabel(item))}</span></button>`).join("")||'<p class="tiny">まだ部品がないよ。</p>'}</div></details><details class="tool-section wire-list"><summary>つないだ電線（${wires.length}）</summary><div class="placed-list">${wires.map((w,i)=>`<button class="placed-button ${wireSelected===i?"is-selected":""}" data-wire-pick="${i}" aria-pressed="${wireSelected===i}">⌁ <span>電線 ${i+1}</span></button>`).join("")||'<p class="tiny">まだ電線がないよ。</p>'}</div></details><section class="tool-section board-commands"><h3>操作</h3><div class="board-tools"><div class="seg"><button data-action="real" class="${!schematic?"active":""}">実物</button><button data-action="schematic" class="${schematic?"active":""}">回路図</button></div><button class="secondary" data-action="undo" ${undoStack.length?"":"disabled"}>↶ 戻す</button><button class="secondary" data-action="reset">最初から</button><button class="secondary" data-action="save">📒 保存</button></div></section></aside><div class="circuit-main"><div class="circuit-stage-title"><h2>回路実験ボード</h2><span class="tiny">${schematic?"回路図":"実物"}</span></div><p class="guide" role="status">${pending?"空いている場所を押すと曲げ点ができるよ。最後に接続先の端子を選ぼう。":wireEditing?"電線を通したい場所を押して曲げ点を追加しよう。":boardMode==="move"?"部品の影を置きたい場所に動かして、押すと移動できるよ。":activeWire?"電線をドラッグして曲げよう。青い点も動かせるよ。":"端子（青い丸）を2つ選ぶと電線がつながるよ。電線を選ぶと形を変えられる。電線が交差しても端子でつながなければ接続されないよ。"} </p><p id="move-status" class="move-status" ${boardMode==="move"?"":"hidden"}>${movePreview&&!movePreview.valid?"ほかの部品と重なっているよ。":"置きたい場所に動かそう。"}</p><div class="board"><svg id="circuit" class="${boardMode==="move"?"is-moving":""}" viewBox="0 0 480 310" aria-label="回路実験ボード"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#bdcdd0" opacity=".45"/></pattern></defs><rect width="480" height="310" fill="url(#grid)" data-board-bg="1"/>${wireSvg}${pendingPath()}${parts.map(p=>`<g class="part-instance ${boardMode==="move"&&selected===p.id?"is-moving-part":""}" data-part-instance="${p.id}">${shape(p,result.results[p.id])}</g>`).join("")}<g id="move-ghost-layer" pointer-events="none">${boardMode==="move"?ghostMarkup(movePreview,result):""}</g></svg></div><div class="board-status">${blocked?'<p class="warning">配線が部品と重なっています。部品や曲げ点を移動してください。</p>':""}${result.warning?`<p class="warning" role="alert">${esc(result.warning)}</p>`:`<p class="tiny">${parts.length} 部品 / ${wires.length} 本の電線　${schematic?"回路図モード":"実物風モード"}</p>`}</div>${course==="mid"&&lesson.id==="m-1"?ohmGraph(result):""}<details><summary>実験モデルと安全について</summary><p>電池は内部抵抗0.15Ω、導線は理想導線。豆電球・モーターは固定抵抗の簡易モデル、LEDは簡易ダイオードです。電流の正負は左端子から右端子の向きを基準にします。電池の並列は同じ電池のみ。実物でショートや過負荷を起こさないでください。</p></details></div></div>`;
  }
  function ohmGraph(result){
   const r=parts.find(p=>p.type==="resistor");if(!r)return "";const v=Math.abs(result.results[r.id].voltage),i=Math.abs(result.results[r.id].current),max=Math.max(.6,12/r.value);
@@ -333,15 +395,15 @@
   switch(name){
    case "print":window.print();break;case "video":{const v=embeddedVideos[lesson.program];const target=$("#video-container");if(v&&target)target.innerHTML=annotate(`<iframe title="${esc(v[1])}" src="https://www.youtube-nocookie.com/embed/${v[0]}?cc_load_policy=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px"></iframe><p class="tiny">再生できない場合は下の公式教材リンクから見よう。</p>`);break;}case "home":home();break;case "back":course==="free"?home():coursePage(course);break;case "free":free();break;case "album":album();break;
    case "real":schematic=false;updateWorkspace();break;case "schematic":schematic=true;updateWorkspace();break;
-   case "undo":{const a=undoStack.pop();if(a){parts=a.parts;wires=a.wires;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace()}break}
+   case "undo":{movePreview=null;boardMode="wire";const a=undoStack.pop();if(a){parts=a.parts;wires=a.wires;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace()}break}
    case "wire-bend":wireEditing=!wireEditing;pending=null;wirePoints=[];updateWorkspace();break;
    case "wire-straight":if(wireSelected!==null){checkpoint();wireMeta(wireSelected,[]);wireEditing=false;updateWorkspace()}break;
    case "wire-delete":if(wireSelected!==null){checkpoint();wires.splice(wireSelected,1);wireSelected=null;wireEditing=false;pending=null;wirePoints=[];updateWorkspace()}break;
    case "reset":begin(lesson);break;case "save":save();break;
    case "toggle-switch":{const p=parts.find(p=>p.id===selected);if(p){checkpoint();p.closed=!p.closed;updateWorkspace()}break}
-   case "delete":checkpoint();parts=parts.filter(p=>p.id!==selected);wires=wires.filter(w=>!w.slice(0,2).some(t=>t.split(":")[0]===selected));selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace();break;
+   case "delete":movePreview=null;boardMode="wire";checkpoint();parts=parts.filter(p=>p.id!==selected);wires=wires.filter(w=>!w.slice(0,2).some(t=>t.split(":")[0]===selected));selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace();break;
    case "flip":{const p=parts.find(x=>x.id===selected);if(p&&["battery","led"].includes(p.type)){checkpoint();p.flipped=!p.flipped;pending=null;wirePoints=[];updateWorkspace()}break}
-   case "move":boardMode=boardMode==="move"?"wire":"move";pending=null;wirePoints=[];wireSelected=null;wireEditing=false;updateWorkspace();break;
+   case "move":if(boardMode==="move"){cancelMove()}else if(startMove(selected)){updateWorkspace()}break;
    case "hint":hint=!hint;refreshFooter();break;case "check":check();break;
    case "next":{const ls=lessons.filter(l=>l.course===course),next=ls[ls.findIndex(l=>l.id===lesson.id)+1];next?begin(next):coursePage(course);break}
    case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();$("#observations").innerHTML=annotate(observationHTML());break}
@@ -353,6 +415,7 @@
   }
  }
  app.addEventListener("click",e=>{
+  if(Date.now()<ignorePartClickUntil&&e.target.closest("#circuit"))return;
   const t=e.target.closest("[data-action],[data-course],[data-lesson],[data-add],[data-material],[data-terminal],[data-wire],[data-wire-pick],[data-wire-style],[data-part],[data-quiz],[data-board-bg],[data-album],[data-delete-album]");if(!t)return;
   const d=t.dataset;
   if(d.material){selectMaterial(d.material);return}
@@ -362,22 +425,24 @@
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
-  if(d.add){if(parts.length>=16){notify("部品は16個までだよ。");return}checkpoint();const type=d.add,id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spots=[];for(let y=60;y<=245;y+=92)for(let x=65;x<=420;x+=115)spots.push([x,y]);const [x,y]=spots.find(([x,y])=>parts.every(p=>Math.abs(p.x-x)>90||Math.abs(p.y-y)>70))??[240,155];parts.push({id,type,x,y,value:specs[type].value,closed:false});selected=id;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace();showInspector();return}
+  if(d.add){if(parts.length>=16){notify("部品は16個までだよ。");return}checkpoint();const type=d.add,id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spots=[];for(let y=60;y<=245;y+=92)for(let x=65;x<=420;x+=115)spots.push([x,y]);const [x,y]=spots.find(([x,y])=>parts.every(p=>Math.abs(p.x-x)>90||Math.abs(p.y-y)>70))??[240,155];parts.push({id,type,x,y,value:specs[type].value,closed:false});selected=id;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;boardMode="wire";movePreview=null;updateWorkspace();showInspector();return}
   if(d.terminal){const key=d.terminal;wireSelected=null;wireEditing=false;selected=null;if(!pending||pending===key){pending=pending===key?null:key;wirePoints=[]}else{if(!wires.some(([a,b])=>a===pending&&b===key||b===pending&&a===key)){checkpoint();wires.push([pending,key,{style:wireStyle,points:clone(wirePoints)}])}pending=null;wirePoints=[]}boardMode="wire";updateWorkspace();return}
   if(d.wire!==undefined){if(Date.now()<ignoreWireClickUntil)return;wireSelected=+d.wire;wireEditing=false;selected=null;pending=null;wirePoints=[];boardMode="wire";updateWorkspace();return}
-  if(d.part){selected=d.part;pending=null;wirePoints=[];wireSelected=null;wireEditing=false;updateWorkspace();showInspector();return}
+  if(d.part){selected=d.part;pending=null;wirePoints=[];wireSelected=null;wireEditing=false;boardMode="wire";movePreview=null;updateWorkspace();showInspector();return}
   if(d.boardBg&&pending){const p=pointAt(e);if(p&&wirePoints.length<12&&!parts.some(x=>Routing.inside(p,Routing.obstacle(x)))){wirePoints.push(p);updateWorkspace()}return}
   if(d.boardBg&&wireEditing&&wireSelected!==null){const p=pointAt(e);if(p&&!parts.some(x=>Routing.inside(p,Routing.obstacle(x)))){checkpoint();addWirePoint(wireSelected,p);updateWorkspace()}return}
   if(d.boardBg&&wireSelected!==null){wireSelected=null;wireEditing=false;updateWorkspace();return}
-  if(d.boardBg&&boardMode==="move"&&selected){const svg=$("#circuit"),point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const p=point.matrixTransform(svg.getScreenCTM().inverse()),target=parts.find(x=>x.id===selected);if(target){checkpoint();target.x=Math.max(48,Math.min(432,Math.round(p.x/5)*5));target.y=Math.max(40,Math.min(247,Math.round(p.y/5)*5));boardMode="wire";updateWorkspace()}}
+  if(d.boardBg&&boardMode==="move"&&selected){const candidate=moveCandidate(selected,pointAt(e));if(!commitMove(candidate)){movePreview=candidate;paintMovePreview()}return}
  });
  app.addEventListener("pointerdown",e=>{
+  if(beginPartPointer(e))return;
   const group=e.target.closest("[data-wire]");if(!group||e.button>0||lesson?.kind!=="board")return;
   const p=pointAt(e);if(!p)return;const i=+group.dataset.wire,bend=e.target.dataset.bend;const w=wires[i];if(!w)return;
   wireDrag={i,bend:bend===undefined?null:+bend,start:p,startClient:[e.clientX,e.clientY],pointer:e.pointerId,group,original:clone(w),draft:null,moved:false};
   try{group.setPointerCapture(e.pointerId)}catch{}
  });
  app.addEventListener("pointermove",e=>{
+  if(trackPartPointer(e))return;
   const d=wireDrag;if(!d||e.pointerId!==d.pointer)return;
   if(!d.moved&&Math.hypot(e.clientX-d.startClient[0],e.clientY-d.startClient[1])<5)return;
   const p=pointAt(e);if(!p||parts.some(x=>Routing.inside(p,Routing.obstacle(x))))return;d.moved=true;e.preventDefault();
@@ -392,8 +457,9 @@
   try{d.group.releasePointerCapture(e.pointerId)}catch{}
   if(d.moved){ignoreWireClickUntil=Date.now()+400;if(!cancel&&d.draft){checkpoint();wires[d.i]=d.draft;wireSelected=d.i;wireEditing=false;selected=null;pending=null;wirePoints=[];boardMode="wire"}updateWorkspace()}
  }
- app.addEventListener("pointerup",e=>finishWireDrag(e));
- app.addEventListener("pointercancel",e=>finishWireDrag(e,true));
+ app.addEventListener("pointerup",e=>{if(!finishPartPointer(e))finishWireDrag(e)});
+ app.addEventListener("pointercancel",e=>{if(!finishPartPointer(e,true))finishWireDrag(e,true)});
+ document.addEventListener?.("keydown",e=>{if(e.key==="Escape"&&boardMode==="move"){e.preventDefault();cancelMove()}});
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
   const t=e.target;if(t.id==="memo"){pred=t.value;return}
