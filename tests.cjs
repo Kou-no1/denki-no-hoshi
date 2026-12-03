@@ -2,7 +2,7 @@ const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/
 const read=n=>fs.readFileSync(path.join(__dirname,n),"utf8");
 const fake={innerHTML:"",addEventListener(){},querySelectorAll(){return []},querySelector(){return null}};
 const ctx=vm.createContext({document:{querySelector:s=>s==="#app"?fake:null,activeElement:null},window:{scrollTo(){}},localStorage:{getItem(){return null},setItem(){}},console,Math,Date,setTimeout,clearTimeout,setInterval,clearInterval});
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,boardGoal,programGoal,codeText,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -19,10 +19,17 @@ assert.equal(D.lessons.length,39);assert.equal(new Set(D.lessons.map(l=>l.id)).s
 const solutions={"3-1":l=>[l.parts,D.loop("b","l")],"3-2":l=>[l.parts,[["b:a","l:a"],["b:b","l:b"]]],"3-3":l=>[l.parts.map(p=>p.id==="s"?{...p,closed:true}:p),l.wires],"3-4":l=>[l.parts.map(p=>p.id==="m"?{...p,value:1}:p),l.wires],"3-5":l=>[l.parts.map(p=>p.id==="m"?{...p,value:0}:p),l.wires],"4-1":l=>[l.parts,D.loop("b","b2","l")],"4-2":l=>[l.parts,[["b:a","b2:a"],["b:b","b2:b"],["b:a","l:a"],["b:b","l:b"]]],"4-3":l=>[l.parts,D.loop("b","m")],"4-4":l=>[l.parts,[["b:a","m:b"],["b:b","m:a"]]],"4-5":l=>[l.parts,D.loop("b","l","a")],"m-1":l=>[l.parts.map(p=>p.id==="b"?{...p,value:4}:p),l.wires],"m-2":l=>[l.parts,D.loop("b","r","a")],"m-3":l=>[l.parts,[...l.wires,["r:a","v:a"],["r:b","v:b"]]],"m-4":l=>[l.parts,D.loop("b","r","r2")],"m-5":l=>[l.parts,[["b:a","r:a"],["b:b","r:b"],["b:a","r2:a"],["b:b","r2:b"]]],"h-8":l=>[l.parts,[["b:a","r:a"],["b:b","r:b"],["b:a","r2:a"],["b:b","r2:b"]]]};
 let combos=0;
 for(const l of D.lessons){
- A.begin(l);assert(fake.innerHTML.includes(l.title),l.id+" render");assert(l.answer>=0&&l.answer<l.options.length,l.id+" quiz");
+ A.begin(l);const rendered=fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>|<rp>[\s\S]*?<\/rp>/g,"").replace(/<\/?ruby>/g,"");assert(rendered.includes(l.title),l.id+" render");assert.equal(fake.innerHTML.includes("<ruby>"),l.course.startsWith("g")||l.course==="code",l.id+" furigana");assert(l.answer>=0&&l.answer<l.options.length,l.id+" quiz");
  if(l.kind==="board"){A.setBoard(...solutions[l.id](l));assert(A.boardGoal(),l.id+" goal")}
  if(l.kind==="program"){A.setProg({sensor:0,threshold:l.program==="temp"?28:100,op:l.program==="light"?"<":">",delay:600,enabled:true});assert(A.programGoal(),l.id+" goal");assert(A.codeText().includes("basic.forever"))}
  if(l.kind==="lab"){const ex=E[l.experiment];let states=[{}];for(const c of ex.controls){const values=Array.from({length:Math.round((c.max-c.min)/c.step)+1},(_,i)=>+(c.min+i*c.step).toFixed(5));states=states.flatMap(s=>values.map(x=>({...s,[c.key]:x})))}
  let reachable=false;for(const s of states){const z=ex.calc(s);assert(typeof z.value==="string"||Number.isFinite(z.value),l.id+" finite");if(ex.goal(s))reachable=true;combos++}assert(reachable,l.id+" goal")}
 }
 console.log("OK: 6 circuit checks, 39 lesson renders and goals, "+combos+" experiment combinations");
+
+const routing=A.Routing;
+const sample=[{id:"b",type:"battery",x:100,y:60},{id:"l",type:"bulb",x:380,y:60},{id:"x",type:"resistor",x:240,y:60}];
+for(const style of ["curve","corner","line"]){const g=routing.geometry(sample,["b:b","l:a",{style,points:[]}]);assert(!g.fallback);assert.equal(g.points[0].x,142);assert.equal(g.points.at(-1).x,338);assert(g.points.slice(1).every((p,i)=>routing.clear(g.points[i],p,[routing.obstacle(sample[2])])));assert(routing.path(g).startsWith("M142 60")&&routing.path(g).endsWith("338 60"))}
+const manual=routing.geometry(sample,["b:b","l:a",{style:"line",points:[{x:220,y:180}]}]);assert(manual.points.some(p=>p.x===220&&p.y===180));assert.equal(routing.terminal({...sample[0],flipped:true},"a").x,142);
+const two=[{...sample[0],value:1.5},{...sample[1],value:10}],simple=[["b:a","l:a"],["b:b","l:b"]],withBends=simple.map(w=>[...w,{style:"curve",points:[{x:200,y:170}]}]);
+assert(near(C.solve(two,simple).results.l.current,C.solve(two,withBends).results.l.current));console.log("OK: routing geometry, polarity and preserved electrical connectivity");
