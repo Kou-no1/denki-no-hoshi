@@ -43,6 +43,99 @@
  const read=(k,d)=>{try{return JSON.parse(localStorage.getItem("denki-v1:"+k))??d}catch{return d}};
  const write=(k,v)=>{try{localStorage.setItem("denki-v1:"+k,JSON.stringify(v));return true}catch{return false}};
  let completed=read("completed",{}), albums=read("albums",[]), course=null,lesson=null,parts=[],wires=[],selected=null,pending=null,schematic=false,boardMode="wire",labState={},observations=[],pred=null,quiz=null,feedback="",hint=false,serialPort=null,serialReader=null,serialActive=false,blinkStart=0,blinkTimer=null,progState={},undoStack=[],drag=null;
+ const Routing = (function routingTools(){
+ const eq=(a,b)=>Math.abs(a.x-b.x)<1e-6&&Math.abs(a.y-b.y)<1e-6;
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+ const pt=(x,y)=>({x,y});
+ const terminal=(p,t)=>({x:p.x+(t==="a"?-42:42),y:p.y,dir:t==="a"?-1:1,id:p.id});
+ const obstacle=p=>({id:p.id,l:p.x-39,r:p.x+39,t:p.y-34,b:p.y+62});
+ const inside=(p,o)=>p.x>o.l+1e-6&&p.x<o.r-1e-6&&p.y>o.t+1e-6&&p.y<o.b-1e-6;
+ function crosses(a,b,o){
+  let lo=0,hi=1;
+  for(const [v,d,min,max] of [[a.x,b.x-a.x,o.l+.02,o.r-.02],[a.y,b.y-a.y,o.t+.02,o.b-.02]]){
+   if(Math.abs(d)<1e-8){if(v<=min||v>=max)return false;continue;}
+   const p=(min-v)/d,q=(max-v)/d;lo=Math.max(lo,Math.min(p,q));hi=Math.min(hi,Math.max(p,q));if(lo>=hi)return false;
+  }
+  return hi>0&&lo<1&&lo<hi;
+ }
+ const clear=(a,b,obs)=>!obs.some(o=>crosses(a,b,o));
+ const simplify=points=>{
+  const out=[];
+  for(const p of points){if(out.length&&eq(out.at(-1),p))continue;out.push(p);
+   while(out.length>=3){const [a,b,c]=out.slice(-3),u={x:b.x-a.x,y:b.y-a.y},v={x:c.x-b.x,y:c.y-b.y};if(Math.abs(u.x*v.y-u.y*v.x)<1e-6&&u.x*v.x+u.y*v.y>=0)out.splice(out.length-2,1);else break;}
+  }return out;
+ };
+ function orthogonal(a,b,obs){
+  if(eq(a,b))return [a];
+  const simple=[[a,pt(b.x,a.y),b],[a,pt(a.x,b.y),b]].filter(p=>clear(p[0],p[1],obs)&&clear(p[1],p[2],obs));
+  if(simple.length)return simplify(simple[0]);
+  const unique=xs=>[...new Set(xs.map(x=>Math.round(x*100)/100))].sort((a,b)=>a-b);
+  const xs=unique([8,472,a.x,b.x,...obs.flatMap(o=>[clamp(o.l-7,8,472),clamp(o.r+7,8,472)])]);
+  const ys=unique([8,302,a.y,b.y,...obs.flatMap(o=>[clamp(o.t-7,8,302),clamp(o.b+7,8,302)])]);
+  const nx=xs.length,ny=ys.length,n=nx*ny;
+  const nodes=Array.from({length:n},(_,i)=>pt(xs[i%nx],ys[Math.floor(i/nx)]));
+  const valid=nodes.map(p=>!obs.some(o=>inside(p,o)));
+  const ix=p=>xs.findIndex(x=>Math.abs(x-p.x)<.011)+nx*ys.findIndex(y=>Math.abs(y-p.y)<.011);
+  const from=ix(a),to=ix(b);
+  if(from<0||to<0||!valid[from]||!valid[to])return null;
+  const costs=new Float64Array(n*3).fill(Infinity), prev=new Int32Array(n*3).fill(-1),open=[];
+  const push=(id,g)=>{const p=nodes[Math.floor(id/3)],h=Math.abs(p.x-b.x)+Math.abs(p.y-b.y);open.push({id,g,f:g+h})};
+  costs[from*3]=0;push(from*3,0);let last=-1;
+  while(open.length){
+   let k=0;for(let i=1;i<open.length;i++)if(open[i].f<open[k].f)k=i;
+   const cur=open[k];open[k]=open.at(-1);open.pop();const {id,g}=cur;if(g!==costs[id])continue;
+   const idx=Math.floor(id/3),dir=id%3;if(idx===to){last=id;break;}
+   const x=idx%nx,y=Math.floor(idx/nx);
+   for(const [j,nd,allowed] of [[idx-1,1,x>0],[idx+1,1,x<nx-1],[idx-nx,2,y>0],[idx+nx,2,y<ny-1]]){
+    if(!allowed||!valid[j]||!clear(nodes[idx],nodes[j],obs))continue;
+    const next=j*3+nd,c=g+distance(nodes[idx],nodes[j])+(dir&&dir!==nd?15:0);
+    if(c+1e-8<costs[next]){costs[next]=c;prev[next]=id;push(next,c)}
+   }
+  }
+  if(last<0)return null;
+  const result=[];for(let k=last;k>=0;k=prev[k])result.push(nodes[Math.floor(k/3)]);
+  return simplify(result.reverse());
+ }
+ function geometry(parts,wire,defaultStyle="curve"){
+  const [aKey,bKey,meta={}]=wire;
+  const get=k=>{const [id,t]=k.split(":");const p=parts.find(p=>p.id===id);return p&&terminal(p,t)};
+  const a=get(aKey),b=get(bKey);if(!a||!b)return null;
+  const style=meta.style||defaultStyle,obs=parts.map(obstacle);
+  const stubs=(p)=>[16,10,5,1].map(d=>pt(clamp(p.x+p.dir*d,4,476),p.y)).find(q=>clear(p,q,obs.filter(o=>o.id!==p.id)))||pt(p.x,p.y);
+  const aa=stubs(a),bb=stubs(b);
+  const way=(Array.isArray(meta.points)?meta.points:[]).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>pt(clamp(p.x,8,472),clamp(p.y,8,302)));
+  const anchors=[aa,...way,bb],path=[a,aa];let fallback=false;
+  for(let i=1;i<anchors.length;i++){
+   const x=anchors[i-1],y=anchors[i];
+   let leg=style==="line"&&clear(x,y,obs)?[x,y]:orthogonal(x,y,obs);
+   if(!leg){fallback=true;leg=[x,y]}
+   path.push(...leg.slice(1));
+  }
+  path.push(b);
+  return {points:simplify(path),way,style,fallback};
+ }
+ function path(geom){
+  if(!geom?.points?.length)return "";
+  const ps=geom.points;let d=`M${ps[0].x} ${ps[0].y}`;
+  for(let i=1;i<ps.length;i++){
+   const p=ps[i],q=ps[i+1],a=ps[i-1];
+   if(geom.style!=="curve"||!q){d+=` L${p.x} ${p.y}`;continue}
+   const r=Math.min(8,distance(a,p)*.35,distance(p,q)*.35);
+   if(r<.1){d+=` L${p.x} ${p.y}`;continue}
+   const u=pt(p.x+(a.x-p.x)*r/distance(a,p),p.y+(a.y-p.y)*r/distance(a,p));
+   const v=pt(p.x+(q.x-p.x)*r/distance(p,q),p.y+(q.y-p.y)*r/distance(p,q));
+   d+=` L${u.x} ${u.y} Q${p.x} ${p.y} ${v.x} ${v.y}`;
+  }return d;
+ }
+ function closestSegment(points,p){
+  let at=0,best=Infinity;
+  for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1),d=distance(p,pt(a.x+t*dx,a.y+t*dy));if(d<best){best=d;at=i;}}
+  return at;
+ }
+ return {terminal,geometry,path,closestSegment,clear,obstacle,inside};
+})();
+ let wireStyle="curve",wireSelected=null,wirePoints=[],wireEditing=false,wireDrag=null,ignoreWireClickUntil=0;
  const isSchool=()=>course?.startsWith("g");
  const rubyEnabled=()=>!course||course==="free"||course==="code"||isSchool();
  const annotate=html=>rubyEnabled()?Ruby.decorate(html):html;
@@ -53,7 +146,7 @@
  const icon={battery:"🔋",bulb:"💡",motor:"⚙",switch:"⌁",resistor:"▤",led:"◈",ammeter:"Ⓐ",voltmeter:"Ⓥ",conductor:"▣",coil:"🧲"};
  function setPage(html){app.innerHTML=annotate(html);window.scrollTo(0,0)}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
- function resetNav(){stopBlink();closeSerial();lesson=null;selected=null;pending=null;feedback=""}
+ function resetNav(){stopBlink();closeSerial();lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
  function home(){
   resetNav();course=null;
   const done=lessons.filter(l=>completed[l.id]).length;
@@ -66,7 +159,7 @@
   setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${c[1]} / SCIENCE LAB</p><h1>${c[2]}</h1><p>${c[3]}</p></header><div class="mission-list">${lessons.filter(l=>l.course===id).map((l,i)=>`<button class="mission" data-lesson="${l.id}"><span class="number">${String(i+1).padStart(2,"0")}</span><span><strong>${l.title}</strong><small>${l.desc}</small></span><span class="status">${completed[l.id]?"✓":"→"}</span></button>`).join("")}</div>`);
  }
  function begin(l){
-  stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;schematic=course==="mid"||course==="high";boardMode="wire";observations=[];quiz=null;pred=null;hint=false;undoStack=[];
+  stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";observations=[];quiz=null;pred=null;hint=false;undoStack=[];
   if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires)}
   if(l.kind==="lab")labState=Object.fromEntries(Experiments[l.experiment].controls.map(c=>[c.key,c.start]));
   if(l.kind==="program"){const s=l.program;progState={sensor:s==="temp"?20:s==="button"?0:120,threshold:s==="temp"?28:100,op:s==="light"?">":"<",delay:600,enabled:false}}
@@ -84,31 +177,38 @@
   if(lesson.kind==="program")updateProgram();
  }
  function checkpoint(){undoStack.push({parts:clone(parts),wires:clone(wires)});if(undoStack.length>40)undoStack.shift()}
- function coords(term){const [id,t]=term.split(":"),p=parts.find(p=>p.id===id);return p?{x:p.x+(t==="a"?-42:42),y:p.y}:null}
- function pathWire(a,b){const x=(a.x+b.x)/2;return `M${a.x} ${a.y} H${x} V${b.y} H${b.x}`}
+ function coords(term){const [id,t]=term.split(":"),p=parts.find(p=>p.id===id);return p?Routing.terminal(p,t):null}
+ function pointAt(e){const svg=$("#circuit");if(!svg)return null;const matrix=svg.getScreenCTM();if(!matrix)return null;const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(matrix.inverse());return {x:Math.max(8,Math.min(472,Math.round(p.x))),y:Math.max(8,Math.min(302,Math.round(p.y)))}}
+ function wireMeta(i,points,style){const w=wires[i];if(!w)return;w[2]={...(w[2]||{}),style:style||w[2]?.style||wireStyle,points:points??w[2]?.points??[]}}
+ function addWirePoint(i,p){const w=wires[i],a=coords(w[0]),b=coords(w[1]);if(!a||!b)return;const old=clone(w[2]?.points||[]);const at=Routing.closestSegment([a,...old,b],p);old.splice(at,0,p);wireMeta(i,old)}
+ function wirePath(w){return Routing.path(Routing.geometry(parts,w,wireStyle))}
+ function wireSvgFor(w,i){const geo=Routing.geometry(parts,w,wireStyle);if(!geo)return "";const d=Routing.path(geo),active=wireSelected===i;return `<g data-wire="${i}" class="wire-group ${active?"wire-selected":""}" role="button" tabindex="0" aria-label="電線${i+1}を選択"><path d="${d}" class="wire-hit"/><path d="${d}" class="wire"/>${active?geo.way.map((p,j)=>`<circle class="wire-bend" data-bend="${j}" data-bend-wire="${i}" cx="${p.x}" cy="${p.y}" r="6" aria-label="曲げ点${j+1}"/>`).join(""):""}</g>`}
+ function pendingPath(){if(!pending||!wirePoints.length)return "";const a=coords(pending);if(!a)return "";const pts=[a,{x:a.x+a.dir*12,y:a.y},...wirePoints];return `<path d="${Routing.path({points:pts,style:wireStyle})}" class="wire-preview"/>${wirePoints.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4.5" class="wire-preview-point"/>`).join("")}`}
  function shape(p,result){
   const lit=Math.abs(result.current)>.003, bright=Math.min(1,Math.abs(result.current)*10), a=-42,b=42;
   const lab=esc(p.type==="conductor"?(p.value?"金属":"木・プラ"):specs[p.type].name);
   let svg="";
-  const lead='<path class="leadwire" d="M-42 0H-26M26 0H42"/>';
+  const lead='<path class="leadwire" d="M-42 0H-23M23 0H42"/>';
   switch(p.type){
-   case "battery":svg=schematic?'<path class="partline" d="M-42 0H-10M10 0H42M-10 -21V21M10 -12V12"/><text x="-17" y="-25" class="mark">+</text><text x="16" y="-20" class="mark">−</text>':'<rect x="-33" y="-14" width="66" height="28" rx="5" fill="#d7a447"/><rect x="14" y="-14" width="19" height="28" rx="4" fill="#68747b"/><rect x="-39" y="-7" width="7" height="14" rx="2" fill="#b9c6ca"/><text x="-23" y="5" font-size="13" fill="#3b3020">+</text><text x="22" y="5" font-size="13" fill="white">−</text>';break;
-   case "bulb":svg=lead+(lit?`<circle cx="0" cy="0" r="33" fill="#f7cf63" opacity="${.1+bright*.22}"/>`:"")+`<circle r="23" fill="${schematic?"#f7f5ee":lit?"#ffdd7b":"#e2e5e3"}" stroke="#536d79" stroke-width="2"/><path d="M-15 -15L15 15M15 -15L-15 15" class="partline"/>`;break;
+   case "battery":svg=schematic?'<path class="partline" d="M-42 0H-10M10 0H42M-10 -21V21M10 -12V12"/><text x="-17" y="-25" class="mark">+</text><text x="16" y="-20" class="mark">−</text>':'<path d="M-42 0H-32M32 0H42" class="leadwire"/><rect x="-34" y="-15" width="68" height="30" rx="5" fill="#d9a144" stroke="#9c772f" stroke-width="1"/><path d="M-30-11H12" stroke="#f9d58b" stroke-width="3" opacity=".8"/><rect x="14" y="-15" width="20" height="30" rx="4" fill="#64747b"/><rect x="-41" y="-7" width="9" height="14" rx="2" fill="#c5d1d5" stroke="#77888c"/><rect x="33" y="-11" width="7" height="22" rx="2" fill="#c5d1d5" stroke="#77888c"/><text x="-23" y="5" font-size="13" font-weight="bold" fill="#3b3020">+</text><text x="22" y="5" font-size="13" font-weight="bold" fill="white">−</text>';break;
+   case "bulb":if(!schematic){svg=`<path class="leadwire" d="M-42 0H-26M26 0H42"/><rect x="-27" y="-5" width="54" height="12" rx="4" fill="#334b56" stroke="#233843"/>${lit?`<circle cx="0" cy="-18" r="31" fill="#ffda6a" opacity="${.17+bright*.22}"/>`:""}<path d="M-10-8C-10-15-22-17-22-30A22 22 0 0 1 22-30C22-17 10-15 10-8Z" fill="${lit?"#ffdb76":"#e9f4f3"}" stroke="#718f9a" stroke-width="1.6"/><path d="M-13-35q-6 7-3 13" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" opacity=".85"/><path d="M-8-11V-24L-3-29L3-24L8-29V-11" stroke="${lit?"#d78b27":"#758992"}" stroke-width="1.7" fill="none"/><rect x="-12" y="-12" width="24" height="14" rx="3" fill="#b9c6cb" stroke="#607981"/><path d="M-10-8H10M-10-4H10" stroke="#71848c"/><circle cx="-22" cy="1" r="3" fill="#d7b360"/><circle cx="22" cy="1" r="3" fill="#d7b360"/>`;break;}svg=lead+(lit?`<circle cx="0" cy="0" r="33" fill="#f7cf63" opacity="${.1+bright*.22}"/>`:"")+`<circle r="23" fill="${schematic?"#f7f5ee":lit?"#ffdd7b":"#e2e5e3"}" stroke="#536d79" stroke-width="2"/><path d="M-15 -15L15 15M15 -15L-15 15" class="partline"/>`;break;
    case "motor":svg=lead+`<circle r="24" fill="#e0e6e8" stroke="#536d79" stroke-width="2"/>${schematic?'<text y="5" class="mark" text-anchor="middle">M</text>':`<g class="${lit?"spin":""}" style="animation-direction:${result.current>=0?"normal":"reverse"}"><path d="M0 0C-30-8-30-28-10-19L0 0C8-30 28-30 19-10L0 0C30 8 30 28 10 19L0 0C-8 30-28 30-19 10Z" fill="#70a7a8"/><circle r="5" fill="#3d6270"/></g>`}`;break;
-   case "switch":svg=lead+`<circle cx="-25" r="4" fill="#526e79"/><circle cx="25" r="4" fill="#526e79"/><path class="partline" d="M-25 0L25 ${p.closed?0:-24}"/>`;break;
+   case "switch":svg=schematic?lead+`<circle cx="-25" r="4" fill="#526e79"/><circle cx="25" r="4" fill="#526e79"/><path class="partline" d="M-25 0L25 ${p.closed?0:-24}"/>`:`<path class="leadwire" d="M-42 0H-24M24 0H42"/><rect x="-29" y="-8" width="58" height="16" rx="5" fill="#536d79" stroke="#374f5a"/><circle cx="-24" r="5" fill="#d5b46b" stroke="#94783c"/><circle cx="24" r="5" fill="#d5b46b" stroke="#94783c"/><path d="M-24 0L24 ${p.closed?0:-24}" stroke="#c47a49" stroke-width="5" stroke-linecap="round"/><circle cx="-24" r="2.5" fill="#e9c87b"/>`;break;
    case "resistor":svg=lead+(schematic?'<rect x="-26" y="-10" width="52" height="20" fill="#fffaf2" stroke="#536d79" stroke-width="2"/>':'<rect x="-26" y="-12" width="52" height="24" rx="8" fill="#ceb795"/><path d="M-15-12V12M-4-12V12M10-12V12" stroke="#875843" stroke-width="4"/>');break;
    case "led":svg=lead+(lit?'<circle r="31" fill="#eb7659" opacity=".24"/>':"")+`<path d="M-15 0L15 -15V15Z" transform="rotate(180)" fill="${lit?"#ef755e":"#f2d2ca"}" stroke="#536d79" stroke-width="2"/><path d="M15-17V17" class="partline"/><path d="M0-19l7-9m-1 5 1-5-5 2M12-18l7-9m-1 5 1-5-5 2" stroke="#bd674b" fill="none"/>`;break;
    case "ammeter":case "voltmeter":svg=lead+`<circle r="23" fill="#fffdf6" stroke="#536d79" stroke-width="2"/><text y="6" class="mark" text-anchor="middle">${p.type==="ammeter"?"A":"V"}</text>`;break;
    case "conductor":svg=lead+`<rect x="-26" y="-13" width="52" height="26" rx="3" fill="${p.value?"#b6c4c9":"#d3aa7d"}" stroke="#7f8990"/>`;break;
    case "coil":svg=lead+'<path class="partline" d="M-26 0q5-22 10 0t10 0t10 0t10 0t10 0"/>';break;
   }
-  return `<g class="component ${selected===p.id?"selected":""}" transform="translate(${p.x} ${p.y})" data-part="${p.id}" role="button" tabindex="0" aria-label="${lab}を選択"><rect class="hit" x="-38" y="-34" width="76" height="68" rx="7"/>${svg}<text text-anchor="middle" y="43" class="partlabel">${esc(rubyEnabled()?Ruby.decorateText(lab,"kana"):lab)}</text>${(!isSchool()||p.type==="battery"||p.type==="ammeter"||p.type==="voltmeter")?`<text text-anchor="middle" y="58" class="partvalue">${p.type==="battery"?num(p.value)+"V":p.type==="ammeter"?num(Math.abs(result.current),3)+"A":p.type==="voltmeter"?num(Math.abs(result.voltage))+"V":p.type==="resistor"?num(p.value)+"Ω":""}</text>`:""}</g>${["a","b"].map((t,i)=>`<g data-terminal="${p.id}:${t}" role="button" tabindex="0" aria-label="${lab} ${t==="a"?"左":"右"}端子" transform="translate(${p.x+(i?b:a)} ${p.y})"><circle r="16" fill="transparent"/><circle r="7" class="terminal ${pending===p.id+":"+t?"pending":""}"/><circle r="2.5" fill="#fff"/></g>`).join("")}`;
+  return `<g class="component ${selected===p.id?"selected":""}" transform="translate(${p.x} ${p.y})" data-part="${p.id}" role="button" tabindex="0" aria-label="${lab}を選択"><rect class="hit" x="-38" y="-34" width="76" height="68" rx="7"/>${svg}<text text-anchor="middle" y="43" class="partlabel">${esc(rubyEnabled()?Ruby.decorateText(lab,"kana"):lab)}</text>${(!isSchool()||p.type==="battery"||p.type==="ammeter"||p.type==="voltmeter")?`<text text-anchor="middle" y="58" class="partvalue">${p.type==="battery"?num(p.value)+"V":p.type==="ammeter"?num(Math.abs(result.current),3)+"A":p.type==="voltmeter"?num(Math.abs(result.voltage))+"V":p.type==="resistor"?num(p.value)+"Ω":""}</text>`:""}</g>${["a","b"].map((t,i)=>`<g data-terminal="${p.id}:${t}" role="button" tabindex="0" aria-label="${lab} ${t==="a"?"左":"右"}端子" transform="translate(${p.x+(i?b:a)} ${p.y})"><circle r="16" fill="transparent"/><circle r="6.5" class="terminal ${pending===p.id+":"+t?"pending":""} ${wires.some(w=>w[0]===p.id+":"+t||w[1]===p.id+":"+t)?"connected":""}"/><circle r="2.6" fill="${wires.some(w=>w[0]===p.id+":"+t||w[1]===p.id+":"+t)?"#b85e46":"#fff"}"/>${(p.type==="battery"||p.type==="led")?`<text y="-13" text-anchor="middle" class="terminal-polarity">${t==="a"?"+":"−"}</text>`:""}</g>`).join("")}`;
  }
  function palette(){return course==="g3"?["battery","bulb","switch","conductor"]:course==="g4"?["battery","bulb","motor","switch","ammeter"]:Object.keys(specs)}
  function boardHTML(){
   const result=Circuit.solve(parts,wires), p=parts.find(x=>x.id===selected), r=p&&result.results[p.id];
-  const wireSvg=wires.map(([a,b],i)=>{const x=coords(a),y=coords(b);if(!x||!y)return "";const d=pathWire(x,y);return `<g data-wire="${i}" role="button" tabindex="0" aria-label="電線${i+1}を取り外す"><path d="${d}" class="wire-hit"/><path d="${d}" class="wire"/></g>`}).join("");
-  return `<div class="board-tools"><div class="seg"><button data-action="real" class="${!schematic?"active":""}">実物</button><button data-action="schematic" class="${schematic?"active":""}">回路図</button></div><button class="secondary" data-action="undo" ${undoStack.length?"":"disabled"}>↶ 戻す</button><button class="secondary" data-action="reset">最初から</button><button class="secondary" data-action="save">📒 保存</button></div><p class="guide">${pending?"接続先の端子を選ぼう。":boardMode==="move"?"部品を選択し、置きたい場所を押そう。":"端子（青い丸）を2つ選ぶと電線がつながるよ。電線を押すと外せる。"} </p><div class="board"><svg id="circuit" viewBox="0 0 480 310" aria-label="回路実験ボード"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#bdcdd0" opacity=".45"/></pattern></defs><rect width="480" height="310" fill="url(#grid)" data-board-bg="1"/>${wireSvg}${parts.map(p=>shape(p,result.results[p.id])).join("")}</svg></div><div class="board-status">${result.warning?`<p class="warning" role="alert">${esc(result.warning)}</p>`:`<p class="tiny">${parts.length} 部品 / ${wires.length} 本の電線　${schematic?"回路図モード":"実物風モード"}</p>`}</div><div class="parts"><span class="tiny">部品を追加</span>${palette().map(t=>`<button data-add="${t}" aria-label="${specs[t].name}を追加">${icon[t]} <span>${specs[t].name}</span></button>`).join("")}</div>
+  const wireSvg=wires.map(wireSvgFor).join("");
+  const activeWire=wireSelected!==null&&wires[wireSelected];
+  const style=activeWire?.[2]?.style||wireStyle;
+  return `<div class="board-tools"><div class="seg"><button data-action="real" class="${!schematic?"active":""}">実物</button><button data-action="schematic" class="${schematic?"active":""}">回路図</button></div><button class="secondary" data-action="undo" ${undoStack.length?"":"disabled"}>↶ 戻す</button><button class="secondary" data-action="reset">最初から</button><button class="secondary" data-action="save">📒 保存</button></div><div class="wire-controls"><span class="wire-caption">電線の形</span><div class="seg" aria-label="電線の形"><button data-wire-style="line" class="${style==="line"?"active":""}">／ 直線・斜め</button><button data-wire-style="corner" class="${style==="corner"?"active":""}">┐ 折れ線</button><button data-wire-style="curve" class="${style==="curve"?"active":""}">⌒ 曲線</button></div>${activeWire?`<button class="secondary" data-action="wire-bend">${wireEditing?"曲げ点の追加を終了":"＋ 曲げ点を追加"}</button><button class="secondary" data-action="wire-straight">曲げ点を消す</button><button class="danger" data-action="wire-delete">電線を外す</button>`:""}</div><p class="guide">${pending?"空いている場所を押すと曲げ点ができるよ。最後に接続先の端子を選ぼう。":wireEditing?"電線を通したい場所を押して曲げ点を追加しよう。":boardMode==="move"?"部品を選択し、置きたい場所を押そう。":activeWire?"電線をドラッグして曲げよう。青い点も動かせるよ。":"端子（青い丸）を2つ選ぶと電線がつながるよ。電線を選ぶと形を変えられる。"} </p><div class="board"><svg id="circuit" viewBox="0 0 480 310" aria-label="回路実験ボード"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#bdcdd0" opacity=".45"/></pattern></defs><rect width="480" height="310" fill="url(#grid)" data-board-bg="1"/>${wireSvg}${pendingPath()}${parts.map(p=>shape(p,result.results[p.id])).join("")}</svg></div><div class="board-status">${result.warning?`<p class="warning" role="alert">${esc(result.warning)}</p>`:`<p class="tiny">${parts.length} 部品 / ${wires.length} 本の電線　${schematic?"回路図モード":"実物風モード"}</p>`}</div><div class="parts"><span class="tiny">部品を追加</span>${palette().map(t=>`<button data-add="${t}" aria-label="${specs[t].name}を追加">${icon[t]} <span>${specs[t].name}</span></button>`).join("")}</div>
   <div class="inspector">${p?`<h3>${esc(specs[p.type].name)} の設定</h3>${p.type==="switch"?`<button class="primary" data-action="toggle-switch">${p.closed?"入 → 切":"切 → 入"}</button>`:p.type==="conductor"?`<label>試料<select id="material"><option value="1" ${p.value?"selected":""}>アルミニウム・鉄（金属）</option><option value="0" ${p.value?"":"selected"}>木・プラスチック</option></select></label>`:specs[p.type].unit&&!((course==="g3"||course==="g4")&&p.type!=="battery")?`<label>${specs[p.type].unit==="Ω"?"抵抗値":p.type==="led"?"順方向電圧":"電池の起電力"} <output>${p.value} ${specs[p.type].unit}</output><input id="partvalue" type="range" min="${isSchool()&&p.type==="battery"?1.5:specs[p.type].min}" max="${isSchool()&&p.type==="battery"?1.5:specs[p.type].max}" step="${p.type==="battery"?.5:p.type==="led"?.1:1}" value="${p.value}"></label>`:""}${!isSchool()||p.type==="ammeter"||p.type==="voltmeter"?`<div class="measure"><span>電圧 <b>${num(r.voltage)} V</b></span><span>電流 <b>${num(r.current,3)} A</b></span><span>電力 <b>${num(r.power,3)} W</b></span></div>`:`<p>${p.type==="bulb"?(Math.abs(r.current)>.003?"💡 点灯中":"消灯中"):p.type==="motor"?(Math.abs(r.current)>.003?"回転中":"停止中"):"部品を選択中"}</p>`}<div class="actions"><button class="secondary" data-action="move">${boardMode==="move"?"移動をやめる":"部品を移動"}</button><button class="danger" data-action="delete">取り外す</button></div>`:'<p>部品を選ぶと設定や計測値が表示されるよ。</p>'}</div>${course==="mid"&&lesson.id==="m-1"?ohmGraph(result):""}<details><summary>実験モデルと安全について</summary><p>電池は内部抵抗0.15Ω、導線は理想導線。豆電球・モーターは固定抵抗の簡易モデル、LEDは簡易ダイオードです。電流の正負は左端子から右端子の向きを基準にします。電池の並列は同じ電池のみ。実物でショートや過負荷を起こさないでください。</p></details>`;
  }
  function ohmGraph(result){
@@ -203,11 +303,14 @@
   switch(name){
    case "print":window.print();break;case "video":{const v=embeddedVideos[lesson.program];const target=$("#video-container");if(v&&target)target.innerHTML=annotate(`<iframe title="${esc(v[1])}" src="https://www.youtube-nocookie.com/embed/${v[0]}?cc_load_policy=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px"></iframe><p class="tiny">再生できない場合は下の公式教材リンクから見よう。</p>`);break;}case "home":home();break;case "back":course==="free"?home():coursePage(course);break;case "free":free();break;case "album":album();break;
    case "real":schematic=false;updateWorkspace();break;case "schematic":schematic=true;updateWorkspace();break;
-   case "undo":{const a=undoStack.pop();if(a){parts=a.parts;wires=a.wires;selected=null;pending=null;updateWorkspace()}break}
+   case "undo":{const a=undoStack.pop();if(a){parts=a.parts;wires=a.wires;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace()}break}
+   case "wire-bend":wireEditing=!wireEditing;pending=null;wirePoints=[];updateWorkspace();break;
+   case "wire-straight":if(wireSelected!==null){checkpoint();wireMeta(wireSelected,[]);wireEditing=false;updateWorkspace()}break;
+   case "wire-delete":if(wireSelected!==null){checkpoint();wires.splice(wireSelected,1);wireSelected=null;wireEditing=false;pending=null;wirePoints=[];updateWorkspace()}break;
    case "reset":begin(lesson);break;case "save":save();break;
    case "toggle-switch":{const p=parts.find(p=>p.id===selected);if(p){checkpoint();p.closed=!p.closed;updateWorkspace()}break}
-   case "delete":checkpoint();parts=parts.filter(p=>p.id!==selected);wires=wires.filter(w=>!w.some(t=>t.split(":")[0]===selected));selected=null;pending=null;updateWorkspace();break;
-   case "move":boardMode=boardMode==="move"?"wire":"move";pending=null;updateWorkspace();break;
+   case "delete":checkpoint();parts=parts.filter(p=>p.id!==selected);wires=wires.filter(w=>!w.some(t=>t.split(":")[0]===selected));selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace();break;
+   case "move":boardMode=boardMode==="move"?"wire":"move";pending=null;wirePoints=[];wireSelected=null;wireEditing=false;updateWorkspace();break;
    case "hint":hint=!hint;refreshFooter();break;case "check":check();break;
    case "next":{const ls=lessons.filter(l=>l.course===course),next=ls[ls.findIndex(l=>l.id===lesson.id)+1];next?begin(next):coursePage(course);break}
    case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();$("#observations").innerHTML=annotate(observationHTML());break}
@@ -219,18 +322,45 @@
   }
  }
  app.addEventListener("click",e=>{
-  const t=e.target.closest("[data-action],[data-course],[data-lesson],[data-add],[data-terminal],[data-wire],[data-part],[data-quiz],[data-board-bg],[data-album],[data-delete-album]");if(!t)return;
+  const t=e.target.closest("[data-action],[data-course],[data-lesson],[data-add],[data-terminal],[data-wire],[data-wire-style],[data-part],[data-quiz],[data-board-bg],[data-album],[data-delete-album]");if(!t)return;
   const d=t.dataset;
+  if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
   if(d.action){action(d.action);return}if(d.course){coursePage(d.course);return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
-  if(d.add){if(parts.length>=16){notify("部品は16個までだよ。");return}checkpoint();const type=d.add,id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spots=[];for(let y=60;y<=245;y+=92)for(let x=65;x<=420;x+=115)spots.push([x,y]);const [x,y]=spots.find(([x,y])=>parts.every(p=>Math.abs(p.x-x)>90||Math.abs(p.y-y)>70))??[240,155];parts.push({id,type,x,y,value:specs[type].value,closed:false});selected=id;pending=null;updateWorkspace();return}
-  if(d.terminal){const key=d.terminal;if(!pending||pending===key){pending=pending===key?null:key}else{if(!wires.some(([a,b])=>a===pending&&b===key||b===pending&&a===key)){checkpoint();wires.push([pending,key])}pending=null}boardMode="wire";updateWorkspace();return}
-  if(d.wire!==undefined){checkpoint();wires.splice(+d.wire,1);pending=null;updateWorkspace();return}
-  if(d.part){selected=d.part;pending=null;updateWorkspace();return}
+  if(d.add){if(parts.length>=16){notify("部品は16個までだよ。");return}checkpoint();const type=d.add,id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spots=[];for(let y=60;y<=245;y+=92)for(let x=65;x<=420;x+=115)spots.push([x,y]);const [x,y]=spots.find(([x,y])=>parts.every(p=>Math.abs(p.x-x)>90||Math.abs(p.y-y)>70))??[240,155];parts.push({id,type,x,y,value:specs[type].value,closed:false});selected=id;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;updateWorkspace();return}
+  if(d.terminal){const key=d.terminal;wireSelected=null;wireEditing=false;selected=null;if(!pending||pending===key){pending=pending===key?null:key;wirePoints=[]}else{if(!wires.some(([a,b])=>a===pending&&b===key||b===pending&&a===key)){checkpoint();wires.push([pending,key,{style:wireStyle,points:clone(wirePoints)}])}pending=null;wirePoints=[]}boardMode="wire";updateWorkspace();return}
+  if(d.wire!==undefined){if(Date.now()<ignoreWireClickUntil)return;wireSelected=+d.wire;wireEditing=false;selected=null;pending=null;wirePoints=[];boardMode="wire";updateWorkspace();return}
+  if(d.part){selected=d.part;pending=null;wirePoints=[];wireSelected=null;wireEditing=false;updateWorkspace();return}
+  if(d.boardBg&&pending){const p=pointAt(e);if(p&&wirePoints.length<12){wirePoints.push(p);updateWorkspace()}return}
+  if(d.boardBg&&wireEditing&&wireSelected!==null){const p=pointAt(e);if(p&&!parts.some(x=>Routing.inside(p,Routing.obstacle(x)))){checkpoint();addWirePoint(wireSelected,p);updateWorkspace()}return}
+  if(d.boardBg&&wireSelected!==null){wireSelected=null;wireEditing=false;updateWorkspace();return}
   if(d.boardBg&&boardMode==="move"&&selected){const svg=$("#circuit"),point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const p=point.matrixTransform(svg.getScreenCTM().inverse()),target=parts.find(x=>x.id===selected);if(target){checkpoint();target.x=Math.max(48,Math.min(432,Math.round(p.x/5)*5));target.y=Math.max(40,Math.min(247,Math.round(p.y/5)*5));boardMode="wire";updateWorkspace()}}
  });
+ app.addEventListener("pointerdown",e=>{
+  const group=e.target.closest("[data-wire]");if(!group||e.button>0||lesson?.kind!=="board")return;
+  const p=pointAt(e);if(!p)return;const i=+group.dataset.wire,bend=e.target.dataset.bend;const w=wires[i];if(!w)return;
+  wireDrag={i,bend:bend===undefined?null:+bend,start:p,startClient:[e.clientX,e.clientY],pointer:e.pointerId,group,original:clone(w),draft:null,moved:false};
+  try{group.setPointerCapture(e.pointerId)}catch{}
+ });
+ app.addEventListener("pointermove",e=>{
+  const d=wireDrag;if(!d||e.pointerId!==d.pointer)return;
+  if(!d.moved&&Math.hypot(e.clientX-d.startClient[0],e.clientY-d.startClient[1])<5)return;
+  const p=pointAt(e);if(!p)return;d.moved=true;e.preventDefault();
+  const w=clone(d.original),pts=clone(w[2]?.points||[]);
+  if(d.bend!==null&&pts[d.bend])pts[d.bend]=p;
+  else{const a=coords(w[0]),b=coords(w[1]);if(!a||!b)return;const at=Routing.closestSegment([a,...pts,b],d.start);pts.splice(at,0,p)}
+  w[2]={...w[2],style:w[2]?.style||wireStyle,points:pts};d.draft=w;
+  const path=wirePath(w);d.group.querySelectorAll("path").forEach(el=>el.setAttribute("d",path));const handle=d.bend===null?null:d.group.querySelector('[data-bend="'+d.bend+'"]');if(handle){handle.setAttribute("cx",p.x);handle.setAttribute("cy",p.y)}
+ });
+ function finishWireDrag(e,cancel=false){
+  const d=wireDrag;if(!d||d.pointer!==e.pointerId)return;wireDrag=null;
+  try{d.group.releasePointerCapture(e.pointerId)}catch{}
+  if(d.moved){ignoreWireClickUntil=Date.now()+400;if(!cancel&&d.draft){checkpoint();wires[d.i]=d.draft;wireSelected=d.i;wireEditing=false;selected=null;pending=null;wirePoints=[];boardMode="wire"}updateWorkspace()}
+ }
+ app.addEventListener("pointerup",e=>finishWireDrag(e));
+ app.addEventListener("pointercancel",e=>finishWireDrag(e,true));
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
   const t=e.target;if(t.id==="memo"){pred=t.value;return}
