@@ -147,7 +147,7 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .preview-bulb.charge-cycle,.preview-bulb.free-cycle{animation:preview-bulb-toggle 4s step-end infinite}
 .preview-halo{fill:#f1c968;opacity:0}
 .preview-halo.switch-cycle,.preview-halo.charge-cycle,.preview-halo.free-cycle{animation:preview-halo-toggle 4s step-end infinite}
-.preview-switch{transform-box:fill-box;transform-origin:100% 100%;animation:preview-switch 4s step-end infinite}
+.preview-switch{transform-box:fill-box;transform-origin:50% 100%;animation:preview-switch 4s step-end infinite}
 .preview-propeller,.preview-generator{transform-box:fill-box;transform-origin:center;animation:preview-spin 1.4s linear infinite}
 .preview-generator{transform-origin:0 0;transform-box:view-box}
 .preview-field{animation:preview-field 4s ease-in-out infinite}
@@ -165,18 +165,18 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 @keyframes preview-flow-toggle{0%,59%{opacity:1}60%,100%{opacity:0}}
 @keyframes preview-bulb-toggle{0%,59%{fill:#ffdc79;stroke:#c7994e}60%,100%{fill:#e6ebea;stroke:#899c9e}}
 @keyframes preview-halo-toggle{0%,59%{opacity:.35}60%,100%{opacity:0}}
-@keyframes preview-switch{0%,59%{transform:rotate(34deg)}60%,100%{transform:rotate(0)}}
+@keyframes preview-switch{0%,59%{transform:rotate(0)}60%,100%{transform:rotate(-42deg)}}
 @keyframes preview-spin{to{transform:rotate(360deg)}}
 @keyframes preview-field{0%,14%,95%,100%{opacity:.12}35%,72%{opacity:1}}
 @keyframes preview-pull{0%,14%,95%,100%{transform:translateY(0)}35%,72%{transform:translateY(-17px)}}
-@keyframes preview-charge{0%,100%{transform:scaleX(.18)}60%,75%{transform:scaleX(1)}}
+@keyframes preview-charge{0%,90%,100%{transform:scaleX(.18)}50%{transform:scaleX(1)}}
 @keyframes preview-sensor{0%,59%{fill:#6e8793}60%,100%{fill:#f3c86a}}
 @keyframes preview-led{0%,59%{fill:#f85a55}60%,100%{fill:#54636c}}
 @keyframes preview-graph{0%,100%{transform:translate(0,0)}55%,70%{transform:translate(64px,-36px)}}
 @keyframes preview-needle{0%,100%{transform:rotate(0)}55%,70%{transform:rotate(58deg)}}
 @keyframes preview-wave{to{transform:translateX(-120px)}}
 @keyframes preview-place{0%,100%{transform:translateY(-8px);opacity:.5}35%,70%{transform:translateY(0);opacity:1}}
-.course-preview-grid.motion-paused .course-preview *{animation-play-state:paused!important}
+.motion-paused .course-mini-svg *{animation-play-state:paused!important}
 .course-copy{display:block;padding:11px 12px 12px;min-width:0;flex:1}
 .course-title{display:block;font-size:18px;font-weight:800;line-height:1.9;color:#294553;margin-bottom:5px;overflow-wrap:anywhere}
 .course-learn{display:block;font-size:12px;color:#4c6671;line-height:1.9;overflow-wrap:anywhere}
@@ -187,8 +187,32 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 @media(max-width:900px){.course-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.course-preview-grid{gap:9px}.course-top{padding:7px 8px 5px}.course-top .course-grade{font-size:11px}.course-photo{aspect-ratio:1.12}.course-mini{padding:2px 4px}.course-mini-svg{height:47px}.course-title{font-size:15px;line-height:1.85}.course-copy{padding:8px}.course-learn{font-size:11px;line-height:1.85}.course-with-preview .course-meta{padding:7px 8px}.course-preview-mark{font-size:9px;left:5px;bottom:5px}.motion-toggle{min-height:38px}}
 @media(max-width:340px){.course-preview-grid{grid-template-columns:1fr}.course-photo{aspect-ratio:1.5}}
-@media(prefers-reduced-motion:reduce){.course-with-preview:hover{transform:none}.course-preview-grid.motion-paused .course-preview *{animation-play-state:paused!important}}
-@media print{.course-preview *{animation:none!important}.motion-toggle{display:none}}
+@media(prefers-reduced-motion:reduce){.course-with-preview:hover{transform:none}}
+.lab-demo {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:center;
+  gap:12px 24px;
+  margin:0 0 22px;
+  padding:14px 18px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--white);
+}
+.lab-demo-heading {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px 12px;
+}
+.lab-demo h2 {font-size:19px;margin:0}
+.lab-demo-copy p {font-size:14px;line-height:1.9;color:var(--muted);margin:5px 0 0}
+.lab-demo-diagram {border:1px solid #cadbd9;border-radius:8px}
+.lab-demo-diagram .course-mini-svg {height:clamp(84px,12vw,132px)}
+@media(max-width:600px) {
+  .lab-demo {grid-template-columns:minmax(0,1fr);padding:10px 12px}
+}
+@media print{.course-preview *{animation:none!important}.motion-toggle,.lab-demo{display:none}}
 
 /* Align connection, stored energy and current with the demonstration state. */
 .preview-g4 .preview-propeller{animation:preview-motor-speed 4s linear infinite}
@@ -203,3 +227,8 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 @keyframes preview-connect-wire{0%,14%,90%,100%{transform:translateX(-15px);opacity:.45}35%,75%{transform:translateX(0);opacity:1}}
 @keyframes preview-free-bulb{0%,34%{fill:#e6ebea;stroke:#899c9e}35%,75%{fill:#ffdc79;stroke:#c7994e}76%,100%{fill:#e6ebea;stroke:#899c9e}}
 @keyframes preview-free-halo{0%,34%{opacity:0}35%,75%{opacity:.35}76%,100%{opacity:0}}
+
+.preview-g6 .preview-charging{animation:preview-flow 4s linear infinite,preview-charging 4s step-end infinite}
+.preview-g6 .preview-discharging{animation:preview-flow 4s linear infinite,preview-discharging 4s step-end infinite}
+@keyframes preview-charging{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes preview-discharging{0%,49%{opacity:0}50%,89%{opacity:1}90%,100%{opacity:0}}
