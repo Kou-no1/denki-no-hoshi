@@ -33,3 +33,31 @@ for(const style of ["curve","corner","line"]){const g=routing.geometry(sample,["
 const manual=routing.geometry(sample,["b:b","l:a",{style:"line",points:[{x:220,y:180}]}]);assert(manual.points.some(p=>p.x===220&&p.y===180));assert.equal(routing.terminal({...sample[0],flipped:true},"a").x,142);
 const two=[{...sample[0],value:1.5},{...sample[1],value:10}],simple=[["b:a","l:a"],["b:b","l:b"]],withBends=simple.map(w=>[...w,{style:"curve",points:[{x:200,y:170}]}]);
 assert(near(C.solve(two,simple).results.l.current,C.solve(two,withBends).results.l.current));console.log("OK: routing geometry, polarity and preserved electrical connectivity");
+
+const seriesMission=D.lessons.find(l=>l.id==="4-1");
+const parallelMission=D.lessons.find(l=>l.id==="4-2");
+const cells=seriesMission.parts;
+const seriesWires=D.loop("b","b2","l");
+const parallelWires=solutions["4-2"](parallelMission)[1];
+const oneCell=C.solve(cells,D.loop("b","l")).results;
+const seriesCells=C.solve(cells,seriesWires).results;
+const parallelCells=C.solve(cells,parallelWires).results;
+assert(near(Math.abs(seriesCells.l.current),3/10.3));
+assert(near(seriesCells.l.voltage,seriesCells.l.current*10));
+assert(seriesCells.l.power>oneCell.l.power*3);
+assert(near(Math.abs(parallelCells.l.current),1.5/10.075));
+assert(Math.abs(Math.abs(parallelCells.l.voltage)-Math.abs(oneCell.l.voltage))<.02);
+assert(near(-parallelCells.b.current,Math.abs(parallelCells.l.current)/2));
+assert(near(parallelCells.b.current,parallelCells.b2.current));
+
+A.begin(seriesMission);
+A.setBoard(cells,parallelWires);
+assert(!A.boardGoal(),"parallel must not pass the series mission");
+A.setBoard(cells,[["b:b","b2:b"],["b:a","l:a"],["b2:a","l:b"]]);
+assert(!A.boardGoal(),"opposing batteries must not pass the series mission");
+A.setBoard(cells.map(cell=>cell.id==="b"?{...cell,value:3}:cell),D.loop("b","l"));
+assert(!A.boardGoal(),"sufficient current alone must not pass the series mission");
+A.begin(parallelMission);
+A.setBoard(cells,seriesWires);
+assert(!A.boardGoal(),"series must not pass the parallel mission");
+console.log("OK: battery voltage, load current, split current and wiring-specific goals");
