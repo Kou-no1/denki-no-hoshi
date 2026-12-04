@@ -2,7 +2,12 @@ const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/
 const read=n=>fs.readFileSync(path.join(__dirname,n),"utf8");
 const fake={innerHTML:"",addEventListener(){},querySelectorAll(){return []},querySelector(){return null}};
 const ctx=vm.createContext({document:{querySelector:s=>s==="#app"?fake:null,activeElement:null},window:{scrollTo(){}},localStorage:{getItem(){return null},setItem(){}},console,Math,Date,setTimeout,clearTimeout,setInterval,clearInterval});
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const polarityBoard=l=>{
+ const parts=l.parts.map(p=>p.type==="switch"?{...p,closed:true}:p);
+ const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
+ return {parts,reversed};
+};
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -16,7 +21,7 @@ assert(C.solve([s[0]],[["b:a","b:b"]]).warning);
 assert(C.solve([p("b","battery",3),p("l","led",1.8)],[["b:a","l:a"],["b:b","l:b"]]).results.l.current>.03);
 assert.equal(C.solve([p("b","battery",3),p("l","led",1.8)],[["b:a","l:b"],["b:b","l:a"]]).results.l.current,0);
 assert.equal(D.lessons.length,39);assert.equal(new Set(D.lessons.map(l=>l.id)).size,39);
-const solutions={"3-1":l=>[l.parts,D.loop("b","l")],"3-2":l=>[l.parts,[["b:a","l:a"],["b:b","l:b"]]],"3-3":l=>[l.parts.map(p=>p.id==="s"?{...p,closed:true}:p),l.wires],"3-4":l=>[l.parts.map(p=>p.id==="m"?{...p,value:1}:p),l.wires],"3-5":l=>[l.parts.map(p=>p.id==="m"?{...p,value:0}:p),l.wires],"4-1":l=>[l.parts,D.loop("b","b2","l")],"4-2":l=>[l.parts,[["b:a","b2:a"],["b:b","b2:b"],["b:a","l:a"],["b:b","l:b"]]],"4-3":l=>[l.parts,D.loop("b","m")],"4-4":l=>[l.parts,[["b:a","m:b"],["b:b","m:a"]]],"4-5":l=>[l.parts,D.loop("b","l","a")],"m-1":l=>[l.parts.map(p=>p.id==="b"?{...p,value:4}:p),l.wires],"m-2":l=>[l.parts,D.loop("b","r","a")],"m-3":l=>[l.parts,[...l.wires,["r:a","v:a"],["r:b","v:b"]]],"m-4":l=>[l.parts,D.loop("b","r","r2")],"m-5":l=>[l.parts,[["b:a","r:a"],["b:b","r:b"],["b:a","r2:a"],["b:b","r2:b"]]],"h-8":l=>[l.parts,[["b:a","r:a"],["b:b","r:b"],["b:a","r2:a"],["b:b","r2:b"]]]};
+const solutions={"3-1":l=>[l.parts,D.loop("b","l")],"3-2":l=>[l.parts,[["b:a","l:a"],["b:b","l:b"]]],"3-3":l=>[l.parts.map(p=>p.id==="s"?{...p,closed:true}:p),l.wires],"3-4":l=>[l.parts.map(p=>p.id==="m"?{...p,value:1}:p),l.wires],"3-5":l=>[l.parts.map(p=>p.id==="m"?{...p,value:0}:p),l.wires],"4-1":l=>[l.parts,D.loop("b","b2","l")],"4-2":l=>[l.parts,[["b:a","b2:a"],["b:b","b2:b"],["b:a","l:a"],["b:b","l:b"]]],"4-3":l=>[l.parts,D.loop("b","m")],"4-4":l=>[l.parts,[["b:a","m:b"],["b:b","m:a"]]],"4-5":l=>[l.parts,D.loop("b","l","a")],"5-3":l=>{const {parts,reversed}=polarityBoard(l);return [parts,reversed]},"m-1":l=>[l.parts.map(p=>p.id==="b"?{...p,value:4}:p),l.wires],"m-2":l=>[l.parts,D.loop("b","r","a")],"m-3":l=>[l.parts,[...l.wires,["r:a","v:a"],["r:b","v:b"]]],"m-4":l=>[l.parts,D.loop("b","r","r2")],"m-5":l=>[l.parts,[["b:a","r:a"],["b:b","r:b"],["b:a","r2:a"],["b:b","r2:b"]]],"h-8":l=>[l.parts,[["b:a","r:a"],["b:b","r:b"],["b:a","r2:a"],["b:b","r2:b"]]]};
 let combos=0;
 for(const l of D.lessons){
  A.begin(l);const rendered=fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>|<rp>[\s\S]*?<\/rp>/g,"").replace(/<\/?ruby>/g,"");assert(rendered.includes(l.title),l.id+" render");assert.equal(fake.innerHTML.includes("<ruby>"),l.course.startsWith("g")||l.course==="code",l.id+" furigana");assert(l.answer>=0&&l.answer<l.options.length,l.id+" quiz");
@@ -61,3 +66,20 @@ A.begin(parallelMission);
 A.setBoard(cells,seriesWires);
 assert(!A.boardGoal(),"series must not pass the parallel mission");
 console.log("OK: battery voltage, load current, split current and wiring-specific goals");
+
+const polarityMission=D.lessons.find(l=>l.id==="5-3");
+const polarity=polarityBoard(polarityMission);
+assert.equal(C.solve(polarityMission.parts,polarityMission.wires).results.c.current,0);
+assert(C.solve(polarity.parts,polarityMission.wires).results.c.current>.18);
+assert(C.solve(polarity.parts,polarity.reversed).results.c.current<-.18);
+A.begin(polarityMission);
+const compassAngle=html=>Number(html.match(/class="compass-needle" data-angle="([^"]+)"/)[1]);
+assert.equal(compassAngle(fake.innerHTML),0);
+assert(!A.boardGoal());
+A.setBoard(polarity.parts,polarityMission.wires);
+assert(compassAngle(A.boardHTML())>0);
+assert(!A.boardGoal());
+A.setBoard(polarity.parts,polarity.reversed);
+assert(compassAngle(A.boardHTML())<0);
+assert(A.boardGoal());
+console.log("OK: switched coil current, reversed poles and compass response");

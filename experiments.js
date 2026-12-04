@@ -8,7 +8,6 @@ const Experiments = (function labs(){
  const L={
  coil:{controls:[c("n","コイルの巻き数",10,200,10,40,"回")],model:"電流0.5 A固定。磁力の目安を巻き数×電流で表す。実物では鉄心・距離などにも依存する。",kind:"coil",calc:({n})=>scalar("磁力の目安",n*.5,"相対値",n/200),goal:s=>s.n>=120},
  coilCurrent:{controls:[c("i","電流",.1,1,.1,.2,"A")],model:"巻き数100回固定。磁力の目安＝巻き数×電流。",kind:"coil",calc:({i})=>scalar("磁力の目安",100*i,"相対値",i),goal:s=>s.i>=.7},
- polarity:{controls:[c("i","電流の向き",-1,1,2,1,"")],model:"同じ巻き方のコイルで電流の向きを逆にすると極も反転する。",kind:"coil",calc:({i})=>scalar("電流の向き",i>0?"左がN・右がS":"左がS・右がN","",1),goal:s=>s.i<0},
  generator:{controls:[c("rpm","回す速さ",0,180,10,20,"回/分")],model:"同じ発電機の無負荷電圧が回転数に比例する簡易モデル。60回/分で1Vと仮定。",kind:"generator",calc:({rpm})=>scalar("発生する電圧",rpm/60,"V",rpm/180),goal:s=>s.rpm>=120},
  solar:{controls:[c("sun","光の強さ",0,100,5,20,"%")],model:"負荷と温度を一定とした発電電力の近似。100%で1Wと仮定。",kind:"solar",calc:({sun})=>scalar("発電電力",sun/100,"W",sun/100),goal:s=>s.sun>=80},
  charge:{controls:[c("t","充電時間",0,10,.5,0,"秒"),c("mode","充電 / 放電",0,1,1,0,"")],model:"充電はV=3(1−e⁻ᵗ/²)、放電は満充電の3VからV=3e⁻ᵗ/²（時定数2秒）。別々の実験として比較する。",kind:"capacitor",calc:({t,mode})=>({...scalar("コンデンサーの電圧",3*(mode?Math.exp(-t/2):1-Math.exp(-t/2)),"V",mode?Math.exp(-t/2):1-Math.exp(-t/2)),graph:curve("電圧の時間変化",range(100,z=>[z*10,3*(mode?Math.exp(-z*5):1-Math.exp(-z*5))]),"時間 (s)","電圧 (V)")}),goal:s=>s.t>=4},

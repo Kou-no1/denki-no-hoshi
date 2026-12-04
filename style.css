@@ -93,6 +93,11 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .coil-preview .coil-readout{font-size:11px;line-height:1.7;text-align:center;color:var(--muted);margin:5px 0 2px}
 .coil-preview .coil-readout strong{font-size:13px;color:var(--ink)}
 .coil-preview .coil-readout.energized{color:#2b6d83}
+.compass-face{fill:#fffdf8;stroke:#527684;stroke-width:1.8}
+.compass-ring,.compass-ticks{fill:none;stroke:#a2b8be;stroke-width:1.2}
+.compass-label{fill:#355968;font-size:13px;font-weight:700}
+.compass-pole{fill:#fff;font-size:8px;font-weight:800}
+.compass-hub{fill:#f8f5eb;stroke:#526e79;stroke-width:1}
 .coil-settings .coil-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .coil-settings .coil-options.objects{grid-template-columns:repeat(3,minmax(0,1fr))}
 .coil-options button{padding:6px 2px;min-height:44px;font-size:11px;line-height:1.8}
@@ -268,3 +273,18 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 }
 .board-reading small {flex-basis:100%;font-size:inherit;color:var(--muted)}
 .board-measurements p {margin:8px 0 0}
+.polarity-panel {
+  display:grid;
+  gap:8px;
+  margin:8px 0;
+}
+.polarity-controls,.polarity-readings {display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.polarity-readings>span {
+  padding:4px 9px;
+  border-radius:5px;
+  background:#e8f1ef;
+  color:var(--ink);
+  font-size:13px;
+}
+.polarity-board .magnetic-object.is-attached {animation:none}
+@media print {.polarity-controls {display:none}}
