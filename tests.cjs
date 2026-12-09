@@ -1,14 +1,14 @@
 const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/strict"),path=require("node:path");
 const read=n=>fs.readFileSync(path.join(__dirname,n),"utf8");
 const fake={innerHTML:"",addEventListener(){},querySelectorAll(){return []},querySelector(){return null}};
-const stored=new Map();let rejectWrites=false;
-const ctx=vm.createContext({document:{querySelector:s=>s==="#app"?fake:null,activeElement:null},window:{scrollTo(){}},localStorage:{getItem(k){return stored.has(k)?stored.get(k):null},setItem(k,v){if(rejectWrites)throw Error("storage blocked");stored.set(k,v)}},console,Math,Date,setTimeout,clearTimeout,setInterval,clearInterval});
+const stored=new Map();let rejectWrites=false;const toast={innerHTML:"",classList:{add(){},remove(){}}};
+const ctx=vm.createContext({document:{querySelector:s=>s==="#app"?fake:s==="#toast"?toast:null,activeElement:null},window:{scrollTo(){}},localStorage:{getItem(k){return stored.has(k)?stored.get(k):null},setItem(k,v){if(rejectWrites)throw Error("storage blocked");stored.set(k,v)}},console,Math,Date,setTimeout,clearTimeout,setInterval,clearInterval});
 const polarityBoard=l=>{
  const parts=l.parts.map(p=>p.type==="switch"?{...p,closed:true}:p);
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -361,8 +361,36 @@ const manifest=JSON.parse(read("manifest.webmanifest"));
 assert.equal(manifest.start_url,"./");assert.equal(manifest.scope,"./");assert.equal(manifest.icons.length,2);
 const html=read("index.html"),sw=read("sw.js");
 for(const path of ["style.css","circuit.js","lessons.js","experiments.js","learning-nav.js","comparison-lab.js","electricity-book.js","invention-lab.js","backup.js","app.js","pwa.js"]){
- assert(html.includes("./"+path+"?v=0.6.0"),path+" version");
- assert(sw.includes('"./'+path+'?v=0.6.0"'),path+" precache");
+ assert(html.includes("./"+path+"?v=0.6.1"),path+" version");
+ assert(sw.includes('"./'+path+'?v=0.6.1"'),path+" precache");
 }
 assert(!sw.includes("skipWaiting("));assert(sw.includes('url.origin!==scope.origin'));assert(sw.includes('key.startsWith(prefix)'));
 console.log("OK: backup validation, legacy and duplicate merge, conflicts, stale plans, rollback, capacity and precache manifest");
+
+const guarded=memStorage({"denki-v1:completed":JSON.stringify(oldComplete),"denki-v1:albums":"broken-json"});
+const guard=BK.createGuard(()=>guarded);
+assert.equal(guard.read("completed",{} )["3-1"].memo,"old");
+assert.equal(guard.read("albums",[]).length,0);
+assert.equal(guard.issues().albums,"invalid");
+assert.equal(guard.write("albums",[]),false);
+assert.equal(guarded.getItem("denki-v1:albums"),"broken-json");
+guarded.setItem("denki-v1:completed",JSON.stringify({"3-2":true}));
+assert.equal(guard.write("completed",oldComplete),false);
+assert.equal(guard.issues().completed,"conflict");
+assert.equal(JSON.parse(guarded.getItem("denki-v1:completed"))["3-2"],true);
+const recovery=BK.rawRecovery(guarded,"2026-12-09");
+assert.equal(recovery.raw.albums,"broken-json");
+assert.equal(recovery.kind,"raw-recovery-not-importable");
+rejects(()=>BK.parse(JSON.stringify(recovery)));
+const okStore=memStorage(),okGuard=BK.createGuard(()=>okStore);
+assert.equal(okGuard.read("completed",{} )["3-1"],undefined);
+assert(okGuard.write("completed",oldComplete));assert(okGuard.write("completed",{"3-1":true}));
+assert.equal(JSON.parse(okStore.getItem("denki-v1:completed"))["3-1"],true);
+assert.equal(okGuard.write("completed",{"bad":true}),false);
+assert.equal(JSON.parse(okStore.getItem("denki-v1:completed"))["3-1"],true);
+const fullRecords=Array.from({length:80},(_,i)=>({...circuitRecord,name:"作品"+i}));
+A.setAlbumsForTest(fullRecords);const oldAlbumRaw=stored.get("denki-v1:albums");A.save();
+assert.equal(stored.get("denki-v1:albums"),oldAlbumRaw);
+assert(toast.innerHTML.includes("80"));
+assert.equal(fullRecords.length,80);
+console.log("OK: corrupt local data preservation, stale-tab guard, explicit capacity stop, recovery export");

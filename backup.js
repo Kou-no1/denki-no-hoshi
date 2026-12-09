@@ -97,14 +97,44 @@ const DenkiBackup=(function backupFactory(){
    return {ok:false,rollback,message:rollback?"保存できなかったため復元前の状態に戻しました。空き容量や保存設定を確認してください。":"一部の追加を元に戻せませんでした。自動削除は行わず中止しました。現在の記録を確認し、バックアップを保存してください。"};
   }
  }
+function createGuard(storageGetter){
+ const baseline=new Map(),issues=new Map();
+ function read(k,fallback){
+  try{
+   check(keys.includes(k),"unknown key");
+   const raw=storageGetter().getItem(prefix+k);
+   baseline.set(k,raw);
+   if(raw===null){issues.delete(k);return fallback}
+   const value=validate(k,JSON.parse(raw));issues.delete(k);return value;
+  }catch{issues.set(k,"invalid");return fallback}
+ }
+ function write(k,value){
+  if(!keys.includes(k)||!baseline.has(k)||issues.get(k)==="invalid")return false;
+  try{
+   const storage=storageGetter(),raw=storage.getItem(prefix+k);
+   if(raw!==baseline.get(k)){issues.set(k,"conflict");return false}
+   const serialized=JSON.stringify(value);validate(k,JSON.parse(serialized));
+   storage.setItem(prefix+k,serialized);
+   if(storage.getItem(prefix+k)!==serialized){issues.set(k,"conflict");return false}
+   baseline.set(k,serialized);issues.delete(k);return true;
+  }catch{issues.set(k,"write");return false}
+ }
+ function rebase(snap){
+  for(const k of keys){if(own(snap.raw,k)){baseline.set(k,snap.raw[k]);issues.delete(k)}}
+ }
+ return {read,write,rebase,issues:()=>Object.fromEntries(issues)};
+}
+function rawRecovery(storage,createdAt){
+ return {appId,schemaVersion:1,kind:"raw-recovery-not-importable",createdAt,raw:Object.fromEntries(keys.map(k=>[k,storage.getItem(prefix+k)]))};
+}
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
  const labels={completed:"学習ミッション",albums:"回路作品",encyclopedia:"図鑑の理解チェック",inventions:"発明工房の設計"};
  function renderSummary(p){
   return `<section class="bk-preview" id="backup-preview" tabindex="-1"><h2>復元する前に確認</h2><p>現在の記録とファイルを比較した結果です。現在の同じ記録・同じ課題の設計を優先します。</p><div class="table-scroll"><table><thead><tr><th>種類</th><th>現在</th><th>追加</th><th>復元後</th></tr></thead><tbody>${Object.keys(labels).map(k=>`<tr><th scope="row">${labels[k]}</th><td>${p.before[k]}</td><td>＋${p.added[k]}</td><td>${p.after[k]}</td></tr>`).join("")}</tbody></table></div><p>内容が異なるため現在の記録を残すもの：ミッション ${p.conflicts.completed}件、発明設計 ${p.conflicts.inventions}件、設定 ${p.conflicts.settings}件。</p><p class="tiny">同一の回路作品は重複追加しません。未保存の編集内容はバックアップに含まれません。</p><div class="bk-actions"><button class="primary" data-action="backup-apply">確認して追加復元する</button><button class="secondary" data-action="backup-cancel">やめる</button></div></section>`;
  }
  function page(summary,message="",p=null){
-  return `<section class="bk-shell"><header class="lesson-head"><p class="eyebrow">LOCAL DATA / BACKUP</p><h1>学習記録を守る</h1><p>保存済みの学習や作品を、ファイルにまとめて残そう。</p></header><p class="bk-message" id="backup-message" role="status">${esc(message)}</p><section class="bk-panel"><h2>この端末の保存済み記録</h2>${summary?`<div class="bk-grid">${Object.keys(labels).map(k=>`<div><span>${labels[k]}</span><strong>${summary[k]}件</strong></div>`).join("")}</div>`:"<p>保存領域を確認できません。元のデータは変更していません。</p>"}</section><section class="bk-panel"><h2>1. バックアップを保存する</h2><p>学習記録・回路作品・図鑑・発明設計・学年と動きの設定を1つのJSONファイルに保存します。未保存の編集は含みません。共有端末のファイルや学習メモは、先生・保護者と管理してください。</p><button class="primary" data-action="backup-export">バックアップ（JSON）を保存する</button><p class="tiny">端末内で処理し、サーバーへ送信しません。</p></section><section class="bk-panel"><h2>2. ファイルから追加復元する</h2><p>先に現在のバックアップを保存しておくと安心です。現在の記録は残し、ファイルにしかない記録を追加します。</p><label class="bk-file-label" for="backup-file">復元するJSONファイルをえらぶ</label><input id="backup-file" type="file" accept=".json,application/json" aria-describedby="backup-file-help"><p id="backup-file-help" class="tiny">でんきのほしのバックアップ形式 v1・最大5 MB</p><div id="backup-plan">${p?renderSummary(p):""}</div></section><section class="bk-panel"><h2>オフラインで学ぶ</h2><p>初回は通信が必要です。アプリの準備が完了し、次に開くときにオフライン対応が有効になります。ホーム画面への追加はブラウザのメニューから行えます。</p><p>外部の公式動画・MakeCode・参照サイトはオフライン対象外です。ブラウザのデータ消去や端末の設定により学習記録・キャッシュは失われることがあります。</p></section></section>`;
+  return `<section class="bk-shell"><header class="lesson-head"><p class="eyebrow">LOCAL DATA / BACKUP</p><h1>学習記録を守る</h1><p>保存済みの学習や作品を、ファイルにまとめて残そう。</p></header><p class="bk-message" id="backup-message" role="status">${esc(message)}</p><section class="bk-panel"><h2>この端末の保存済み記録</h2>${summary?`<div class="bk-grid">${Object.keys(labels).map(k=>`<div><span>${labels[k]}</span><strong>${summary[k]}件</strong></div>`).join("")}</div>`:"<p>保存領域を確認できません。元のデータは変更していません。</p>"}</section><section class="bk-panel"><h2>1. バックアップを保存する</h2><p>学習記録・回路作品・図鑑・発明設計・学年と動きの設定を1つのJSONファイルに保存します。未保存の編集は含みません。共有端末のファイルや学習メモは、先生・保護者と管理してください。</p><button class="primary" data-action="backup-export">バックアップ（JSON）を保存する</button><p class="tiny">端末内で処理し、サーバーへ送信しません。</p>${!summary?`<p>通常のバックアップができないときは、元の保存内容を調査用ファイルに退避できます。このファイルは通常の復元には使えません。</p><button class="secondary" data-action="backup-raw-export">調査用の元データを保存する</button>`:""}</section><section class="bk-panel"><h2>2. ファイルから追加復元する</h2><p>先に現在のバックアップを保存しておくと安心です。現在の記録は残し、ファイルにしかない記録を追加します。</p><label class="bk-file-label" for="backup-file">復元するJSONファイルをえらぶ</label><input id="backup-file" type="file" accept=".json,application/json" aria-describedby="backup-file-help"><p id="backup-file-help" class="tiny">でんきのほしのバックアップ形式 v1・最大5 MB</p><div id="backup-plan">${p?renderSummary(p):""}</div></section><section class="bk-panel"><h2>オフラインで学ぶ</h2><p>初回は通信が必要です。アプリの準備が完了し、次に開くときにオフライン対応が有効になります。ホーム画面への追加はブラウザのメニューから行えます。</p><p>外部の公式動画・MakeCode・参照サイトはオフライン対象外です。ブラウザのデータ消去や端末の設定により学習記録・キャッシュは失われることがあります。</p></section></section>`;
  }
- return {keys,prefix,maxChars,validate,snapshot,makeBackup,parse,summarize,plan,apply,page,renderSummary};
+ return {keys,prefix,maxChars,validate,snapshot,makeBackup,parse,summarize,plan,apply,page,renderSummary,createGuard,rawRecovery};
 })();
 if(typeof module!=="undefined")module.exports=DenkiBackup;
