@@ -108,12 +108,13 @@ const DenkiVisual=(function visualFactory(){
  }
 
  // Local draft preview packs never enter reviewedBookAssets, storage, or the PWA cache.
- const draftIds=["appliance-fan","appliance-dryer","appliance-vacuum","appliance-fridge","appliance-rice-cooker","appliance-washer"];
+ const draftIds=["appliance-fan","appliance-dryer","appliance-vacuum","appliance-fridge","appliance-rice-cooker","appliance-washer","appliance-microwave","appliance-aircon","appliance-tv","appliance-kettle","appliance-led-lamp","appliance-ev"];
+ const maxDraftPackEntries=6;
  const draftFileLimit=16_000_000;
  const draftRequire=(ok,msg)=>{if(!ok)throw Error(msg)};
  function parseDraftPack(raw,lookup){
   draftRequire(raw&&raw.schemaVersion===1&&raw.kind==="denki-local-draft-preview"&&raw.review==="draft","試作画像パックの形式が違います。");
-  draftRequire(Array.isArray(raw.entries)&&raw.entries.length>=1&&raw.entries.length<=draftIds.length,"画像の件数が不正です。");
+  draftRequire(Array.isArray(raw.entries)&&raw.entries.length>=1&&raw.entries.length<=maxDraftPackEntries,"画像の件数が不正です。");
   let total=0;const seen=new Set();
   return raw.entries.map(a=>{
    draftRequire(a&&draftIds.includes(a.id)&&!seen.has(a.id)&&lookup(a.id),"製品IDが不正、または重複しています。");seen.add(a.id);
