@@ -442,3 +442,37 @@ for(const id of DV.courseIds){
 }
 assert.equal(DV.inquiryState("unknown",null),null);
 console.log("OK: all eight mini-inquiries, correct/incorrect/skip/reset, model-derived comparisons");
+
+
+// A real per-topic image is accepted only with review metadata and a matching WebP binary.
+const fixtureBookAsset={id:"battery",kind:"exterior",revision:1,path:"./assets/book/battery-exterior-r1.webp",width:1600,height:1200,bytes:125000,sha256:"a".repeat(64),review:"approved",creator:"GPT Images",alt:"乾電池の外観",scope:"単3形アルカリ乾電池の外観例",reference:"https://example.invalid/reference",reviewedAt:"2026-12-09"};
+assert(DV.validBookAsset(fixtureBookAsset));
+for(const patch of [{review:"draft"},{kind:"unknown"},{path:"https://example.invalid/image.webp"},{path:"./assets/book/../other.webp"},{width:400},{height:5000},{bytes:1500001},{sha256:"invalid"},{reference:"javascript:alert(1)"},{scope:""},{reviewedAt:"unknown"}])assert(!DV.validBookAsset({...fixtureBookAsset,...patch}),JSON.stringify(patch));
+assert.equal(DV.bookAssetsFor("battery",[fixtureBookAsset,{...fixtureBookAsset,revision:2,path:"./assets/book/battery-exterior-r2.webp"}])[0].revision,2);
+assert.equal(DV.bookAssetsFor("bulb",[fixtureBookAsset]).length,0);
+assert(DV.bookImage(fixtureBookAsset).includes('data-book-image'));
+assert(DV.bookGallery(EB.get("battery"),[fixtureBookAsset]).includes("画像を大きく見る"));
+assert.equal(DV.bookGallery(EB.get("bulb"),[fixtureBookAsset]),"");
+assert(!DV.bookImage({...fixtureBookAsset,review:"draft"}));
+assert(DV.bookImage({...fixtureBookAsset,alt:'<script>alert(1)</script>'}).includes("&lt;script&gt;"));
+for(const x of EB.items){
+ const tags=EB.observationTags[x.id];assert(tags&&tags.length===x.parts.length,x.id+" observation tags");
+ const h=EB.observationHTML(x);assert.equal((h.match(/<details class="eb-observation-card"/g)||[]).length,x.parts.length,x.id);
+ for(const [name,description] of x.parts){assert(h.includes(name)&&h.includes(description),x.id+" observation content")}
+ A.bookDetail(x.id);assert(fake.innerHTML.includes("eb-observation-card"),x.id+" observations in detail");
+}
+const bookPaths=DV.reviewedBookAssets.map(x=>x.path);
+const precacheBookPaths=JSON.parse(sw.match(/const reviewedBookAssetFiles=(\[[\s\S]*?\]);/)[1]);
+assert.deepEqual(Array.from(bookPaths).sort(),precacheBookPaths.sort(),"reviewed image cache parity");
+assert.equal(new Set(bookPaths).size,bookPaths.length,"duplicate image paths");
+assert.equal(new Set(DV.reviewedBookAssets.map(x=>x.id+":"+x.kind)).size,bookPaths.length,"one active reviewed image per topic and kind");
+let totalBookBytes=0;
+for(const a of DV.reviewedBookAssets){
+ assert(DV.validBookAsset(a)&&EB.get(a.id),a.path);
+ const b=fs.readFileSync(path.join(__dirname,a.path));assert.equal(b.length,a.bytes,a.path+" byte size");
+ assert.equal(require("node:crypto").createHash("sha256").update(b).digest("hex"),a.sha256,a.path+" content checksum");
+ assert(b.length>=30&&b.toString("ascii",0,4)==="RIFF"&&b.toString("ascii",8,12)==="WEBP",a.path+" WebP format");
+ totalBookBytes+=b.length;
+}
+assert(totalBookBytes<=20_000_000,"book image offline budget");
+console.log("OK: all 27 observation cards, approved asset validation, local binary and cache parity");
