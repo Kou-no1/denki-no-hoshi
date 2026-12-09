@@ -420,3 +420,25 @@ assert(DV.demo("high",0).includes('data-lesson="m-9"'));assert(DV.demo("high",0)
 assert(DV.model("code",0).observation.includes("点灯"));assert(DV.model("code",1).observation.includes("消灯"));assert(DV.model("code",2).observation.includes("消灯"));assert(DV.demo("code",1).includes("境界 100"));
 for(const id of ["ammeter","voltmeter"]){const h=DV.bookArt(EB.items.find(x=>x.id===id));const pos=Number(h.match(/data-meter-polarity="positive" x="(\d+)"/)[1]),neg=Number(h.match(/data-meter-polarity="negative" x="(\d+)"/)[1]);assert(pos<neg,id);assert(h.includes('data-battery-polarity="positive" x="124"'));assert(h.includes('data-battery-polarity="negative" x="176"'))}
 console.log("OK: mini-lab curriculum links, strict light threshold and meter polarity");
+
+
+// All eight inquiry challenges: the answer is derived from the existing numeric model.
+const inquiryAnswers={g3:"more",g4:"less",g5:"more",g6:"more",code:"off",mid:"more",high:"more",free:"more"};
+for(const id of DV.courseIds){
+ const q=DV.inquiries[id],expected=inquiryAnswers[id],fresh=DV.inquiryState(id,null),result=DV.inquiryResult(id);
+ assert(q.a!==q.b,id);assert(Number.isFinite(result.a.comparisonValue)&&Number.isFinite(result.b.comparisonValue),id);
+ assert.equal(result.answer,expected,id);
+ const html=DV.inquiryHTML(id,fresh);assert(html.includes('id="mini-inquiry"')&&!html.includes('id="mini-inquiry-result-title"'),id);
+ const invalid=DV.inquiryStep(id,fresh,"predict","invalid");assert.equal(invalid.prediction,null);
+ const predicted=DV.inquiryStep(id,fresh,"predict",expected);assert.equal(predicted.prediction,expected);assert.equal(predicted.revealed,false);
+ const revealed=DV.inquiryStep(id,predicted,"reveal");assert.equal(revealed.revealed,true);
+ const shown=DV.inquiryHTML(id,revealed);assert(shown.includes("予想と結果が一致")&&shown.includes(result.a.metrics)&&shown.includes(result.b.metrics),id);
+ const wrong=DV.inquiryChoices(id).find(([k])=>k!==expected)[0];
+ const wrongResult=DV.inquiryHTML(id,DV.inquiryStep(id,DV.inquiryStep(id,fresh,"predict",wrong),"reveal"));assert(wrongResult.includes("予想と違っても"),id);
+ const skipped=DV.inquiryHTML(id,DV.inquiryStep(id,fresh,"reveal"));assert(skipped.includes("結果を確認しよう"),id);
+ assert.equal(DV.inquiryStep(id,revealed,"predict",wrong).prediction,expected,id);
+ const reset=DV.inquiryStep(id,revealed,"reset");assert.equal(reset.prediction,null);assert.equal(reset.revealed,false);
+ assert(DV.demo(id,0).includes('id="mini-inquiry"'),id);
+}
+assert.equal(DV.inquiryState("unknown",null),null);
+console.log("OK: all eight mini-inquiries, correct/incorrect/skip/reset, model-derived comparisons");
