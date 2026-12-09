@@ -8,11 +8,59 @@ const DenkiVisual=(function visualFactory(){
  const bookCrops={battery:"battery",bulb:"bulb",wire:"wire",switch:"switch",motor:"motor",coil:"coil",electromagnet:"g5",generator:"generator",solar:"solar",capacitor:"capacitor",led:"led",resistor:"resistor",microbit:"microbit"};
  const concept={materials:["金属","通しやすい","樹脂・ガラス","通しにくい"],"cell-wiring":["直列","起電力が加わる","並列","同じ極同士"],compass:["磁針","N・S","磁界","向きを知る"],ammeter:["A","電流","直列","通り道に入れる"],voltmeter:["V","電圧","並列","両端につなぐ"],galvanometer:["0","電流なし","＋ / −","向きの違い"],induction:["磁束の変化","原因","誘導起電力","結果"],ohm:["V = IR","抵抗一定","I = V ÷ R","電流を求める"],power:["P = VI","電力（W）","E = Pt","電力量（J）"],ac:["DC","向きが一定","AC","向きが交替"],"light-sensor":["明るさ","入力","基準と比較","LED出力"],"temperature-sensor":["温度","入力","基準と比較","注意表示"],"sound-sensor":["音","入力","基準と比較","合図"],"button-loop":["ボタン","入力","条件・反復","出力"]};
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]),pc=(n,d)=>Number((n/d*100).toFixed(5))+"%";
+
+ // Only register actually generated, reviewed, locally packaged WebP images.
+ // Keep an empty registry until the corresponding binary and scientific review exist.
+ const reviewedBookAssets=[];
+ const bookAssetKinds={exterior:"外観",detail:"拡大",cutaway:"内部のしくみ"};
+ function validBookAsset(a){
+  if(!a||typeof a!=="object"||a.review!=="approved"||a.creator!=="GPT Images")return false;
+  if(typeof a.id!=="string"||!/^[a-z][a-z0-9-]*$/.test(a.id)||!Object.prototype.hasOwnProperty.call(bookAssetKinds,a.kind))return false;
+  if(!Number.isInteger(a.revision)||a.revision<1||a.revision>999)return false;
+  if(a.path!==`./assets/book/${a.id}-${a.kind}-r${a.revision}.webp`)return false;
+  if(!Number.isInteger(a.width)||!Number.isInteger(a.height)||Math.min(a.width,a.height)<600||Math.max(a.width,a.height)<1200||Math.max(a.width,a.height)>4096)return false;
+  if(!Number.isInteger(a.bytes)||a.bytes<1||a.bytes>1500000||typeof a.sha256!=="string"||!/^[a-f0-9]{64}$/.test(a.sha256))return false;
+  if(!["alt","scope","reference","reviewedAt"].every(k=>typeof a[k]==="string"&&a[k].trim()&&a[k].length<=1200))return false;
+  return /^https:\/\//.test(a.reference)&&/^\d{4}-\d{2}-\d{2}$/.test(a.reviewedAt);
+ }
+ function bookAssetsFor(id,entries=reviewedBookAssets){
+  if(!Array.isArray(entries))return [];
+  const found=new Map();
+  for(const a of entries)if(validBookAsset(a)&&a.id===id&&(!found.has(a.kind)||a.revision>found.get(a.kind).revision))found.set(a.kind,a);
+  return Object.keys(bookAssetKinds).map(k=>found.get(k)).filter(Boolean);
+ }
+ function bookImage(a,thumbnail=false){
+  if(!validBookAsset(a))return "";
+  return `<span class="dv-dedicated ${thumbnail?"dv-dedicated-thumb":""}" data-visual-kind="dedicated" data-visual-id="${esc(a.id)}" data-book-kind="${esc(a.kind)}" style="--book-image-ratio:${a.width}/${a.height}"><span class="dv-book-fallback">${esc(a.alt)}<small>画像を読み込み中</small></span><img src="${esc(a.path)}" width="${a.width}" height="${a.height}" alt="${thumbnail?"":esc(a.alt)}" decoding="async" draggable="false" data-book-image></span>`;
+ }
+ function bookCardArt(item){
+  const a=bookAssetsFor(item.id).find(x=>x.kind==="exterior");
+  return a?bookImage(a,true):bookArt(item);
+ }
+ function bookGallery(item,entries=reviewedBookAssets){
+  const assets=bookAssetsFor(item.id,entries);
+  if(!assets.length)return "";
+  return `<section class="eb-panel eb-image-gallery" aria-label="器具の専用画像"><h2>外観・内部をじっくり観察</h2><p>生成イラストです。配線指示や実物分解の手順ではありません。</p><div class="eb-image-grid">${assets.map(a=>`<figure class="eb-image-figure">${bookImage(a)}<figcaption><strong>${bookAssetKinds[a.kind]}</strong><p>${esc(a.scope)}</p><a href="${esc(a.path)}" target="_blank" rel="noopener noreferrer" class="eb-open-image">画像を大きく見る（別タブ）</a><small>生成：GPT Images ・ 内容確認：${esc(a.reviewedAt)} ・ <a href="${esc(a.reference)}" target="_blank" rel="noopener noreferrer">参照資料</a></small></figcaption></figure>`).join("")}</div></section>`;
+ }
+ function hydrateDedicated(root){
+  for(const img of root.querySelectorAll("img[data-book-image]")){
+   if(img.dataset.bookBound)continue;img.dataset.bookBound="1";
+   const update=()=>{
+    const frame=img.closest(".dv-dedicated"),ready=img.complete&&img.naturalWidth===Number(img.getAttribute("width"))&&img.naturalHeight===Number(img.getAttribute("height"));
+    const missing=img.complete&&!ready;
+    frame?.classList.toggle("dv-ready",ready);frame?.classList.toggle("dv-missing",missing);
+    frame?.closest(".eb-image-figure")?.classList.toggle("dv-ready",ready);
+    if(missing){const msg=frame?.querySelector(".dv-book-fallback small");if(msg)msg.textContent="画像を表示できません。下の説明を読んでね。";}
+   };
+   img.addEventListener("load",update);img.addEventListener("error",update);update();
+  }
+ }
  function photo(id,label,extra=""){
   const c=crops[id]||crops.g3,[x,y,w,h]=c;
   return `<span class="dv-art ${extra}" data-visual-kind="raster" data-visual-id="${esc(id)}" style="--dv-ratio:${w}/${h};--dv-aspect:${w/h};--dv-w:${pc(W,w)};--dv-h:${pc(H,h)};--dv-x:${pc(-x,w)};--dv-y:${pc(-y,h)}"><span class="dv-fallback">${esc(label||courseNames[id]||id)}<small>器具イメージ</small></span><img src="${source}" width="${W}" height="${H}" alt="" decoding="async" draggable="false" data-dv-image data-crop="${c.join(",")}"></span>`;
  }
  function hydrate(root){
+  hydrateDedicated(root);
   for(const img of root.querySelectorAll("img[data-dv-image]")){
    if(img.dataset.dvBound)continue;img.dataset.dvBound="1";
    const update=()=>{const loaded=img.complete&&img.naturalWidth>0;img.classList.toggle("dv-loaded",loaded);const parent=img.closest(".dv-art");parent?.classList.toggle("dv-missing",img.complete&&!img.naturalWidth);parent?.classList.toggle("dv-ready",loaded)};
@@ -140,6 +188,6 @@ const DenkiVisual=(function visualFactory(){
  if(!content&&!art)return `<div class="dv-lab-caption"><strong>${esc(captions[id]||"条件を変えて調べる")}</strong><p>次のグラフの変化に注目しよう。</p></div>`;
  return `<section class="dv-lab-panel"><h3>${esc(captions[id]||"条件を変えて調べる")}</h3><div class="dv-lab-media ${art&&content?"has-photo":""}">${art?`<div class="dv-lab-photo">${photo(art,courseNames[art]||"実験器具")}<p class="tiny">器具の外観イメージ・配線図ではありません</p></div>`:""}${content?`<div class="dv-lab-model">${content}<p class="tiny">画面内のモデル・模式図</p></div>`:""}</div></section>`;
 }
- return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
+ return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,bookAssetsFor,bookImage,bookCardArt,bookGallery,hydrateDedicated,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
 })();
 if(typeof module!=="undefined")module.exports=DenkiVisual;
