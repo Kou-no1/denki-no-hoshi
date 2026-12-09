@@ -63,10 +63,469 @@ const ElectricityBook=(function bookFactory(){
   if(!select(g).length)return "";
   return `<button class="eb-entry" data-action="book-open" data-target="${g}">${DenkiVisual.featureArt("book")}<span><small>電気のしくみ図鑑 ・ ${select(g).length}項目</small><strong>器具のしくみを調べる →</strong><span>はたらき・つくり・クイズから実験へ。</span></span></button>`;
  }
+
+ // Everyday appliances are supplementary topics, not new mastery IDs.
+ const appliances=[
+  {
+    "id": "appliance-fan",
+    "name": "扇風機",
+    "reading": "せんぷうき",
+    "scope": "羽根がある一般的な家庭用扇風機の例",
+    "category": "動かす",
+    "summary": "モーターの回転で羽根が空気を押し、風をつくる。",
+    "energy": "電気 → 回転 → 空気の流れ",
+    "flow": [
+      [
+        "電気を使う",
+        "モーターが回る"
+      ],
+      [
+        "回転を伝える",
+        "軸についた羽根が回る"
+      ],
+      [
+        "風を送る",
+        "空気が動く"
+      ]
+    ],
+    "parts": [
+      [
+        "モーター",
+        "電気エネルギーを回転運動に変える。"
+      ],
+      [
+        "回転軸",
+        "モーターの回転を羽根へ伝える。"
+      ],
+      [
+        "羽根",
+        "回転し、空気を送り出す。"
+      ],
+      [
+        "ガード",
+        "回転している羽根への接触を防ぐ。"
+      ],
+      [
+        "操作・制御部",
+        "風量や運転時間などを調整する。方式は機種による。"
+      ]
+    ],
+    "concept": "部屋の空気を動かすことと、空気そのものを冷やすことは違う。",
+    "prompt": "モーターの回転方向を変えるとどうなる？",
+    "topics": [
+      "motor",
+      "ac",
+      "power"
+    ],
+    "lessons": [
+      "4-3",
+      "4-4"
+    ],
+    "source": [
+      "日本電機工業会「扇風機の歴史」",
+      "https://www.jema-net.or.jp/living/senpu-ki/rekishi.html"
+    ],
+    "q": [
+      "羽根を回転させる主な部品は？",
+      [
+        "ガード",
+        "モーター",
+        "台座"
+      ],
+      1,
+      "電気を回転に変えるモーターが羽根を回す。"
+    ]
+  },
+  {
+    "id": "appliance-dryer",
+    "name": "ヘアドライヤー",
+    "reading": "へあどらいやー",
+    "scope": "送風ファンと電熱ヒーターを持つ標準型の例",
+    "category": "熱・風",
+    "summary": "風をつくる部分と、空気を温める部分が協力する。",
+    "energy": "電気 → 回転・熱 → 温風",
+    "flow": [
+      [
+        "空気を取り込む",
+        "吸込口から空気が入る"
+      ],
+      [
+        "風をつくる",
+        "モーターとファンが空気を送る"
+      ],
+      [
+        "空気を温める",
+        "温風運転時は発熱体から熱が伝わる"
+      ],
+      [
+        "外へ送る",
+        "吹出口から風が出る"
+      ]
+    ],
+    "parts": [
+      [
+        "吸込口",
+        "空気が入るところ。"
+      ],
+      [
+        "モーター・ファン",
+        "回転により空気の流れをつくる。"
+      ],
+      [
+        "ヒーター",
+        "電気エネルギーを熱に変える発熱体。"
+      ],
+      [
+        "温度制御・保護部",
+        "製品に応じて加熱を調整し、異常な過熱を防ぐための部品がある。"
+      ],
+      [
+        "吹出口",
+        "空気を外に送り出す。"
+      ]
+    ],
+    "concept": "風の働きと加熱の働きは別。冷風運転では加熱を止めて風を送る機種がある。",
+    "prompt": "同じ電力で時間を変えると、使う電力量はどうなる？",
+    "topics": [
+      "motor",
+      "resistor",
+      "power"
+    ],
+    "lessons": [
+      "4-3",
+      "m-6"
+    ],
+    "source": [
+      "国民生活センター「ヘアドライヤーの取り扱いに注意」",
+      "https://www.kokusen.go.jp/news/data/n-20161208_1.html?nt=1"
+    ],
+    "q": [
+      "温風で空気を温める主な部品は？",
+      [
+        "ヒーター",
+        "ガード",
+        "ファンの羽根だけ"
+      ],
+      0,
+      "ヒーターが熱を生み、空気に熱が伝わる。"
+    ]
+  },
+  {
+    "id": "appliance-vacuum",
+    "name": "掃除機",
+    "reading": "そうじき",
+    "scope": "紙パック式の家庭用掃除機の機能的な例",
+    "category": "動かす",
+    "summary": "ファンが空気を流し、空気と一緒に運ばれたごみを集める。",
+    "energy": "電気 → 回転 → 空気の流れ・集じん",
+    "flow": [
+      [
+        "吸い込む",
+        "空気がごみを運ぶ"
+      ],
+      [
+        "集じんする",
+        "紙パックにごみが残る"
+      ],
+      [
+        "空気を送る",
+        "モーターでファンが回る"
+      ],
+      [
+        "排気する",
+        "空気が外へ出る"
+      ]
+    ],
+    "parts": [
+      [
+        "吸込口",
+        "床などから空気とごみを取り込む。"
+      ],
+      [
+        "ホース・流路",
+        "空気とごみが本体まで移動する通り道。"
+      ],
+      [
+        "紙パック",
+        "空気を通しながらごみを集める。"
+      ],
+      [
+        "モーター・ファン",
+        "圧力差をつくって空気を流す。"
+      ],
+      [
+        "排気部・フィルター",
+        "空気を外へ戻す。フィルターの構成は機種による。"
+      ]
+    ],
+    "concept": "ごみと空気を分ける方法は紙パック式とサイクロン式などで異なる。",
+    "prompt": "扇風機と掃除機に共通する電気部品は何だろう？",
+    "topics": [
+      "motor",
+      "power"
+    ],
+    "lessons": [
+      "4-3",
+      "m-6"
+    ],
+    "source": [
+      "日本電機工業会「掃除機の上手な選び方」",
+      "https://www.jema-net.or.jp/living/soujiki/erabikata.html"
+    ],
+    "q": [
+      "紙パックの主な役割は？",
+      [
+        "電気を発生させる",
+        "空気を温める",
+        "ごみを集める"
+      ],
+      2,
+      "空気を通しながらごみを捕らえる。"
+    ]
+  },
+  {
+    "id": "appliance-fridge",
+    "name": "冷蔵庫",
+    "reading": "れいぞうこ",
+    "scope": "蒸気圧縮式の家庭用冷蔵庫の機能的な例。配管の位置は機種によって異なる。",
+    "category": "熱を運ぶ",
+    "summary": "電気で冷媒を循環させ、庫内の熱を外へ運ぶ。",
+    "energy": "電気 → 圧縮機の運動 → 熱の移動",
+    "flow": [
+      [
+        "圧縮",
+        "冷媒を圧縮して高温・高圧にする"
+      ],
+      [
+        "放熱",
+        "外側へ熱を渡す"
+      ],
+      [
+        "減圧",
+        "冷媒の圧力を下げる"
+      ],
+      [
+        "吸熱",
+        "庫内側の熱を受け取る"
+      ],
+      [
+        "循環",
+        "冷媒が圧縮機へ戻る"
+      ]
+    ],
+    "parts": [
+      [
+        "圧縮機（コンプレッサー）",
+        "モーターの力で冷媒を圧縮する。"
+      ],
+      [
+        "放熱器（凝縮器）",
+        "冷媒から外側へ熱を移す。"
+      ],
+      [
+        "減圧部",
+        "冷媒の圧力を下げる。"
+      ],
+      [
+        "冷却器（蒸発器）",
+        "冷媒が蒸発するときに庫内側から熱を受け取る。"
+      ],
+      [
+        "断熱材・温度制御",
+        "熱が入りにくくする断熱材と、運転を調整する制御部がある。"
+      ]
+    ],
+    "concept": "冷たさをつくって足すというより、熱を外へ運ぶ機械。冷媒には触れない。",
+    "prompt": "電気で動く圧縮機とモーターの役割を説明しよう。",
+    "topics": [
+      "motor",
+      "power",
+      "temperature-sensor"
+    ],
+    "lessons": [
+      "4-3",
+      "p-2"
+    ],
+    "source": [
+      "東芝ライフスタイル「冷蔵庫が冷えるしくみ」",
+      "https://faq-toshiba-lifestyle.dga.jp/faq_detail.html?id=96"
+    ],
+    "q": [
+      "冷蔵庫が庫内を冷やすためにしていることは？",
+      [
+        "庫内側の熱を外へ運ぶ",
+        "熱を永久に消す",
+        "電気を食べ物に変える"
+      ],
+      0,
+      "冷媒の循環を使い、庫内側から外側へ熱を移す。"
+    ]
+  },
+  {
+    "id": "appliance-rice-cooker",
+    "name": "IH炊飯器",
+    "reading": "あいえいちすいはんき",
+    "scope": "非圧力式IH炊飯器の機能的な例。ヒーター式とは区別する。",
+    "category": "熱・磁界",
+    "summary": "コイルがつくる変化する磁界を使い、内釜自体を発熱させる。",
+    "energy": "電気 → 変化する磁界 → 内釜の発熱",
+    "flow": [
+      [
+        "磁界をつくる",
+        "IHコイルに交流電流を流す"
+      ],
+      [
+        "電流が生じる",
+        "変化する磁界で内釜に誘導電流が生じる"
+      ],
+      [
+        "内釜が温まる",
+        "内釜の電気抵抗などによって発熱する"
+      ],
+      [
+        "加熱を調整する",
+        "温度情報などで制御する"
+      ]
+    ],
+    "parts": [
+      [
+        "内釜",
+        "米と水を入れる器。IH方式では内釜が発熱する。"
+      ],
+      [
+        "IHコイル",
+        "時間とともに変わる磁界をつくる。"
+      ],
+      [
+        "温度センサー",
+        "温度を測り、制御に利用する。"
+      ],
+      [
+        "制御部",
+        "炊飯の段階に合わせて加熱を調整する。"
+      ],
+      [
+        "ふた・本体",
+        "熱や蒸気を扱うための構造を持つ。"
+      ]
+    ],
+    "concept": "IHでは内釜が発熱する。底のヒーターから熱を伝える方式とは異なる。",
+    "prompt": "磁石とコイルの間で磁界が変化すると、何が生じる？",
+    "topics": [
+      "coil",
+      "induction",
+      "temperature-sensor"
+    ],
+    "lessons": [
+      "m-8",
+      "p-2"
+    ],
+    "source": [
+      "日本電機工業会「炊飯器の仕組み」",
+      "https://www.jema-net.or.jp/living/suihanki/about.html"
+    ],
+    "q": [
+      "IH炊飯器で内釜が発熱するのに関係する現象は？",
+      [
+        "静電気だけ",
+        "電磁誘導",
+        "光の反射"
+      ],
+      1,
+      "時間とともに変わる磁界によって内釜に誘導電流が生じ、発熱する。"
+    ]
+  },
+  {
+    "id": "appliance-washer",
+    "name": "ドラム式洗濯機",
+    "reading": "どらむしきせんたくき",
+    "scope": "洗濯・脱水を行うドラム式の機能的な例。乾燥方式は扱わない。",
+    "category": "動かす・制御",
+    "summary": "モーターの回転と水の流れを制御し、洗い・すすぎ・脱水を行う。",
+    "energy": "電気 → 回転・制御 → 洗濯",
+    "flow": [
+      [
+        "洗い",
+        "ドラムを回し、水と洗剤で洗う"
+      ],
+      [
+        "すすぎ",
+        "水を入れ替えながら洗剤を落とす"
+      ],
+      [
+        "脱水",
+        "ドラムを速く回して水分を外へ出す"
+      ]
+    ],
+    "parts": [
+      [
+        "ドラム",
+        "衣類を入れて回転する部分。"
+      ],
+      [
+        "モーター・駆動部",
+        "ドラムを回す。ベルト式や直接駆動式などがある。"
+      ],
+      [
+        "給水部",
+        "水を取り入れる。"
+      ],
+      [
+        "排水部",
+        "使った水を機外へ出す。"
+      ],
+      [
+        "制御・安全部",
+        "運転の順序や回転を調整し、扉の状態などを確認する。"
+      ]
+    ],
+    "concept": "脱水は水が蒸発する乾燥とは異なり、回転によって水を衣類から分ける。",
+    "prompt": "ゆっくり回す場合と速く回す場合で、運動はどう変わる？",
+    "topics": [
+      "motor",
+      "power",
+      "button-loop"
+    ],
+    "lessons": [
+      "4-3",
+      "p-5"
+    ],
+    "source": [
+      "日本電機工業会「洗濯機を選ぶ時のポイント」",
+      "https://www.jema-net.or.jp/living/sentakuki/select.html"
+    ],
+    "q": [
+      "脱水で衣類から水を分けるために行うことは？",
+      [
+        "光を当てる",
+        "ドラムを速く回す",
+        "モーターを取り外す"
+      ],
+      1,
+      "回転するドラムで衣類から水を分ける。"
+    ]
+  }
+];
+ const applianceById=new Map(appliances.map(x=>[x.id,x]));
+ const getAppliance=id=>applianceById.get(id)||null;
+ function applianceEntry(){return `<button class="ea-entry" data-action="appliance-open"><span><small>身近な電気 / ${appliances.length}製品</small><strong>電化製品のしくみ図鑑</strong><span>家電の中で、電気はどんな仕事をしている？</span></span><span aria-hidden="true">→</span></button>`;}
+ function applianceList(){
+  return `<article class="eb-shell ea-shell"><header class="lesson-head"><p class="eyebrow">EVERYDAY ELECTRICITY</p><h1>電化製品のしくみ図鑑</h1><p>モーター・熱・磁界・センサー。身近な家電にかくれている理科を見つけよう。</p><p class="tiny">一般的な方式の構造例。特定の市販機種の分解・修理・配線方法ではありません。</p></header><div class="ea-grid">${appliances.map(x=>{const image=DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="cutaway")||DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="exterior");return `<button class="ea-card" data-action="appliance-topic" data-target="${esc(x.id)}">${image?DenkiVisual.bookImage(image,true):""}<span class="ea-card-body"><small>${esc(x.category)}</small><strong>${esc(x.name)}</strong><span>${esc(x.summary)}</span><span class="ea-energy">${esc(x.energy)}</span><span class="ea-card-status">${image?"画像としくみを見る":"しくみを学ぶ・専用画像は準備中"} →</span></span></button>`}).join("")}</div><p class="notice">家電を実物で分解しないでね。感電・発火・やけど・けがの危険があります。</p></article>`;
+ }
+ function applianceQuiz(id,answer=null){
+  const x=getAppliance(id);if(!x)return "";
+  const [question,options,correct,why]=x.q,answered=Number.isInteger(answer)&&answer>=0&&answer<options.length;
+  return `<h2>しくみチェック</h2><p>${esc(question)}</p><div class="eb-answers" role="group" aria-label="しくみチェック">${options.map((s,i)=>`<button data-action="appliance-answer" data-target="${i}" aria-pressed="${answered&&answer===i}">${esc(s)}</button>`).join("")}</div>${answered?`<p class="eb-feedback ${answer===correct?"eb-correct":""}" id="appliance-feedback" role="status" tabindex="-1">${answer===correct?"正解！ "+esc(why):"もう一度、電気の働きや部品の説明を読んでみよう。"}</p>`:""}<p class="tiny">このチェックは端末に学習記録として保存しません。</p>`;
+ }
+ function applianceDetail(id,lessonLookup,answer=null){
+  const x=getAppliance(id);if(!x)return "";
+  const assets=DenkiVisual.bookAssetsFor(id),hasCutaway=assets.some(a=>a.kind==="cutaway");
+  return `<article class="eb-shell ea-shell" data-appliance-id="${esc(id)}"><header class="lesson-head"><p class="eyebrow">EVERYDAY ELECTRICITY / ${esc(x.category)}</p><h1><ruby>${esc(x.name)}<rt>${esc(x.reading)}</rt></ruby></h1><p>${esc(x.summary)}</p><p class="tiny">対象：${esc(x.scope)}</p></header><p class="ea-energy ea-hero-energy">${esc(x.energy)}</p>${DenkiVisual.bookGallery(x)}${hasCutaway?"":'<p class="ea-image-pending">専用の高精細内部構造図は準備中です。現在は下の機能解説を学習できます。</p>'}<section class="eb-panel"><h2>電気が働く流れ</h2><ol class="ea-flow">${x.flow.map(([label,desc])=>`<li><strong>${esc(label)}</strong><span>${esc(desc)}</span></li>`).join("")}</ol></section><section class="eb-panel"><h2>中の部品と働き</h2><p>内部の働きの説明です。実物は分解しないでね。</p><div class="eb-observation-grid">${x.parts.map(([name,description],i)=>`<details class="eb-observation-card ea-part"><summary><span class="eb-observation-number" aria-hidden="true">${String(i+1).padStart(2,"0")}</span><strong>${esc(name)}</strong><span class="eb-observation-chevron" aria-hidden="true">＋</span></summary><p>${esc(description)}</p></details>`).join("")}</div></section><section class="eb-panel"><h2>なるほどポイント</h2><p>${esc(x.concept)}</p></section><section class="eb-panel" id="appliance-quiz">${applianceQuiz(id,answer)}</section><section class="eb-panel"><h2>理科の実験につなげよう</h2><p>${esc(x.prompt)}</p><div class="ea-links">${x.topics.map(k=>get(k)).filter(Boolean).map(t=>`<button class="secondary" data-action="book-topic" data-target="${esc(t.id)}">${esc(t.name)}の図鑑 →</button>`).join("")}${x.lessons.map(k=>lessonLookup(k)).filter(Boolean).map(l=>`<button class="secondary" data-lesson="${esc(l.id)}">${esc(l.title)} →</button>`).join("")}</div><p class="tiny">関連実験は原理を学ぶ低電圧・仮想モデルです。実際の家電の再現や接続は行いません。</p></section><section class="eb-safety"><h2>安全に学ぶために</h2><p>実物の家電を分解したり、内部に触れたり、家庭用電源で実験したりしないでね。電源を抜いても危険な場合があります。</p></section><details class="eb-panel"><summary>資料・モデルの範囲</summary><p>一般的な方式の機能を説明した独自の教材で、内部配置・形・数は製品によって異なります。画像の科学的照合・実機監修は別工程です。</p><p><a href="${esc(x.source[1])}" target="_blank" rel="noopener noreferrer">${esc(x.source[0])}</a></p><p><a href="https://www.jema-net.or.jp/living/productsafety/usage.html" target="_blank" rel="noopener noreferrer">日本電機工業会「家電製品の正しい使い方」</a></p></details></article>`;
+ }
  function list(grade,category,progress,iconArt){
   const g=validGrade(grade),c=validCategory(category),p=normalize(progress),selected=select(g,c);
   const filter=(values,active,action,kind)=>`<div class="eb-filters" role="group" aria-label="${kind}"><button data-action="${action}" data-target="all" aria-pressed="${active==="all"}">すべて</button>${Object.entries(values).map(([id,label])=>`<button data-action="${action}" data-target="${id}" aria-pressed="${active===id}">${esc(label)}</button>`).join("")}</div>`;
-  return `<div class="eb-shell"><header class="lesson-head"><p class="eyebrow">ELECTRICITY ENCYCLOPEDIA</p><h1>電気のしくみ図鑑</h1><p>何をする道具？ どんなしくみ？ 知って、ためして、説明しよう。</p><p class="eb-progress">理解チェック正解済み：${Object.keys(p.mastered).length} / ${items.length}項目</p></header><section class="eb-filter-panel"><h2>学年からさがす</h2>${filter(grades,g,"book-grade","学年・学習段階")}<p class="tiny">学年は関連する学びの目安。発展の説明もあり、学校の全範囲を示すものではないよ。</p><h2>はたらきからさがす</h2>${filter(categories,c,"book-category","はたらき")}</section><p role="status"><strong>${selected.length}項目</strong> ・ 絵や名前からえらぼう。</p><div class="eb-grid">${selected.map(x=>`<button class="eb-card" data-action="book-topic" data-target="${x.id}"><span class="eb-card-visual">${DenkiVisual.bookCardArt(x)}</span><span class="eb-card-text"><small>${esc(categories[x.category])}</small><strong>${esc(x.name)}</strong><span>${esc(x.summary)}</span><span class="eb-card-status">${p.mastered[x.id]?"✓ 理解チェック正解済み":"しくみをみる →"}</span></span></button>`).join("")}</div>${!selected.length?'<p>この組み合わせの項目はまだないよ。学年かはたらきを「すべて」に戻してね。</p><button class="secondary" data-action="book-grade" data-target="all">学年のしぼりこみを解除</button>':""}<p class="tiny">器具の生成イラストと、働きを表す学習図を使用しています。実物写真や配線指示ではありません。</p></div>`;
+  return `<div class="eb-shell"><header class="lesson-head"><p class="eyebrow">ELECTRICITY ENCYCLOPEDIA</p><h1>電気のしくみ図鑑</h1><p>何をする道具？ どんなしくみ？ 知って、ためして、説明しよう。</p><p class="eb-progress">理解チェック正解済み：${Object.keys(p.mastered).length} / ${items.length}項目</p></header>${applianceEntry()}<section class="eb-filter-panel"><h2>学年からさがす</h2>${filter(grades,g,"book-grade","学年・学習段階")}<p class="tiny">学年は関連する学びの目安。発展の説明もあり、学校の全範囲を示すものではないよ。</p><h2>はたらきからさがす</h2>${filter(categories,c,"book-category","はたらき")}</section><p role="status"><strong>${selected.length}項目</strong> ・ 絵や名前からえらぼう。</p><div class="eb-grid">${selected.map(x=>`<button class="eb-card" data-action="book-topic" data-target="${x.id}"><span class="eb-card-visual">${DenkiVisual.bookCardArt(x)}</span><span class="eb-card-text"><small>${esc(categories[x.category])}</small><strong>${esc(x.name)}</strong><span>${esc(x.summary)}</span><span class="eb-card-status">${p.mastered[x.id]?"✓ 理解チェック正解済み":"しくみをみる →"}</span></span></button>`).join("")}</div>${!selected.length?'<p>この組み合わせの項目はまだないよ。学年かはたらきを「すべて」に戻してね。</p><button class="secondary" data-action="book-grade" data-target="all">学年のしぼりこみを解除</button>':""}<p class="tiny">器具の生成イラストと、働きを表す学習図を使用しています。実物写真や配線指示ではありません。</p></div>`;
  }
  function quiz(id,answer=null,saveFailed=false){
   const x=get(id);if(!x)return "";const q=x.quiz,answered=Number.isInteger(answer)&&answer>=0&&answer<q.options.length,correct=answered&&answer===q.answer;
@@ -94,6 +553,6 @@ const ElectricityBook=(function bookFactory(){
   const x=get(id);if(!x)return "";const p=normalize(progress),related=x.lessons.map(k=>lessonLookup(k)).filter(Boolean);
   return `<article class="eb-shell eb-detail"><header class="lesson-head"><p class="eyebrow">${esc(categories[x.category])}</p><h1><ruby>${esc(x.name)}<rt>${esc(x.reading)}</rt></ruby></h1><p id="book-topic-status">${status(id,p)}</p></header><div class="eb-feature"><div class="eb-feature-visual">${DenkiVisual.bookArt(x)}<p class="tiny">${DenkiVisual.bookCaption(x)}</p></div><div><p class="eyebrow">どんなはたらき？</p><h2>${esc(x.summary)}</h2>${x.icon&&iconArt?`<div class="eb-part-icon">${iconArt(x.icon)}<span>回路実験の部品アイコン</span></div>`:""}<p>しくみを読んで、次の実験で何が起こるか予想してみよう。</p></div></div>${DenkiVisual.bookGallery(x)}${observationHTML(x)}<section class="eb-panel"><h2>まちがえやすいポイント</h2><p>${esc(x.misconception)}</p></section><section class="eb-safety"><h2>安全に学ぶために</h2><p>${esc(x.safety)}</p><p>家庭用電源や危険な配線を実物で試さないこと。</p></section><section class="eb-panel" id="book-quiz">${quiz(id,answer,saveFailed)}</section><section class="eb-panel eb-experiments"><h2>実験でたしかめよう</h2><p>${esc(x.prompt)}</p><div class="eb-related">${x.compare?`<button class="primary" data-action="compare-open" data-target="${x.compare}">2つの回路をくらべる →</button>`:""}${related.map(l=>`<button class="secondary" data-lesson="${esc(l.id)}">${esc(l.title)} →</button>`).join("")}</div></section><details class="eb-panel"><summary>出典・教材の位置付け</summary><p>解説は独自に編集した学習用文章。学年は関連する学習の目安で、個別器具の構造を学習指導要領が指定しているという意味ではない。独自の発展内容を含む。</p><ul>${x.refs.map(k=>sources[k]).filter(Boolean).map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>（${esc(s.kind)}）</li>`).join("")}</ul><p class="tiny">参照確認：2026-12-09。詳細構造図と実機・専門家レビューは今後の確認対象。</p></details></article>`;
  }
- return {items,categories,grades,sources,get,select,normalize,record,validGrade,validCategory,entry,list,detail,quiz,status,observationTags,observationHTML};
+ return {items,categories,grades,sources,get,select,normalize,record,validGrade,validCategory,entry,list,detail,quiz,status,observationTags,observationHTML,appliances,getAppliance,applianceEntry,applianceList,applianceDetail,applianceQuiz};
 })();
 if(typeof module!=="undefined")module.exports=ElectricityBook;
