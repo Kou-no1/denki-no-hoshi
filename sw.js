@@ -3,6 +3,8 @@ const VERSION="0.7.0";
 const scope=new URL("./",self.location.href);
 const prefix="denki-shell:"+scope.href+":";
 const cacheName=prefix+VERSION;
+// Only reviewed, packaged book images; tests enforce parity with visual-kit.js.
+const reviewedBookAssetFiles=[];
 const files=[
  "./index.html",
  "./style.css?v=0.7.0",
@@ -21,7 +23,8 @@ const files=[
  "./favicon.svg",
  "./assets/icon-192.png",
  "./assets/icon-512.png",
- "./assets/course-illustrations.png?v=0.7.0"
+ "./assets/course-illustrations.png?v=0.7.0",
+ ...reviewedBookAssetFiles
 ];
 const urls=files.map(path=>new URL(path,scope).href);
 const shell=new URL("./index.html",scope).href;
