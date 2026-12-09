@@ -1,6 +1,7 @@
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 async function workerChecks(source,URLType,assert){
  const origin="https://example.invalid",base=origin+"/denki-no-hoshi/",prefix="denki-shell:"+base+":",old=prefix+"0.5.0",other="denki-shell:"+origin+"/other/:0.5.0",cacheName=prefix+"0.7.0";
+ const bookFiles=JSON.parse(source.match(/const reviewedBookAssetFiles=(\[[\s\S]*?\]);/)[1]);
  const callbacks={},cachesByName=new Map([[old,new Map()],[other,new Map()],["unrelated",new Map()]]),networkCalls=[],precacheRequests=[];let denyInstall=false,offline=false;
  const self={location:{href:base+"sw.js"},addEventListener:(name,fn)=>{callbacks[name]=fn}};
  const caches={
@@ -17,7 +18,7 @@ async function workerChecks(source,URLType,assert){
  const life=async name=>{let work;callbacks[name]({waitUntil:p=>{work=p}});assert(!!work,name+" waitUntil");return await work};
  const send=(url,mode="cors",method="GET")=>{let response;callbacks.fetch({request:{url,mode,method},respondWith:p=>{response=p}});return response};
  denyInstall=true;let rejected=false;try{await life("install")}catch{rejected=true}assert(rejected,"installation fails when precache fails");assert(cachesByName.has(old),"old cache preserved on failed install");
- denyInstall=false;await life("install");assert.equal(precacheRequests.length,18);assert(precacheRequests.every(r=>r.cache==="reload"));assert(cachesByName.has(old),"old version remains until activation");
+ denyInstall=false;await life("install");assert.equal(precacheRequests.length,18+bookFiles.length);assert(precacheRequests.every(r=>r.cache==="reload"));assert(cachesByName.has(old),"old version remains until activation");
  await life("activate");assert(!cachesByName.has(old));assert(cachesByName.has(cacheName));assert(cachesByName.has(other));assert(cachesByName.has("unrelated"));
  offline=true;
  assert.equal(await send(base,"navigate"),"cached:"+base+"index.html");
@@ -26,6 +27,8 @@ async function workerChecks(source,URLType,assert){
  assert.equal(await send(base+"app.js?v=0.7.0"),"cached:"+base+"app.js?v=0.7.0");
  assert.equal(await send(base+"assets/course-illustrations.png?v=0.7.0"),"cached:"+base+"assets/course-illustrations.png?v=0.7.0");
  assert.equal(await send(base+"assets/icon-512.png"),"cached:"+base+"assets/icon-512.png");
+ for(const file of bookFiles){const url=new URLType(file,base).href;assert.equal(await send(url),"cached:"+url)}
+ assert.equal(send(base+"assets/book/unregistered.webp"),undefined);
  assert.equal(send("https://www.youtube-nocookie.com/embed/video"),undefined);
  assert.equal(send(origin+"/other/index.html","navigate"),undefined);
  assert.equal(send(base+"app.js?v=unknown"),undefined);
