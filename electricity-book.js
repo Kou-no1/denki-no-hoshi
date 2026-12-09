@@ -504,13 +504,459 @@ const ElectricityBook=(function bookFactory(){
       1,
       "ドラムの高速回転で衣類と水を分け、水は小さな穴を通って外槽へ移る。"
     ]
+  },
+  {
+    "id": "appliance-microwave",
+    "name": "電子レンジ",
+    "reading": "でんしれんじ",
+    "scope": "マグネトロンを用いるターンテーブル式単機能レンジの機能例。オーブン加熱は対象外。",
+    "category": "熱・電波",
+    "summary": "電気でマイクロ波を発生させ、食品に吸収された電波のエネルギーを熱に変える。",
+    "energy": "電気 → マイクロ波 → 食品の熱",
+    "flow": [
+      [
+        "電波をつくる",
+        "マグネトロンがマイクロ波を発生させる"
+      ],
+      [
+        "庫内に広がる",
+        "電波が金属の庫内で反射する"
+      ],
+      [
+        "食品が温まる",
+        "食品中の水などが電波のエネルギーを吸収し、温度が上がる"
+      ],
+      [
+        "加熱を調整",
+        "回転皿で加熱むらを減らし、制御部が運転を管理する"
+      ]
+    ],
+    "parts": [
+      [
+        "マグネトロン",
+        "マイクロ波を発生させる部品。"
+      ],
+      [
+        "加熱室",
+        "電波を利用して食品を加熱する空間。金属の壁が電波を反射する。"
+      ],
+      [
+        "ターンテーブル",
+        "食品を回転させ、加熱むらを減らす。回転皿がない方式もある。"
+      ],
+      [
+        "扉・遮蔽部",
+        "電波が外に漏れにくくなる構造や、扉が開いたときに運転を止める安全装置を備える。"
+      ],
+      [
+        "電源・制御部",
+        "電波の発生や加熱時間を調整する。内部には危険な高電圧部分がある。"
+      ]
+    ],
+    "concept": "食品の内部だけが必ず均一に温まるわけではない。食品の形や厚さなどで加熱むらが生じる。実物の分解や安全装置への細工は絶対にしない。",
+    "prompt": "電子レンジと電気ケトルでは、どちらも電気を利用するが、食品や水に熱が伝わる仕組みはどう違う？",
+    "topics": [
+      "ac",
+      "power"
+    ],
+    "lessons": [
+      "m-6",
+      "m-9"
+    ],
+    "source": [
+      "日本電機工業会「電子レンジの仕組み」",
+      "https://www.jema-net.or.jp/living/renji/mechanism.html"
+    ],
+    "q": [
+      "電子レンジの加熱で食品に吸収されるものは？",
+      [
+        "磁石の重さ",
+        "マイクロ波のエネルギー",
+        "モーターの回転だけ"
+      ],
+      1,
+      "マイクロ波のエネルギーが食品に吸収され、熱へ変わる。"
+    ]
+  },
+  {
+    "id": "appliance-aircon",
+    "name": "エアコン",
+    "reading": "えあこん",
+    "scope": "室内機・室外機を持つヒートポンプ式エアコンの冷房運転の機能例。",
+    "category": "熱を運ぶ",
+    "summary": "冷媒で部屋の熱を外に運び、ファンで空気を循環させる。",
+    "energy": "電気 → 圧縮機・ファンの運動 → 熱の移動",
+    "flow": [
+      [
+        "室内で吸熱",
+        "室内側の熱交換器で冷媒が空気から熱を受け取る"
+      ],
+      [
+        "圧縮する",
+        "圧縮機が冷媒の圧力と温度を上げる"
+      ],
+      [
+        "室外で放熱",
+        "室外側の熱交換器で外気へ熱を渡す"
+      ],
+      [
+        "減圧する",
+        "冷媒の圧力を下げ、再び室内側で熱を受け取れる状態にする"
+      ]
+    ],
+    "parts": [
+      [
+        "室内熱交換器",
+        "冷房時、室内の空気の熱を冷媒に移す。"
+      ],
+      [
+        "圧縮機",
+        "モーターの力で冷媒を圧縮する。"
+      ],
+      [
+        "室外熱交換器",
+        "冷房時、冷媒から室外の空気へ熱を渡す。"
+      ],
+      [
+        "減圧部",
+        "冷媒の圧力を下げる。"
+      ],
+      [
+        "ファン・制御部",
+        "空気を送り、温度などの情報に応じて運転を調整する。"
+      ]
+    ],
+    "concept": "冷房は冷たい空気を無からつくるのではなく、部屋の熱を外へ運ぶ。暖房では熱を運ぶ向きを逆にする方式がある。実物の冷媒や配管に触れない。",
+    "prompt": "冷蔵庫と冷房運転中のエアコンに共通する熱の運び方を説明しよう。",
+    "topics": [
+      "motor",
+      "temperature-sensor",
+      "power"
+    ],
+    "lessons": [
+      "4-3",
+      "p-2",
+      "m-6"
+    ],
+    "source": [
+      "ダイキン工業「ヒートポンプは熱をどう運ぶ？」",
+      "https://www.daikin.co.jp/air/technology/our-technology/heatpump/mechanism"
+    ],
+    "q": [
+      "冷房運転で室内の熱は主にどこへ運ばれる？",
+      [
+        "床の中",
+        "冷媒の中に永久に残る",
+        "室外"
+      ],
+      2,
+      "冷媒が室内の熱を受け取り、室外側の熱交換器で外へ渡す。"
+    ]
+  },
+  {
+    "id": "appliance-tv",
+    "name": "液晶テレビ",
+    "reading": "えきしょうてれび",
+    "scope": "LEDバックライト付きカラー液晶テレビの表示機構。OLED方式は対象外。",
+    "category": "光・情報",
+    "summary": "バックライトの光を液晶とカラーフィルターで調節し、画面に色や形を表示する。",
+    "energy": "電気 → 光 ＋ 電気信号による光の制御 → 映像",
+    "flow": [
+      [
+        "光をつくる",
+        "背面のLEDバックライトが光を出す"
+      ],
+      [
+        "明るさを調節",
+        "液晶の状態を電気信号で変え、偏光板と組み合わせて通過する光を調節する"
+      ],
+      [
+        "色を分ける",
+        "赤・緑・青のフィルターで通る光の色を選ぶ"
+      ],
+      [
+        "映像になる",
+        "多数の細かな画素の光を組み合わせて映像を表示する"
+      ]
+    ],
+    "parts": [
+      [
+        "LEDバックライト",
+        "液晶パネルを背面から照らす光源。"
+      ],
+      [
+        "偏光板",
+        "特定の偏光方向の光を通す。液晶層とともに明暗の調節に関わる。"
+      ],
+      [
+        "液晶層・透明電極",
+        "電気信号で液晶分子の向きなどを変え、光の通り方を調節する。"
+      ],
+      [
+        "カラーフィルター",
+        "赤・緑・青などの光を選択する。"
+      ],
+      [
+        "表示制御部",
+        "映像情報に合わせて各画素を制御する。"
+      ]
+    ],
+    "concept": "液晶そのものが光るのではなく、背面の光を調節する方式。赤・緑・青の光の強さを変えて多様な色をつくる。",
+    "prompt": "LEDの点灯と液晶による光の調節は、どのように役割が違う？",
+    "topics": [
+      "led",
+      "microbit"
+    ],
+    "lessons": [
+      "6-4",
+      "p-5"
+    ],
+    "source": [
+      "京セラ「液晶ディスプレイの構造」",
+      "https://www.kyocera.co.jp/prdct/display/technical/detail/knowledge_structure.html"
+    ],
+    "q": [
+      "この液晶テレビで画面を照らす光源は？",
+      [
+        "LEDバックライト",
+        "液晶そのもの",
+        "回転モーター"
+      ],
+      0,
+      "液晶は光を調節する。光源は背面のLEDバックライト。"
+    ]
+  },
+  {
+    "id": "appliance-kettle",
+    "name": "電気ケトル",
+    "reading": "でんきけとる",
+    "scope": "底面ヒーターと沸騰検知による自動停止を備える一般的なケトルの機能例。",
+    "category": "熱・制御",
+    "summary": "電気を熱に変えて水を温め、沸騰を検知すると加熱を止める。",
+    "energy": "電気 → 発熱体の熱 → 水の温度上昇",
+    "flow": [
+      [
+        "電気を使う",
+        "制御部が加熱を開始する"
+      ],
+      [
+        "熱をつくる",
+        "電熱ヒーターが発熱する"
+      ],
+      [
+        "水が温まる",
+        "底面などから水に熱が伝わる"
+      ],
+      [
+        "沸騰を検知",
+        "温度や蒸気などを検知して加熱を自動停止する"
+      ]
+    ],
+    "parts": [
+      [
+        "電熱ヒーター",
+        "電気エネルギーを熱に変える。"
+      ],
+      [
+        "容器・底面",
+        "水を入れ、発熱体の熱を水へ伝える。"
+      ],
+      [
+        "沸騰検知部",
+        "温度や蒸気を利用して沸騰を検知する。方式は機種によって異なる。"
+      ],
+      [
+        "スイッチ・保護部",
+        "加熱の開始や停止を管理する。異常な加熱を防ぐ機能も備える。"
+      ],
+      [
+        "ふた・取っ手",
+        "水や蒸気を扱い、持ち運びや注水を助ける。"
+      ]
+    ],
+    "concept": "電気ケトルは底面の発熱体などから熱を水に伝える。熱湯や蒸気はやけどの危険があるので、子どもだけで実物を操作しない。",
+    "prompt": "同じ時間でも使う電力が大きいと電力量はどうなる？ 温度を検知して止める意味は何だろう？",
+    "topics": [
+      "resistor",
+      "power",
+      "temperature-sensor"
+    ],
+    "lessons": [
+      "m-6",
+      "p-2"
+    ],
+    "source": [
+      "ティファール「電気ケトルの正しい使い方」",
+      "https://www.t-fal.co.jp/kettle/discovery-feature-kettle-how-to-use/"
+    ],
+    "q": [
+      "沸騰を検知する部品の主な役割は？",
+      [
+        "風を出す",
+        "加熱を止める判断に使う",
+        "光を発電する"
+      ],
+      1,
+      "沸騰を検知し、不要な加熱を続けないよう制御する。"
+    ]
+  },
+  {
+    "id": "appliance-led-lamp",
+    "name": "LED電球",
+    "reading": "えるいーでぃーでんきゅう",
+    "scope": "青色LEDと蛍光体で白色光を得る一般的な交流入力のLED電球。",
+    "category": "光・省エネ",
+    "summary": "半導体の発光を利用し、蛍光体で色を整えて照明にする。",
+    "energy": "電気 → 光 ＋ 熱",
+    "flow": [
+      [
+        "電気を調整",
+        "電源回路がLEDに適した電気を供給する"
+      ],
+      [
+        "光を出す",
+        "LEDチップ内で電子と正孔が再結合し光が生じる"
+      ],
+      [
+        "白色に整える",
+        "青色光の一部を蛍光体で別の色の光に変えて混ぜる"
+      ],
+      [
+        "光を広げる",
+        "カバーで光を広げ、放熱部で生じた熱を逃がす"
+      ]
+    ],
+    "parts": [
+      [
+        "電源回路",
+        "LEDに適した電流などを供給する。"
+      ],
+      [
+        "LEDチップ",
+        "半導体の働きで電気エネルギーの一部を光に変える。"
+      ],
+      [
+        "蛍光体",
+        "光の一部を別の波長に変換し、白色光をつくる。"
+      ],
+      [
+        "拡散カバー",
+        "光を広い範囲に分布させる。"
+      ],
+      [
+        "放熱部",
+        "LEDや電源回路で発生した熱を外へ逃がす。"
+      ]
+    ],
+    "concept": "LEDは白熱電球のようにフィラメントを高温にして光らせる方式ではない。ただし電気エネルギーのすべてが光になるわけではなく、熱も生じる。",
+    "prompt": "同じ蓄電エネルギーで消費電力を変えると、点灯できる時間はどう変わる？",
+    "topics": [
+      "led",
+      "bulb",
+      "power"
+    ],
+    "lessons": [
+      "6-4",
+      "m-6"
+    ],
+    "source": [
+      "パナソニック「LEDの発光原理と白色LEDの仕組み」",
+      "https://www2.panasonic.biz/jp/lighting/led/basics/principle.html"
+    ],
+    "q": [
+      "LED電球の放熱部は何のためにある？",
+      [
+        "電気を発電する",
+        "必ず白熱させる",
+        "部品に生じた熱を逃がす"
+      ],
+      2,
+      "LEDや電源回路にも熱が生じるので、放熱する必要がある。"
+    ]
+  },
+  {
+    "id": "appliance-ev",
+    "name": "電気自動車（EV）",
+    "reading": "でんきじどうしゃ",
+    "scope": "駆動用電池と交流駆動モーターを搭載するバッテリー電気自動車の機能例。",
+    "category": "運動・発電",
+    "summary": "電池のエネルギーでモーターを回し、減速時には運動エネルギーの一部を電気として回収する。",
+    "energy": "走行：蓄えた電気エネルギー → 運動 ／ 回生：運動 → 電気エネルギー",
+    "flow": [
+      [
+        "電気を蓄える",
+        "駆動用電池に走行のためのエネルギーを蓄える"
+      ],
+      [
+        "電気を調整",
+        "インバーターがモーターの駆動を制御する"
+      ],
+      [
+        "車輪を回す",
+        "モーターが回転し、駆動機構を介して車輪に力を伝える"
+      ],
+      [
+        "減速して回生",
+        "条件に応じてモーターを発電機として働かせ、電池にエネルギーの一部を戻す"
+      ]
+    ],
+    "parts": [
+      [
+        "駆動用電池",
+        "走行用のエネルギーを蓄える。高電圧部分には触れない。"
+      ],
+      [
+        "インバーター",
+        "直流と交流の変換などを行い、モーターの駆動と回生を制御する。"
+      ],
+      [
+        "駆動モーター",
+        "走行時に回転運動を生み、回生時には発電機として働く。"
+      ],
+      [
+        "減速機・車輪",
+        "モーターの回転を調整して車輪に伝える。"
+      ],
+      [
+        "車載充電器・制御部",
+        "充電や電気エネルギーの供給を管理する。"
+      ]
+    ],
+    "concept": "回生で回収できるエネルギーは運動エネルギーの一部。損失や電池の状態などによる制限があり、永久に走り続けられるわけではない。車両や電池を分解しない。",
+    "prompt": "モーターと手回し発電機の学習を思い出し、走行時と減速時のエネルギーの向きを比べよう。",
+    "topics": [
+      "battery",
+      "motor",
+      "generator",
+      "induction",
+      "ac"
+    ],
+    "lessons": [
+      "4-3",
+      "6-1",
+      "m-8"
+    ],
+    "source": [
+      "日産自動車「EVパワートレイン」",
+      "https://www.nissan-global.com/JP/INNOVATION/TECHNOLOGY/ARCHIVE/E_POWERTRAIN_ZE1/"
+    ],
+    "q": [
+      "回生ブレーキでは何を電気エネルギーの一部として回収する？",
+      [
+        "車の運動エネルギー",
+        "ガソリンの熱だけ",
+        "タイヤの重さそのもの"
+      ],
+      0,
+      "減速時にモーターを発電機として利用し、運動エネルギーの一部を回収する。"
+    ]
   }
 ];
  const applianceById=new Map(appliances.map(x=>[x.id,x]));
  const getAppliance=id=>applianceById.get(id)||null;
  function applianceEntry(){return `<button class="ea-entry" data-action="appliance-open"><span><small>身近な電気 / ${appliances.length}製品</small><strong>電化製品のしくみ図鑑</strong><span>家電の中で、電気はどんな仕事をしている？</span></span><span aria-hidden="true">→</span></button>`;}
  function applianceList(){
-  return `<article class="eb-shell ea-shell"><header class="lesson-head"><p class="eyebrow">EVERYDAY ELECTRICITY</p><h1>電化製品のしくみ図鑑</h1><p>モーター・熱・磁界・センサー。身近な家電にかくれている理科を見つけよう。</p><p class="tiny">一般的な方式の構造例。特定の市販機種の分解・修理・配線方法ではありません。</p></header>${DenkiVisual.draftPreviewPanel()}<div class="ea-grid">${appliances.map(x=>{const image=DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="cutaway")||DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="exterior");return `<button class="ea-card" data-action="appliance-topic" data-target="${esc(x.id)}">${image?DenkiVisual.bookImage(image,true):""}<span class="ea-card-body"><small>${esc(x.category)}</small><strong>${esc(x.name)}</strong><span>${esc(x.summary)}</span><span class="ea-energy">${esc(x.energy)}</span><span class="ea-card-status">${image?"画像としくみを見る":"しくみを学ぶ・専用画像は準備中"} →</span></span></button>`}).join("")}</div><p class="notice">家電を実物で分解しないでね。感電・発火・やけど・けがの危険があります。</p></article>`;
+  return `<article class="eb-shell ea-shell"><header class="lesson-head"><p class="eyebrow">EVERYDAY ELECTRICITY</p><h1>電化製品のしくみ図鑑</h1><p>モーター・熱・磁界・センサー。身近な家電にかくれている理科を見つけよう。</p><p class="tiny">一般的な方式の構造例。特定の市販機種の分解・修理・配線方法ではありません。</p></header>${DenkiVisual.draftPreviewPanel()}${[[1,"くらしの家電",appliances.slice(0,6)],[2,"熱・光・移動の技術",appliances.slice(6)]].map(([n,title,items])=>`<section class="ea-wave" aria-label="第${n}弾 ${title}"><h2>第${n}弾：${title}</h2><div class="ea-grid">${items.map(x=>{const image=DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="cutaway")||DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="exterior");return `<button class="ea-card" data-action="appliance-topic" data-target="${esc(x.id)}">${image?DenkiVisual.bookImage(image,true):""}<span class="ea-card-body"><small>${esc(x.category)}</small><strong>${esc(x.name)}</strong><span>${esc(x.summary)}</span><span class="ea-energy">${esc(x.energy)}</span><span class="ea-card-status">${image?"画像としくみを見る":"しくみを学ぶ・専用画像は準備中"} →</span></span></button>`}).join("")}</div></section>`).join("")}<p class="notice">家電を実物で分解しないでね。感電・発火・やけど・けがの危険があります。</p></article>`;
  }
  function applianceQuiz(id,answer=null){
   const x=getAppliance(id);if(!x)return "";
@@ -525,7 +971,13 @@ const ElectricityBook=(function bookFactory(){
   "appliance-vacuum":[[0,1],[2],[3],[4]],
   "appliance-fridge":[[0],[1],[2],[3],[0]],
   "appliance-rice-cooker":[[1],[1,0],[0],[2,3]],
-  "appliance-washer":[[0,1,2],[0,2,3],[0,1,3]]
+  "appliance-washer":[[0,1,2],[0,2,3],[0,1,3]],
+  "appliance-microwave":[[0,4],[1,3],[1],[2,4]],
+  "appliance-aircon":[[0,4],[1],[2,4],[3]],
+  "appliance-tv":[[0],[1,2,4],[3],[4]],
+  "appliance-kettle":[[3],[0],[1],[2,3]],
+  "appliance-led-lamp":[[0],[1],[2],[3,4]],
+  "appliance-ev":[[0,4],[1],[2,3],[0,1,2]]
  };
  function applianceFlowIndex(id,step){
   const x=getAppliance(id);if(!x)return null;
@@ -533,7 +985,7 @@ const ElectricityBook=(function bookFactory(){
  }
  function applianceFlow(id,step=0){
   const x=getAppliance(id),i=applianceFlowIndex(id,step);if(!x)return "";
-  const [label,desc]=x.flow[i],partIds=applianceFlowParts[id]?.[i]||[],isCycle=id==="appliance-fridge";
+  const [label,desc]=x.flow[i],partIds=applianceFlowParts[id]?.[i]||[],isCycle=["appliance-fridge","appliance-aircon"].includes(id);
   return `<section id="appliance-flow" class="eb-panel ea-flow-panel" aria-labelledby="appliance-flow-title"><h2 id="appliance-flow-title">電気が働く流れ</h2><p>順番に選んで、どの部分が働くのか調べよう。</p><ol class="ea-flow ea-flow-steps">${x.flow.map(([title],j)=>`<li><button class="ea-step" data-action="appliance-flow-step" data-target="${esc(id)}:${j}" aria-pressed="${i===j}"><small>STEP ${j+1}</small><strong>${esc(title)}</strong></button></li>`).join("")}</ol><div class="ea-flow-current" role="status"><p class="tiny">${i+1} / ${x.flow.length}</p><h3>${esc(label)}</h3><p>${esc(desc)}</p><p class="ea-flow-related-label"><strong>関係する部品</strong></p><div class="ea-links">${partIds.map(k=>`<button class="secondary" data-action="appliance-part-open" data-target="${esc(id)}:${k}">${esc(x.parts[k][0])}を調べる ↓</button>`).join("")}</div></div><div class="ea-flow-nav"><button class="secondary" data-action="appliance-flow-step" data-target="${esc(id)}:${i-1}" ${i===0?"disabled":""}>← 前の段階</button><button class="primary" data-action="appliance-flow-step" data-target="${esc(id)}:${i+1<x.flow.length?i+1:0}">${i+1<x.flow.length?"次の段階 →":isCycle?"循環をもう一度 →":"最初から見る →"}</button></div><p class="tiny">${isCycle?"冷媒が循環する機能の順番。実際の配管の位置や接続を示す図ではありません。":"働きの順番を学ぶ簡易モデルです。機種によって動作や構造は異なります。"}</p></section>`;
  }
  function applianceDetail(id,lessonLookup,answer=null,flowStep=0){
