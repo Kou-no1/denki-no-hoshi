@@ -8,8 +8,8 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,action,getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
-vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,testApp};",ctx);
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,action,getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 const p=(id,type,value)=>({id,type,value});
@@ -230,3 +230,63 @@ assert(!shownText().includes("端末に記録を保存できませんでした")
 rejectWrites=false;A.action("book-answer","1");
 assert(!shownText().includes("端末に記録を保存できませんでした"),"successful retry clears message");
 console.log("OK: encyclopedia key isolation, persistence and failed-storage feedback");
+
+const IL=ctx.data.InventionLab;
+assert.equal(IL.tasks.length,5);
+assert.equal(new Set(IL.tasks.map(t=>t.id)).size,5);
+const expectedDesigns={
+ streetlight:{rules:{light:{op:"lte",value:80}},pattern:"lamp"},
+ temperature:{rules:{temp:{op:"gte",value:30}},pattern:"alert"},
+ "sound-indicator":{rules:{sound:{op:"gte",value:150}},pattern:"check"},
+ "button-signal":{rules:{button:{op:"eq",value:1}},pattern:"check"},
+ "eco-light":{rules:{light:{op:"lte",value:80},button:{op:"eq",value:1}},join:"and",pattern:"lamp"}
+};
+for(const t of IL.tasks){
+ assert(EB.get(t.book));assert(D.lessons.some(l=>l.id===t.lesson));
+ const design=expectedDesigns[t.id],r=IL.report(t.id,design);
+ assert(r.passed,t.id+" target design");
+ assert.equal(r.correct,t.tests.length);
+ assert(r.rows.every(s=>s.actual===s.expected));
+ assert(!IL.report(t.id,{...design,pattern:design.pattern==="lamp"?"check":"lamp"}).passed);
+ assert(IL.code(t.id,design).includes("basic.forever"));
+ assert(IL.code(t.id,design).includes("basic.showLeds"));
+ let state=IL.start(t.id);
+ assert.equal(state.tested,false);
+ assert.equal(IL.selectCase(state,999),state);
+ state=IL.change(state,"note","<script>alert(1)</script>");
+ assert(IL.render(state).includes("&lt;script&gt;"));
+ assert(!IL.render(state).includes("<script>"));
+ A.inventOpen(t.id);assert(fake.innerHTML.includes('id="invent-workspace"'));
+ for(const [id,rule] of Object.entries(design.rules)){
+  if(id!=="button")A.action("invent-op",id+":"+rule.op);
+  A.action("invent-value",id+":"+rule.value);
+ }
+ A.action("invent-pattern",design.pattern);
+ if(t.sensorIds.length===2)A.action("invent-join","and");
+ A.action("invent-test");
+ assert.equal(A.getInvent().inventState.tested,true);
+ assert(IL.report(t.id,A.getInvent().inventState.design).passed);
+ A.inventText("note","気づいたこと");
+ A.action("invent-save");
+ assert.equal(A.getInvent().inventState.dirty,false);
+ assert.equal(A.getInvent().inventStore.designs[t.id].design.note,"気づいたこと");
+}
+const eco=expectedDesigns["eco-light"];
+assert(!IL.report("eco-light",{...eco,join:"or"}).passed);
+assert.equal(IL.report("eco-light",eco).on,2);
+assert(!IL.report("streetlight",{rules:{light:{op:"lt",value:80}},pattern:"lamp"}).passed);
+assert(!IL.report("temperature",{rules:{temp:{op:"gt",value:30}},pattern:"alert"}).passed);
+assert.equal(IL.normalizeDesign("streetlight",{rules:{light:{op:"bad",value:999}},pattern:"unknown"}).rules.light.value,255);
+assert.equal(IL.normalizeDesign("streetlight",{rules:{light:{op:"bad",value:999}},pattern:"unknown"}).pattern,"lamp");
+assert.equal(Object.keys(IL.normalizeStore({schemaVersion:0,designs:{streetlight:{design:eco}}}).designs).length,0);
+const beforeInventions=stored.get("denki-v1:inventions"),beforeBook=stored.get("denki-v1:encyclopedia");
+A.inventOpen("streetlight");A.inventRange("light",75);assert.equal(A.getInvent().inventState.tested,false);
+rejectWrites=true;A.action("invent-save");assert(A.getInvent().inventState.dirty);assert.equal(stored.get("denki-v1:inventions"),beforeInventions);
+rejectWrites=false;A.inventRange("light",80);A.action("invent-save");assert(!A.getInvent().inventState.dirty);
+assert.equal(Object.keys(JSON.parse(stored.get("denki-v1:inventions")).designs).length,5);
+assert.equal(stored.get("denki-v1:encyclopedia"),beforeBook);
+assert.equal(stored.get("denki-v1:completed"),oldKeys[0]);assert.equal(stored.get("denki-v1:albums"),oldKeys[1]);
+A.inventList();assert(fake.innerHTML.includes('data-target="eco-light"'));
+A.home();assert(fake.innerHTML.includes('data-action="invent-list"'));
+A.coursePage("g6");assert(fake.innerHTML.includes('data-action="invent-list"'));
+console.log("OK: five invention challenges, boundary cases, AND/OR, MakeCode generation, storage isolation and failed-save recovery");
