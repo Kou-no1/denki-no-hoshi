@@ -95,7 +95,7 @@ assert.equal(n.normalize({course:"missing",last:"x"}).course,null);
 assert.equal(n.normalize({course:"g5",last:"5-1"}).last,"5-1");
 assert.equal(n.after("3-2",{"3-1":true,"3-2":true}),"3-3");
 for(const c of N.order){A.coursePage(c);for(const id of n.ids(c))assert(fake.innerHTML.includes('data-lesson="'+id+'"'),id+" accessible");}
-A.home();assert(fake.innerHTML.includes('data-action="free"'));assert(fake.innerHTML.includes('data-action="browse-courses"'));assert(fake.innerHTML.includes('data-action="nav-clear"'));
+A.home();assert.equal((fake.innerHTML.match(/class="grade-visual"/g)||[]).length,7);assert(fake.innerHTML.includes('data-action="free"'));assert(fake.innerHTML.includes('data-action="browse-courses"'));assert(fake.innerHTML.includes('data-action="nav-clear"'));
 const controls=[{key:"x"},{key:"y"}],rec=(x,y)=>({state:{x,y},result:"1"});
 assert.equal(N.compare(controls,rec(1,2),rec(2,2)).kind,"controlled");
 assert.equal(N.compare(controls,rec(1,2),rec(1,2)).kind,"same");

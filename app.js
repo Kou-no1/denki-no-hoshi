@@ -194,6 +194,7 @@
  const homeLink=()=>'<button class="back" data-action="home">← コース一覧</button>';
  const icon={battery:"🔋",bulb:"💡",motor:"⚙",switch:"⌁",resistor:"▤",led:"◈",ammeter:"Ⓐ",voltmeter:"Ⓥ",conductor:"▣",coil:"🧲"};
  function setPage(html){app.innerHTML=annotate(html);window.scrollTo(0,0)}
+ function focusPageTitle(){const h=app.querySelector("h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
  function resetNav(){stopBlink();closeSerial();movePreview=null;partDrag=null;confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
  function labDemo(id){
@@ -212,8 +213,8 @@
  function learningNavigation(){
   const chosen=navigation.course,g=LearningNav.groups[chosen],last=learning.lesson(navigation.last);
   const lastUnfinished=last&&!completed[last.id]&&last.course===chosen;
-  const primary=lastUnfinished?last.id:learning.recommend(chosen||"g3",completed);
-  return `<section class="learning-nav" aria-labelledby="learning-nav-title"><div class="nav-heading"><div><p class="eyebrow">MY LEARNING MAP</p><h2 id="learning-nav-title">なんねんせい？</h2><p>いま学校で学んでいることをえらぼう。先取りや復習もできるよ。</p></div>${g?'<button class="secondary nav-clear" data-action="nav-clear">学年の選択を解除</button>':""}</div><div class="grade-grid">${LearningNav.order.map(id=>{const info=LearningNav.groups[id];return `<button data-course="${id}" class="grade-entry ${chosen===id?"is-selected":""}"><span class="grade-label">${esc(info.grade)}${chosen===id?" ・選択中":""}</span><strong>${esc(info.unit)}</strong><span aria-hidden="true">→</span></button>`}).join("")}</div><p class="nav-note">小3からの電気学習を中心に収録。小1・小2は豆電球の入門から体験できるよ。学校によって学ぶ時期や順番は違うよ。</p><div class="nav-actions">${primary?recommendedHTML(primary,lastUnfinished?"前回のミッションをもう一度":"おすすめの実験",lastUnfinished?"前に開いた実験からもう一度。条件は最初から。":g?"まだ完了していないミッションから始めよう。":"はじめてなら豆電球の実験から。"):g?`<button class="nav-recommend" data-course="${chosen}"><small>このコースは全ミッション完了</small><strong>もう一度学ぶ →</strong></button>`:""}<button class="nav-alt" data-action="free"><strong>自由に回路を作る →</strong><span>学年を選ばず実験</span></button><button class="nav-alt" data-action="browse-courses"><strong>絵から実験をえらぶ ↓</strong><span>何を学ぶか分からないときに</span></button></div>${last&&last.id!==primary?`<button class="secondary nav-last" data-lesson="${esc(last.id)}">前回：${esc(last.title)} をもう一度</button>`:""}</section>`;
+  const primary=lastUnfinished?last.id:chosen?learning.recommend(chosen,completed):LearningNav.order.map(id=>learning.recommend(id,completed)).find(Boolean)||null;
+  return `<section class="learning-nav" aria-labelledby="learning-nav-title"><div class="nav-heading"><div><p class="eyebrow">MY LEARNING MAP</p><h2 id="learning-nav-title">なんねんせい？</h2><p>いま学校で学んでいることをえらぼう。先取りや復習もできるよ。</p></div>${g?'<button class="secondary nav-clear" data-action="nav-clear">学年の選択を解除</button>':""}</div><div class="grade-grid">${LearningNav.order.map(id=>{const info=LearningNav.groups[id],i=CoursePreview.info[id].i;return `<button data-course="${id}" class="grade-entry ${chosen===id?"is-selected":""}"><span class="grade-visual" aria-hidden="true" style="--photo-x:${i%4/3*100}%;--photo-y:${Math.floor(i/4)*100}%"></span><span class="grade-label">${esc(info.grade)}${chosen===id?" ・選択中":""}</span><strong>${esc(info.unit)}</strong><span aria-hidden="true">→</span></button>`}).join("")}</div><p class="nav-note">小3からの電気学習を中心に収録。小1・小2は豆電球の入門から体験できるよ。学校によって学ぶ時期や順番は違うよ。</p><div class="nav-actions">${primary?recommendedHTML(primary,lastUnfinished?"前回のミッションをもう一度":"おすすめの実験",lastUnfinished?"前に開いた実験からもう一度。条件は最初から。":g?"まだ完了していないミッションから始めよう。":primary==="3-1"?"はじめてなら豆電球の実験から。":"まだ完了していない実験から始めよう。"):g?`<button class="nav-recommend" data-course="${chosen}"><small>このコースは全ミッション完了</small><strong>もう一度学ぶ →</strong></button>`:""}<button class="nav-alt" data-action="free"><strong>自由に回路を作る →</strong><span>学年を選ばず実験</span></button><button class="nav-alt" data-action="browse-courses"><strong>絵から実験をえらぶ ↓</strong><span>何を学ぶか分からないときに</span></button></div>${last&&last.id!==primary?`<button class="secondary nav-last" data-lesson="${esc(last.id)}">前回：${esc(last.title)} をもう一度</button>`:""}</section>`;
  }
  function realWorldHTML(){
   const tips={
@@ -734,7 +735,7 @@
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);return}if(d.course){coursePage(d.course);return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
