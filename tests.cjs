@@ -406,3 +406,5 @@ console.log("OK: explicit image crops, all 8 interactive course demos, 27 topic 
 
 for(const l of D.lessons.filter(l=>l.kind==="lab")){const ex=E[l.experiment],s=Object.fromEntries(ex.controls.map(c=>[c.key,c.start]));const h=DV.labVisual(l.experiment,s,ex.calc(s),"");assert(h.includes("dv-lab-"),l.id+" lab visual");A.begin(l);assert(fake.innerHTML.includes("dv-lab-"))}
 console.log("OK: all 17 lab visual panels");
+
+A.begin(D.lessons.find(l=>l.id==="m-7"));assert(fake.innerHTML.includes("電流：手前向き（⊙）"));assert(fake.innerHTML.includes("92l-5 8m5-8 5 8"));console.log("OK: magnetic field illustration follows right-hand rule for current toward viewer");
