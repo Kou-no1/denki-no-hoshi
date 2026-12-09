@@ -110,3 +110,20 @@
 - 実際の6製品・23部位候補を収録した denki-appliance-preview-pack-6.json を会話側で作成（1,764,641 bytes）。元ZIPのハッシュ・画像の実デコードと寸法・部位記録の版とハッシュ一致を再確認。GitHubには画像バイナリを転送していない。
 - Nodeによる不正メタデータ・公開レジストリ分離のテスト、およびChromium 390/1280pxでのローカルファイル読み込み・製品切替・拡大・不一致ハッシュ拒否・消去・学習記録不変の合成画像テストを追加。
 - 開発版の確認方法：fix/visual-quality-v0.7 ブランチをローカルで開き、リポジトリ直下で `python -m http.server 8000` を起動して `http://localhost:8000/` の図鑑へ移動。上記の先生・制作者用欄を開いてJSONを選ぶ。公開版に反映したという意味ではない。
+
+
+## 2026-12-10 第2弾：熱・光・移動の技術（教材実装）
+第1弾6製品のID、部品順、学習記録を維持し、第2弾6製品を追加。家電図鑑は12製品、各5部品の計60観察カードとなる。追加6製品には動作ステップ4段階ずつ、理解チェック1問ずつ、原理の誤解を防ぐ説明、既存図鑑・ミッションへのリンクを設けた。既存の電気図鑑27項目・39ミッション・保存形式は変更しない。
+
+| ID | 学習対象と方式 | 新規画像の制作仕様（すべて未生成） | 照合した原理の参照資料 |
+|---|---|---|---|
+| appliance-microwave | ターンテーブル式単機能電子レンジ | 筐体・加熱室・回転皿・マグネトロンの外形・扉の遮蔽構造を一般例として描く。高電圧回路・電波経路の細工・安全装置の解除は描かない | JEMA https://www.jema-net.or.jp/living/renji/mechanism.html |
+| appliance-aircon | 室内機と室外機を持つヒートポンプ冷房 | 室内機の熱交換器・ファンと室外機の圧縮機・熱交換器・ファンを見せる。実配管接続図にしない。冷房・暖房を混同しない | ダイキン https://www.daikin.co.jp/air/technology/our-technology/heatpump/mechanism |
+| appliance-tv | LEDバックライト付きカラー液晶テレビ | 薄型画面・バックライト・液晶パネルの層を機能例として示す。マクロ図は別制作し、画素・カラーフィルターの対応を資料と照合。OLEDを混同しない | 京セラ https://www.kyocera.co.jp/prdct/display/technical/detail/knowledge_structure.html 、経済産業省 https://www.meti.go.jp/policy/chemical_management/chemical_wondertown/cellphone/page03.html |
+| appliance-kettle | 底部ヒーター・沸騰検知型ケトル | 容器・底部発熱体・取っ手・ふた。検知部は対象方式を特定してから描く。蒸気経路や保護装置の細工の説明はしない | ティファール https://www.t-fal.co.jp/kettle/discovery-feature-kettle-how-to-use/ 、ドリテック https://www.dretec.co.jp/product-faq/po |
+| appliance-led-lamp | 青色LED＋蛍光体型の白色LED電球 | 拡散カバー・LEDモジュール・放熱部・口金・電源回路の外形。チップと蛍光体は別マクロ図。発熱ゼロと誤認させない | パナソニック https://www2.panasonic.biz/jp/lighting/led/basics/principle.html 、照明学会 https://www.ieij.or.jp/what/LED.html |
+| appliance-ev | 交流駆動モーター搭載のバッテリー電気自動車 | 車体を部分的に切り欠き、床下電池パック・駆動ユニット・インバーターの配置例を描く。高電圧内部配線・分解手順・セル内部の作業図は含めない。回生の説明は機能モデルで示す | 日産 https://www.nissan-global.com/JP/INNOVATION/TECHNOLOGY/ARCHIVE/E_POWERTRAIN_ZE1/ 、トヨタ https://manual.toyota.jp/bz4x/2510/bev/ja_JP/contents/vhch02se010401.php |
+
+- 第2弾も文字なし単独のGPT Images素材と確認済みの別レイヤーの解説を組み合わせる。機種差、発光・熱・電波・回生の区別を明示する。上記は原理の参照であり、専門家による画像構造の承認ではない。
+- プレビューパックと部位記録検証ツールの許可製品IDを12へ拡張。1パック最大6点、既存容量・ハッシュ・未承認分離の条件は維持。第1弾パックと第2弾パックを分ける。
+- テストは12製品の画面、部品、フロー、理解チェック、関連実験と新しいプレビューIDの読み込みを対象に拡張。開発ブランチのみ。第2弾の画像は未制作、登録済みの承認画像は引き続き0。
