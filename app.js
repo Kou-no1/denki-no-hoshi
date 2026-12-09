@@ -1,6 +1,7 @@
 /* Application UI */
 (function main(){
  const {lessons,courses}=Curriculum, specs=Circuit.specs;
+ const learning=LearningNav.create(lessons);
  const CoursePreview = (function coursePreviewTools(){
  const info={
   g3:{i:0,learn:"回路をつないで、豆電球が光るしくみを調べよう。",demo:"スイッチを閉じると豆電球が光り、開くと消えるよ。"},
@@ -81,8 +82,11 @@
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
  const num=(x,d=2)=>Number.isFinite(x)?Number(x.toFixed(d)).toString():"—";
  const clone=x=>JSON.parse(JSON.stringify(x));
- const read=(k,d)=>{try{return JSON.parse(localStorage.getItem("denki-v1:"+k))??d}catch{return d}};
- const write=(k,v)=>{try{localStorage.setItem("denki-v1:"+k,JSON.stringify(v));return true}catch{return false}};
+ const storageGuard=DenkiBackup.createGuard(()=>localStorage);
+ const read=storageGuard.read,write=storageGuard.write;
+ const storageWarning=()=>Object.keys(storageGuard.issues()).length?'<section class="storage-warning" role="status"><strong>学習記録の保存を確認してください</strong><p>記録を読み込めない、保存できない、または別の画面で変更された項目があります。元の記録を勝手に上書きしません。保存済みの記録をバックアップし、他の画面を閉じてから開き直してください。未保存の編集は先に印刷などで残してください。</p><button class="secondary" data-action="backup-page">保存状況を確認する</button></section>':"";
+ let navigation=learning.normalize(read("learning-nav",{}));
+ function saveNavigation(patch){navigation=learning.normalize({...navigation,...patch});write("learning-nav",navigation)}
  let courseMotion=read("course-motion",!(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches));
  const motionLabel=()=>courseMotion?'<span aria-hidden="true">Ⅱ</span> 一時停止':'<span aria-hidden="true">▶</span> 再生';
  const motionButton=()=>`<button class="secondary motion-toggle" data-action="course-motion" aria-controls="course-motion-stage">${motionLabel()}</button>`;
@@ -191,6 +195,7 @@
  const homeLink=()=>'<button class="back" data-action="home">← コース一覧</button>';
  const icon={battery:"🔋",bulb:"💡",motor:"⚙",switch:"⌁",resistor:"▤",led:"◈",ammeter:"Ⓐ",voltmeter:"Ⓥ",conductor:"▣",coil:"🧲"};
  function setPage(html){app.innerHTML=annotate(html);window.scrollTo(0,0)}
+ function focusPageTitle(){const h=app.querySelector("h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
  function resetNav(){stopBlink();closeSerial();movePreview=null;partDrag=null;confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
  function labDemo(id){
@@ -202,20 +207,180 @@
    <div id="course-motion-stage" class="course-mini lab-demo-diagram preview-${id} ${motionClass()}">${CoursePreview.mini(id)}</div>
   </section>`;
  }
+  function recommendedHTML(id,label,reason){
+  const l=learning.lesson(id);if(!l)return "";
+  return `<button class="nav-recommend" data-lesson="${esc(l.id)}"><small>${esc(label)}</small><strong>${esc(l.title)} →</strong><span>${esc(reason)}</span></button>`;
+ }
+ function learningNavigation(){
+  const chosen=navigation.course,g=LearningNav.groups[chosen],last=learning.lesson(navigation.last);
+  const lastUnfinished=last&&!completed[last.id]&&last.course===chosen;
+  const primary=lastUnfinished?last.id:chosen?learning.recommend(chosen,completed):LearningNav.order.map(id=>learning.recommend(id,completed)).find(Boolean)||null;
+  return `<section class="learning-nav" aria-labelledby="learning-nav-title"><div class="nav-heading"><div><p class="eyebrow">MY LEARNING MAP</p><h2 id="learning-nav-title">なんねんせい？</h2><p>いま学校で学んでいることをえらぼう。先取りや復習もできるよ。</p></div>${g?'<button class="secondary nav-clear" data-action="nav-clear">学年の選択を解除</button>':""}</div><div class="grade-grid">${LearningNav.order.map(id=>{const info=LearningNav.groups[id],i=CoursePreview.info[id].i;return `<button data-course="${id}" class="grade-entry ${chosen===id?"is-selected":""}"><span class="grade-visual" aria-hidden="true" style="--photo-x:${i%4/3*100}%;--photo-y:${Math.floor(i/4)*100}%"></span><span class="grade-label">${esc(info.grade)}${chosen===id?" ・選択中":""}</span><strong>${esc(info.unit)}</strong><span aria-hidden="true">→</span></button>`}).join("")}</div><p class="nav-note">小3からの電気学習を中心に収録。小1・小2は豆電球の入門から体験できるよ。学校によって学ぶ時期や順番は違うよ。</p><div class="nav-actions">${primary?recommendedHTML(primary,lastUnfinished?"前回のミッションをもう一度":"おすすめの実験",lastUnfinished?"前に開いた実験からもう一度。条件は最初から。":g?"まだ完了していないミッションから始めよう。":primary==="3-1"?"はじめてなら豆電球の実験から。":"まだ完了していない実験から始めよう。"):g?`<button class="nav-recommend" data-course="${chosen}"><small>このコースは全ミッション完了</small><strong>もう一度学ぶ →</strong></button>`:""}<button class="nav-alt" data-action="free"><strong>自由に回路を作る →</strong><span>学年を選ばず実験</span></button><button class="nav-alt" data-action="browse-courses"><strong>絵から実験をえらぶ ↓</strong><span>何を学ぶか分からないときに</span></button></div>${last&&last.id!==primary?`<button class="secondary nav-last" data-lesson="${esc(last.id)}">前回：${esc(last.title)} をもう一度</button>`:""}</section>`;
+ }
+ function realWorldHTML(){
+  const tips={
+   g3:["乾電池、対応する豆電球とソケット、導線、先生が選んだ乾いた試料。","豆電球が光る・光らない条件を一つずつ変えて記録する。"],
+   g4:["同じ種類・同じ状態の乾電池、対応するモーター、学校指定の実験器具。","先生が用意した安全な回路で、電池の数・つなぎ方による変化を観察する。"],
+   g5:["学校用電磁石セット、方位磁針、クリップ、指定の乾電池。","通電は先生の指示に従い短時間。電流や巻き数の一方だけを変えてくらべる。"],
+   g6:["学校用手回し発電機・光電池、対応する蓄電器や電球。","先生の説明と器具の定格を確認してから発電・蓄電・利用の様子を観察する。"],
+   code:["micro:bitと対応USBケーブル、MakeCode、先生の許可。音の実験はV2。","仮想センサーで確かめた後、公式の手順で実機を観察する。"]
+  };
+  const tip=tips[course];if(!tip)return "";
+  return `<details class="real-world"><summary>実物でもたしかめたい人へ（先生・保護者と）</summary><p><strong>準備するもの：</strong>${tip[0]}</p><p><strong>観察のポイント：</strong>${tip[1]}</p><p class="notice">画面の数値は簡易モデルです。実物では必ず先生・保護者と器具の定格や説明書を確認し、短絡・家庭用電源への接続はしないでください。</p></details>`;
+ }
+ const compareSessions={};let compareState=null;
+function comparePage(id){
+ if(!ComparisonLab.scene(id))id=ComparisonLab.scenes[0].id;
+ resetNav();course=null;
+ compareState=compareSessions[id]||ComparisonLab.start(id);compareSessions[id]=compareState;
+ setPage(homeLink()+'<div id="comparison-workspace">'+ComparisonLab.render(compareState)+'</div>');
+}
+function updateCompare(next,focusAction,focusTarget){
+ if(!next)return;compareState=next;compareSessions[next.id]=next;
+ const node=$("#comparison-workspace");if(!node)return;
+ node.innerHTML=annotate(ComparisonLab.render(next));
+ if(focusAction==="compare-measure"){const result=$("#compare-result");if(result){result.focus({preventScroll:true});result.scrollIntoView({block:"nearest"});return}}
+ const button=[...node.querySelectorAll("[data-action]")].find(el=>el.dataset.action===focusAction&&(focusTarget===undefined||el.dataset.target===focusTarget));button?.focus({preventScroll:true});
+}
+function diagnosisHTML(result){
+ const d=ComparisonLab.diagnose(parts,wires,result);
+ return `<section class="cl-diagnosis ${d.kind==="danger"?"is-danger":""}" aria-label="回路を見直すヒント"><strong>${d.kind==="danger"?"注意：":"回路チェック："}${esc(d.title)}</strong><p>${esc(d.hint)}</p></section>`;
+}
+ const bookAnswers={};let bookProgress=ElectricityBook.normalize(read("encyclopedia",null)),bookGrade="all",bookCategory="all",bookTopic=null,bookSaveFailed=false;
+function bookList(grade=bookGrade,category=bookCategory){
+ resetNav();course=null;bookGrade=ElectricityBook.validGrade(grade);bookCategory=ElectricityBook.validCategory(category);bookTopic=null;
+ setPage(homeLink()+ElectricityBook.list(bookGrade,bookCategory,bookProgress,paletteArt));
+}
+function bookFilter(kind,target){
+ if(kind==="book-grade")bookList(target,bookCategory);else bookList(bookGrade,target);
+ const active=app.querySelector(`[data-action="${kind}"][aria-pressed="true"]`);
+ if(active)active.focus({preventScroll:true});
+}
+function bookDetail(id){
+ const x=ElectricityBook.get(id);if(!x)return bookList();
+ resetNav();course=null;bookTopic=id;
+ setPage('<button class="back" data-action="book-back">← 図鑑にもどる</button>'+ElectricityBook.detail(id,bookAnswers[id],bookProgress,k=>learning.lesson(k),paletteArt,bookSaveFailed));
+}
+function bookAnswer(value){
+ if(!bookTopic)return;
+ const n=Number(value),r=ElectricityBook.record(bookProgress,bookTopic,n);
+ if(!r.valid)return;
+ bookAnswers[bookTopic]=n;bookProgress=r.progress;if(r.correct)bookSaveFailed=!write("encyclopedia",bookProgress);
+ const node=$("#book-quiz");
+ if(node){node.innerHTML=annotate(ElectricityBook.quiz(bookTopic,n,bookSaveFailed));const status=$("#book-topic-status");if(status)status.innerHTML=annotate(ElectricityBook.status(bookTopic,bookProgress));$("#book-feedback")?.focus({preventScroll:true});}
+ else bookDetail(bookTopic);
+}
+ const inventSessions={};let inventStore=InventionLab.normalizeStore(read("inventions",null)),inventState=null;
+function inventList(){
+ resetNav();course=null;inventState=null;
+ setPage(homeLink()+InventionLab.list(inventStore,inventSessions));
+}
+function inventOpen(id){
+ if(!InventionLab.get(id))return inventList();
+ resetNav();course=null;
+ inventState=inventSessions[id]||InventionLab.start(id,inventStore.designs[id]);inventSessions[id]=inventState;
+ setPage('<button class="back" data-action="invent-list">← 発明工房にもどる</button><div id="invent-workspace">'+InventionLab.render(inventState,!!inventStore.designs[id])+'</div>');
+}
+function inventUpdate(next,actionName,target){
+ if(!next)return;inventState=next;inventSessions[next.id]=next;
+ const node=$("#invent-workspace");if(!node)return;
+ node.innerHTML=annotate(InventionLab.render(next,!!inventStore.designs[next.id]));
+ if(actionName==="invent-test"){const result=$("#iv-result");if(result){result.focus({preventScroll:true});result.scrollIntoView({block:"nearest"});return}}
+ if(actionName==="invent-save"){const status=$("#iv-save-state");if(status){status.setAttribute("tabindex","-1");status.focus({preventScroll:true});return}}
+ const button=[...node.querySelectorAll("[data-action]")].find(el=>el.dataset.action===actionName&&(target===undefined||el.dataset.target===target));button?.focus({preventScroll:true});
+}
+function inventChange(key,value,name,target){
+ if(inventState)inventUpdate(InventionLab.change(inventState,key,value),name,target);
+}
+function inventText(key,value){
+ if(!inventState)return;inventState=InventionLab.change(inventState,key,value);inventSessions[inventState.id]=inventState;
+ const status=$("#iv-save-state");if(status)status.textContent="編集途中・未保存";
+ const printText=$("#iv-print-"+key);if(printText)printText.textContent=inventState.design[key];
+}
+function inventRange(sid,value){
+ if(!inventState)return;
+ inventState=InventionLab.change(inventState,sid+":value",value);inventSessions[inventState.id]=inventState;
+ const out=$("#iv-value-"+sid),s=InventionLab.sensors[sid];if(out&&s)out.textContent=inventState.design.rules[sid].value+s.unit;
+ const preview=$("#iv-preview");if(preview)preview.innerHTML=annotate(InventionLab.preview(inventState));
+ const report=$("#iv-report");if(report)report.innerHTML=annotate(InventionLab.renderReport(inventState));
+ const status=$("#iv-save-state");if(status&&inventState.dirty)status.textContent="編集途中・未保存";
+ const code=$("#invent-workspace pre");if(code)code.textContent=InventionLab.code(inventState.id,inventState.design);
+}
+function inventSave(){
+ if(!inventState)return;
+ const next=InventionLab.saveRecord(inventStore,inventState.id,inventState.design,new Date().toISOString());
+ if(write("inventions",next)){inventStore=next;inventUpdate({...inventState,dirty:false,message:"この端末に設計を保存したよ。"},"invent-save")}
+ else inventUpdate({...inventState,dirty:true,message:"保存できませんでした。設計はこの画面に残っています。印刷するか再試行してね。"},"invent-save");
+}
+ let backupTicket=0,backupPlan=null;
+function backupPage(message=""){
+ resetNav();course=null;backupTicket++;backupPlan=null;
+ let summary=null;try{summary=DenkiBackup.summarize(DenkiBackup.snapshot(localStorage).data)}catch(e){message=message||e.message}
+ setPage(homeLink()+DenkiBackup.page(summary,message));
+}
+function backupMessage(message){
+ const el=$("#backup-message");if(el)el.textContent=message;
+}
+function backupExport(raw=false){
+ try{
+  const payload=raw?DenkiBackup.rawRecovery(localStorage,new Date().toISOString()):DenkiBackup.makeBackup(DenkiBackup.snapshot(localStorage),new Date().toISOString()),content=JSON.stringify(payload,null,2);
+  if(!raw)DenkiBackup.parse(content);
+  const blob=new Blob([content],{type:"application/json"});
+  if(blob.size>DenkiBackup.maxChars)throw Error("保存ファイルが5 MBを超えます。既存記録は変更していません。");
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="denki-no-hoshi-"+(raw?"recovery-not-importable-":"backup-")+new Date().toISOString().slice(0,10)+".json";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  backupMessage("バックアップファイルの保存操作を開始しました。ダウンロード先を確認してください。");
+ }catch(e){backupMessage("バックアップできませんでした。"+(e?.message||"保存設定を確認してください。"))}
+}
+async function backupImport(file){
+ const ticket=++backupTicket;backupPlan=null;const output=$("#backup-plan");if(output)output.innerHTML="";
+ if(!file){backupMessage("ファイルをえらんでください。");return}
+ if(file.size>DenkiBackup.maxChars){backupMessage("5 MBを超えるファイルは読み込めません。");return}
+ try{
+  const text=await file.text();if(ticket!==backupTicket||!$("#backup-plan"))return;
+  const b=DenkiBackup.parse(text);backupPlan=DenkiBackup.plan(DenkiBackup.snapshot(localStorage),b);
+  $("#backup-plan").innerHTML=annotate(DenkiBackup.renderSummary(backupPlan));
+  backupMessage("ファイルを確認しました。追加件数を確認してください。");$("#backup-preview")?.focus({preventScroll:true});
+ }catch(e){if(ticket===backupTicket)backupMessage(e?.message||"ファイルを読み込めませんでした。")}
+}
+function backupApply(){
+ if(!backupPlan)return;
+ let r;try{r=DenkiBackup.apply(localStorage,backupPlan)}catch{r={ok:false,message:"保存領域にアクセスできません。復元を中止しました。"}}backupTicket++;backupPlan=null;
+ if(!r.ok&&r.rollback!==false){const output=$("#backup-plan");if(output)output.innerHTML="";const input=$("#backup-file");if(input)input.value="";backupMessage(r.message);return}
+ try{
+  const snapshot=DenkiBackup.snapshot(localStorage),d=snapshot.data;
+  storageGuard.rebase(snapshot);
+  completed={...completed,...(d.completed||{})};
+  if(d.albums)albums=d.albums;
+  if(d.encyclopedia)bookProgress=ElectricityBook.normalize({schemaVersion:1,mastered:{...d.encyclopedia.mastered,...bookProgress.mastered}});
+  if(d.inventions){inventStore=InventionLab.normalizeStore(d.inventions);for(const id of Object.keys(inventSessions))if(!inventSessions[id]?.dirty)delete inventSessions[id]}
+  if(d["learning-nav"])navigation=learning.normalize(d["learning-nav"]);
+  if(typeof d["course-motion"]==="boolean")courseMotion=d["course-motion"];
+  backupPage(r.message+" 未保存の発明編集は、開いている画面内で保持します。");
+ }catch{backupPage(r.message+" 表示を更新できない場合は、未保存の編集を保存してから開き直してください。")}
+}
+function backupCancel(){
+ backupTicket++;backupPlan=null;const output=$("#backup-plan");if(output)output.innerHTML="";const input=$("#backup-file");if(input)input.value="";backupMessage("復元を中止しました。記録は変更していません。");
+}
  function home(){
   resetNav();course=null;
   const done=lessons.filter(l=>completed[l.id]).length;
-  setPage(`<section class="hero"><div><p class="eyebrow">MANABITANE / SCIENCE LAB 01</p><h1>でんきの<span>ほし</span></h1><p class="lead">つなぐ。ためす。発見する。</p><p>豆電球から、micro:bit、そして高校物理まで。<br>自分の手で電気のひみつを見つけよう。</p><div class="progress"><span style="width:${done/lessons.length*100}%"></span></div><p class="tiny">研究記録　${done} / ${lessons.length} ミッション</p></div><svg class="hero-art" viewBox="0 0 290 220" aria-hidden="true"><g fill="none" stroke="#6999ac" stroke-width="3"><path d="M45 145V65H112M178 65H248V145H169M122 145H45"/><circle cx="145" cy="65" r="33" stroke="#fbd780"/><path d="m125 45 40 40m0-40-40 40"/></g><circle cx="145" cy="65" r="48" fill="#fbd780" opacity=".12"/><rect x="122" y="130" width="47" height="30" rx="5" fill="#ddb969"/><rect x="119" y="137" width="5" height="16" fill="#a5b9c5"/><text x="145" y="151" text-anchor="middle" fill="#233b4c" font-size="14" font-weight="bold">1.5V</text><g fill="#83d9d8"><circle cx="45" cy="105" r="5"/><circle cx="248" cy="107" r="5"/><circle cx="88" cy="65" r="5"/><circle cx="210" cy="65" r="5"/></g><text x="145" y="200" text-anchor="middle" font-size="13" fill="#a5c6d6">ELECTRICITY / DISCOVERY</text></svg></section>
-  <section class="section-head preview-section-head"><div><h2>研究室をえらぶ</h2><p>ミニ実験を見て、学びたいコースをえらぼう。</p></div>${motionButton()}</section><div id="course-motion-stage" class="courses course-preview-grid ${motionClass()}">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length,x=CoursePreview.info[c[0]];return `<button class="course course-with-preview" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-top"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span></span>${CoursePreview.preview(c[0])}<span class="course-copy"><strong class="course-title">${c[2]}</strong><span class="course-learn">${x.learn}</span></span><span class="course-meta"><span class="course-progress-text">${n}/${ls.length} 完了</span><span class="course-arrow">→</span></span></button>`}).join("")}<button class="course free course-with-preview" data-action="free"><span class="course-top"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span></span>${CoursePreview.preview("free")}<span class="course-copy"><strong class="course-title">自由実験室</strong><span class="course-learn">${CoursePreview.info.free.learn}</span></span><span class="course-meta"><span class="course-progress-text">実験をはじめる</span><span class="course-arrow">→</span></span></button></div>
+  setPage(`<section class="hero home-hero"><div><p class="eyebrow">MANABITANE / SCIENCE LAB 01</p><h1>でんきの<span>ほし</span></h1><p class="lead">つなぐ。ためす。発見する。</p><p>豆電球から、micro:bit、そして高校物理まで。<br>自分の手で電気のひみつを見つけよう。</p><div class="progress"><span style="width:${done/lessons.length*100}%"></span></div><p class="tiny">研究記録　${done} / ${lessons.length} ミッション</p></div><svg class="hero-art" viewBox="0 0 290 220" aria-hidden="true"><g fill="none" stroke="#6999ac" stroke-width="3"><path d="M45 145V65H112M178 65H248V145H169M122 145H45"/><circle cx="145" cy="65" r="33" stroke="#fbd780"/><path d="m125 45 40 40m0-40-40 40"/></g><circle cx="145" cy="65" r="48" fill="#fbd780" opacity=".12"/><rect x="122" y="130" width="47" height="30" rx="5" fill="#ddb969"/><rect x="119" y="137" width="5" height="16" fill="#a5b9c5"/><text x="145" y="151" text-anchor="middle" fill="#233b4c" font-size="14" font-weight="bold">1.5V</text><g fill="#83d9d8"><circle cx="45" cy="105" r="5"/><circle cx="248" cy="107" r="5"/><circle cx="88" cy="65" r="5"/><circle cx="210" cy="65" r="5"/></g><text x="145" y="200" text-anchor="middle" font-size="13" fill="#a5c6d6">ELECTRICITY / DISCOVERY</text></svg></section>
+  ${storageWarning()}${learningNavigation()}<div class="extra-learning-entries">${ElectricityBook.entry()}${ComparisonLab.entry()}${InventionLab.entry()}</div><section id="all-courses" tabindex="-1" class="section-head preview-section-head"><div><h2>絵とミニ実験から研究室をえらぶ</h2><p>ミニ実験を見て、学びたいコースをえらぼう。</p></div>${motionButton()}</section><div id="course-motion-stage" class="courses course-preview-grid ${motionClass()}">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length,x=CoursePreview.info[c[0]];return `<button class="course course-with-preview" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-top"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span></span>${CoursePreview.preview(c[0])}<span class="course-copy"><strong class="course-title">${c[2]}</strong><span class="course-learn">${x.learn}</span></span><span class="course-meta"><span class="course-progress-text">${n}/${ls.length} 完了</span><span class="course-arrow">→</span></span></button>`}).join("")}<button class="course free course-with-preview" data-action="free"><span class="course-top"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span></span>${CoursePreview.preview("free")}<span class="course-copy"><strong class="course-title">自由実験室</strong><span class="course-learn">${CoursePreview.info.free.learn}</span></span><span class="course-meta"><span class="course-progress-text">実験をはじめる</span><span class="course-arrow">→</span></span></button></div>
   <p class="preview-note">イラストは実験器具のイメージ、ミニ実験はしくみを表した模式図だよ。</p>
-  <section class="lower"><button class="secondary" data-action="album">📒 発明アルバム（${albums.length}件）</button><a class="secondary" href="https://www.nhk.or.jp/school/" target="_blank" rel="noopener">NHK for School ↗</a><a class="secondary" href="https://microbit.org/ja/get-started/features/sensors/" target="_blank" rel="noopener">micro:bit センサー動画 ↗</a></section><p class="notice">画面内の低電圧回路は学習用モデルです。実物のショート、家庭用コンセントへの接続は絶対にしないでください。</p>`);
+  <section class="lower"><button class="secondary" data-action="backup-page">学習記録のバックアップ・復元</button><button class="secondary" data-action="album">📒 発明アルバム（${albums.length}件）</button><a class="secondary" href="https://www.nhk.or.jp/school/" target="_blank" rel="noopener">NHK for School ↗</a><a class="secondary" href="https://microbit.org/ja/get-started/features/sensors/" target="_blank" rel="noopener">micro:bit センサー動画 ↗</a></section><p class="notice">画面内の低電圧回路は学習用モデルです。実物のショート、家庭用コンセントへの接続は絶対にしないでください。</p>`);
  }
  function coursePage(id){
-  resetNav();course=id;const c=courseInfo();
-  const tones=["amber","sky","mint","peach","rose","lilac"];
-  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${c[1]} / SCIENCE LAB</p><h1>${c[2]}</h1><p>${c[3]}</p></header>${labDemo(id)}<div class="mission-list">${lessons.filter(l=>l.course===id).map((l,i)=>`<button class="mission mission-card tone-${tones[i%tones.length]} ${completed[l.id]?"is-complete":""}" data-lesson="${l.id}"><div class="mission-card-top"><span class="number">${String(i+1).padStart(2,"0")}</span><span class="status" aria-label="${completed[l.id]?"完了":"未完了"}">${completed[l.id]?"✓ 完了":"→"}</span></div><div class="mission-card-copy"><strong>${l.title}</strong><small>${l.desc}</small></div><span class="mission-card-foot"><span>${l.kind==="board"?"回路を作る":l.kind==="lab"?"実験する":"プログラミング"}</span> <span aria-hidden="true">→</span></span></button>`).join("")}</div>`);
+  const g=LearningNav.groups[id];if(!g)return home();
+  resetNav();course=id;saveNavigation({course:id});
+  const ls=lessons.filter(l=>l.course===id),tones=["amber","sky","mint","peach","rose","lilac"],next=learning.recommend(id,completed);
+  const mission=(l,i)=>`<button class="mission mission-card tone-${tones[i%tones.length]} ${completed[l.id]?"is-complete":""}" data-lesson="${l.id}"><div class="mission-card-top"><span class="number">${String(i+1).padStart(2,"0")}</span><span class="status" aria-label="${completed[l.id]?"完了":"未完了"}">${completed[l.id]?"✓ 完了":"→"}</span></div><div class="mission-card-copy"><strong>${l.title}</strong><small>${l.desc}</small></div><span class="mission-card-foot"><span>${l.kind==="board"?"回路を作る":l.kind==="lab"?"実験する":"プログラミング"}</span> <span aria-hidden="true">→</span></span></button>`;
+  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${esc(g.grade)} / SCIENCE LAB</p><h1>${esc(g.unit)}</h1><p>${esc(g.goal)}</p><p class="tiny">${ls.filter(l=>completed[l.id]).length} / ${ls.length} ミッション完了 ・ ${g.source?"学校の単元に関連":"独自の発展コース"}</p></header><section class="course-next">${next?recommendedHTML(next,"まずはここから","まだ完了していないミッション。ほかの実験から始めても大丈夫。"):"<p>全ミッション完了！ もう一度ためす実験をえらぼう。</p>"}</section><div class="extra-learning-entries">${ElectricityBook.entry(id)}${ComparisonLab.entry(id)}${InventionLab.entry(id)}</div>${labDemo(id)}<h2>学ぶテーマをえらぶ</h2>${g.themes.map(u=>`<section class="learning-unit" id="${u[0]}"><h3>${esc(u[1])}</h3><p>${u[2].filter(k=>completed[k]).length}/${u[2].length} 完了</p><div class="mission-list">${u[2].map(k=>{const l=learning.lesson(k);return l?mission(l,ls.indexOf(l)):""}).join("")}</div></section>`).join("")}${g.source?`<p class="tiny">単元名の参照：<a href="${esc(g.source)}" target="_blank" rel="noopener noreferrer">文部科学省 学習指導要領解説 理科編</a>（平成29年告示、確認 ${LearningNav.checkedAt}）。実験順・発展内容は独自の学習案です。</p>`:"<p class='tiny'>独自の発展学習コースです。学校の履修範囲・順序を保証するものではありません。</p>"}`);
  }
  function begin(l){
+   if(!l)return home();
+   if(l.id!=="free")saveNavigation({course:l.course,last:l.id});
   stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;confirmWire=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
   if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires);if(["3-4","3-5"].includes(l.id))selected=parts.find(p=>p.type==="conductor")?.id??null}
   if(l.kind==="lab")labState=Object.fromEntries(Experiments[l.experiment].controls.map(c=>[c.key,c.start]));
@@ -229,7 +394,7 @@
  }
  function renderLesson(){
   const focus=document.activeElement?.dataset?.keep;
-  setPage(`<div class="lesson-nav"><button class="back" data-action="back">← ${course==="free"?"コース一覧":"ミッション一覧"}</button><span class="tiny">${courseInfo()?.[1]??"自由研究"}　${completed[lesson.id]?"✓ 完了":""}</span></div><header class="lesson-head"><p class="eyebrow">${lesson.id==="free"?"FREE EXPERIMENT":"MISSION "+lesson.id.toUpperCase()}</p><h1>${lesson.title}</h1><p>${lesson.desc}</p></header>${course==="free"?labDemo(course):""}<section id="workspace">${lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML()}</section>${footer()}<div class="actions print-actions"><button class="secondary" data-action="print">🖨 実験記録を印刷 / PDF</button></div>`);
+  setPage(`<div class="lesson-nav"><button class="back" data-action="back">← ${course==="free"?"コース一覧":"ミッション一覧"}</button><span class="tiny">${courseInfo()?.[1]??"自由研究"}　${completed[lesson.id]?"✓ 完了":""}</span></div><header class="lesson-head"><p class="eyebrow">${lesson.id==="free"?"FREE EXPERIMENT":"MISSION "+lesson.id.toUpperCase()}</p><h1>${lesson.title}</h1><p>${lesson.desc}</p></header>${course==="free"?labDemo(course):""}<section id="workspace">${lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML()}</section>${footer()}${realWorldHTML()}<div class="actions print-actions"><button class="secondary" data-action="print">🖨 実験記録を印刷 / PDF</button></div>`);
   if(focus)app.querySelector(`[data-keep="${focus}"]`)?.focus({preventScroll:true});
   if(lesson.kind==="program")updateProgram();
  }
@@ -496,7 +661,7 @@
   const activeWire=wireSelected!==null&&wires[wireSelected];
   const style=activeWire?.[2]?.style||wireStyle;
   const blocked=wires.some(w=>wireGeometry(w)?.fallback);
-  return `<div class="circuit-layout"><aside class="circuit-sidebar" aria-label="回路の操作パネル"><div class="sidebar-header"><strong>実験道具</strong><span>TOOLBOX</span></div><section class="tool-section palette-section"><div class="tool-title"><h3>部品を追加</h3><span class="tiny">＋</span></div><div class="parts palette-grid">${palette().map(t=>`<button class="palette-tile" data-add="${t}" aria-label="${specs[t].name}を追加">${paletteArt(t)}<span>${specs[t].name}</span></button>`).join("")}</div><p class="tiny palette-help">使いたい部品を押すとボードに出るよ。</p></section><div class="inspector tool-section">${p?`<h3>選んだ部品</h3><div class="selected-part-heading">${paletteArt(p.type)}<strong>${esc(partLabel(p))}</strong></div>${p.type==="switch"?`<button class="primary" data-action="toggle-switch">${p.closed?"入 → 切":"切 → 入"}</button>`:p.type==="conductor"?`${materialButtons(p)}`:p.type==="coil"?coilControls(p,r):specs[p.type].unit&&!((course==="g3"||course==="g4")&&p.type!=="battery")?`<label>${specs[p.type].unit==="Ω"?"抵抗値":p.type==="led"?"順方向電圧":"電池の起電力"} <output>${p.value} ${specs[p.type].unit}</output><input id="partvalue" type="range" min="${isSchool()&&p.type==="battery"?1.5:specs[p.type].min}" max="${isSchool()&&p.type==="battery"?1.5:specs[p.type].max}" step="${p.type==="battery"?.5:p.type==="led"?.1:1}" value="${p.value}"></label>`:""}${!isSchool()||course==="g4"||p.type==="ammeter"||p.type==="voltmeter"?`<div class="measure"><span>電圧 <b>${num(r.voltage)} V</b></span><span>電流 <b>${num(r.current,3)} A</b></span><span>電力 <b>${num(r.power,3)} W</b></span></div>`:`<p>${loadReading(p.type,r)||"部品を選択中"}</p>`}<div class="actions"><button class="secondary move-button ${boardMode==="move"?"move-active":""}" data-action="move" aria-pressed="${boardMode==="move"}">${boardMode==="move"?"移動をやめる":"部品を移動"}</button>${["battery","led"].includes(p.type)?'<button class="secondary" data-action="flip">＋／− の向きを反転</button>':""}<button class="danger" data-action="delete">取り外す</button></div>`:'<h3>選んだ部品</h3><p class="empty-selection">ボード上の部品を押すと、ここで設定できるよ。</p>'}</div><section class="tool-section wire-section"><div class="wire-controls"><h3>電線の形</h3><div class="seg" aria-label="電線の形"><button data-wire-style="line" class="${style==="line"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 16L31 4"/></svg><span>直線・斜め</span></button><button data-wire-style="corner" class="${style==="corner"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 4H17V16H31"/></svg><span>折れ線</span></button><button data-wire-style="curve" class="${style==="curve"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 4C19 4 15 16 31 16"/></svg><span>曲線</span></button></div>${activeWire?`<button class="secondary" data-action="wire-bend">${wireEditing?"曲げ点の追加を終了":"＋ 曲げ点を追加"}</button><button class="secondary" data-action="wire-straight">曲げ点を消す</button><button class="danger" data-action="wire-delete">電線を外す</button>`:""}</div></section><details class="tool-section part-list"><summary>置いた部品（${parts.length}）</summary><div class="placed-list">${parts.map((item,i)=>`<button class="placed-button ${selected===item.id?"is-selected":""}" data-part="${item.id}" aria-pressed="${selected===item.id}">${paletteArt(item.type)}<span>${i+1}. ${esc(partLabel(item))}</span></button>`).join("")||'<p class="tiny">まだ部品がないよ。</p>'}</div></details><details class="tool-section wire-list"><summary>つないだ電線（${wires.length}）</summary><div class="placed-list">${wires.map((w,i)=>`<button class="placed-button ${wireSelected===i?"is-selected":""}" data-wire-pick="${i}" aria-pressed="${wireSelected===i}">⌁ <span>電線 ${i+1}</span></button>`).join("")||'<p class="tiny">まだ電線がないよ。</p>'}</div></details><section class="tool-section board-commands"><h3>操作</h3><div class="board-tools"><div class="seg"><button data-action="real" class="${!schematic?"active":""}">実物</button><button data-action="schematic" class="${schematic?"active":""}">回路図</button></div><button class="secondary" data-action="undo" ${undoStack.length?"":"disabled"}>↶ 戻す</button><button class="secondary" data-action="reset">最初から</button><button class="secondary" data-action="save">📒 保存</button></div></section></aside><div class="circuit-main"><div class="circuit-stage-title"><h2>回路実験ボード</h2><span class="tiny">${schematic?"回路図":"実物"}</span></div>${lesson.id==="5-3"?polarityPanel(result.results):""}<p class="guide" role="status">${pending?"空いている場所を押すと曲げ点ができるよ。最後に接続先の端子を選ぼう。":wireEditing?"電線を通したい場所を押して曲げ点を追加しよう。":boardMode==="move"?"部品の影を置きたい場所に動かして、押すと移動できるよ。":activeWire?"電線をもう一度押すと外す確認ができるよ。曲げたいときはドラッグしよう。":"端子（青い丸）を2つ選ぶと電線がつながるよ。電線を選ぶと形を変えられるよ。同じ電線をもう一度押すと外せるよ。"} </p><p id="move-status" class="move-status" ${boardMode==="move"?"":"hidden"}>${movePreview&&!movePreview.valid?"ほかの部品と重なっているよ。":"置きたい場所に動かそう。"}</p><div class="board"><svg id="circuit" class="${boardMode==="move"?"is-moving ":""}${lesson.id==="5-3"?"polarity-board":""}" viewBox="0 0 480 310" aria-label="回路実験ボード"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#bdcdd0" opacity=".45"/></pattern></defs><rect width="480" height="310" fill="url(#grid)" data-board-bg="1"/>${wireSvg}${pendingPath()}${lesson.id==="5-3"?`<g id="polarity-compass">${polarCompass(parts,result.results)}</g>`:""}${parts.map(p=>`<g class="part-instance ${boardMode==="move"&&selected===p.id?"is-moving-part":""}" data-part-instance="${p.id}">${shape(p,result.results[p.id])}</g>`).join("")}<g id="move-ghost-layer" pointer-events="none">${boardMode==="move"?ghostMarkup(movePreview,result):""}</g></svg></div><div class="board-status">${blocked?'<p class="warning">配線が部品と重なっています。部品や曲げ点を移動してください。</p>':""}${result.warning?`<p class="warning" role="alert">${esc(result.warning)}</p>`:`<p class="tiny">${parts.length} 部品 / ${wires.length} 本の電線　${schematic?"回路図モード":"実物風モード"}</p>`}</div>${course==="g4"||course==="free"?boardMeasurements(result.results):""}${course==="mid"&&lesson.id==="m-1"?ohmGraph(result):""}<details><summary>実験モデルと安全について</summary><p>電池は内部抵抗0.15Ω、導線は理想導線。豆電球・モーターは固定抵抗の簡易モデルです。明るさは豆電球の電力、回転の速さはモーターの電圧をもとに表示します。LEDは簡易ダイオードです。選んだ部品の電流の正負は、端子aから端子bへ流れる向きを基準にします。電池の並列は同じ電池のみ。実物でショートや過負荷を起こさないでください。</p></details></div>${wireConfirmHTML()}</div>`;
+  return `<div class="circuit-layout"><aside class="circuit-sidebar" aria-label="回路の操作パネル"><div class="sidebar-header"><strong>実験道具</strong><span>TOOLBOX</span></div><section class="tool-section palette-section"><div class="tool-title"><h3>部品を追加</h3><span class="tiny">＋</span></div><div class="parts palette-grid">${palette().map(t=>`<button class="palette-tile" data-add="${t}" aria-label="${specs[t].name}を追加">${paletteArt(t)}<span>${specs[t].name}</span></button>`).join("")}</div><p class="tiny palette-help">使いたい部品を押すとボードに出るよ。</p></section><div class="inspector tool-section">${p?`<h3>選んだ部品</h3><div class="selected-part-heading">${paletteArt(p.type)}<strong>${esc(partLabel(p))}</strong></div>${p.type==="switch"?`<button class="primary" data-action="toggle-switch">${p.closed?"入 → 切":"切 → 入"}</button>`:p.type==="conductor"?`${materialButtons(p)}`:p.type==="coil"?coilControls(p,r):specs[p.type].unit&&!((course==="g3"||course==="g4")&&p.type!=="battery")?`<label>${specs[p.type].unit==="Ω"?"抵抗値":p.type==="led"?"順方向電圧":"電池の起電力"} <output>${p.value} ${specs[p.type].unit}</output><input id="partvalue" type="range" min="${isSchool()&&p.type==="battery"?1.5:specs[p.type].min}" max="${isSchool()&&p.type==="battery"?1.5:specs[p.type].max}" step="${p.type==="battery"?.5:p.type==="led"?.1:1}" value="${p.value}"></label>`:""}${!isSchool()||course==="g4"||p.type==="ammeter"||p.type==="voltmeter"?`<div class="measure"><span>電圧 <b>${num(r.voltage)} V</b></span><span>電流 <b>${num(r.current,3)} A</b></span><span>電力 <b>${num(r.power,3)} W</b></span></div>`:`<p>${loadReading(p.type,r)||"部品を選択中"}</p>`}<div class="actions"><button class="secondary move-button ${boardMode==="move"?"move-active":""}" data-action="move" aria-pressed="${boardMode==="move"}">${boardMode==="move"?"移動をやめる":"部品を移動"}</button>${["battery","led"].includes(p.type)?'<button class="secondary" data-action="flip">＋／− の向きを反転</button>':""}<button class="danger" data-action="delete">取り外す</button></div>`:'<h3>選んだ部品</h3><p class="empty-selection">ボード上の部品を押すと、ここで設定できるよ。</p>'}</div><section class="tool-section wire-section"><div class="wire-controls"><h3>電線の形</h3><div class="seg" aria-label="電線の形"><button data-wire-style="line" class="${style==="line"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 16L31 4"/></svg><span>直線・斜め</span></button><button data-wire-style="corner" class="${style==="corner"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 4H17V16H31"/></svg><span>折れ線</span></button><button data-wire-style="curve" class="${style==="curve"?"active":""}"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 4C19 4 15 16 31 16"/></svg><span>曲線</span></button></div>${activeWire?`<button class="secondary" data-action="wire-bend">${wireEditing?"曲げ点の追加を終了":"＋ 曲げ点を追加"}</button><button class="secondary" data-action="wire-straight">曲げ点を消す</button><button class="danger" data-action="wire-delete">電線を外す</button>`:""}</div></section><details class="tool-section part-list"><summary>置いた部品（${parts.length}）</summary><div class="placed-list">${parts.map((item,i)=>`<button class="placed-button ${selected===item.id?"is-selected":""}" data-part="${item.id}" aria-pressed="${selected===item.id}">${paletteArt(item.type)}<span>${i+1}. ${esc(partLabel(item))}</span></button>`).join("")||'<p class="tiny">まだ部品がないよ。</p>'}</div></details><details class="tool-section wire-list"><summary>つないだ電線（${wires.length}）</summary><div class="placed-list">${wires.map((w,i)=>`<button class="placed-button ${wireSelected===i?"is-selected":""}" data-wire-pick="${i}" aria-pressed="${wireSelected===i}">⌁ <span>電線 ${i+1}</span></button>`).join("")||'<p class="tiny">まだ電線がないよ。</p>'}</div></details><section class="tool-section board-commands"><h3>操作</h3><div class="board-tools"><div class="seg"><button data-action="real" class="${!schematic?"active":""}">実物</button><button data-action="schematic" class="${schematic?"active":""}">回路図</button></div><button class="secondary" data-action="undo" ${undoStack.length?"":"disabled"}>↶ 戻す</button><button class="secondary" data-action="reset">最初から</button><button class="secondary" data-action="save">📒 保存</button></div></section></aside><div class="circuit-main"><div class="circuit-stage-title"><h2>回路実験ボード</h2><span class="tiny">${schematic?"回路図":"実物"}</span></div>${lesson.id==="5-3"?polarityPanel(result.results):""}<p class="guide" role="status">${pending?"空いている場所を押すと曲げ点ができるよ。最後に接続先の端子を選ぼう。":wireEditing?"電線を通したい場所を押して曲げ点を追加しよう。":boardMode==="move"?"部品の影を置きたい場所に動かして、押すと移動できるよ。":activeWire?"電線をもう一度押すと外す確認ができるよ。曲げたいときはドラッグしよう。":"端子（青い丸）を2つ選ぶと電線がつながるよ。電線を選ぶと形を変えられるよ。同じ電線をもう一度押すと外せるよ。"} </p><p id="move-status" class="move-status" ${boardMode==="move"?"":"hidden"}>${movePreview&&!movePreview.valid?"ほかの部品と重なっているよ。":"置きたい場所に動かそう。"}</p><div class="board"><svg id="circuit" class="${boardMode==="move"?"is-moving ":""}${lesson.id==="5-3"?"polarity-board":""}" viewBox="0 0 480 310" aria-label="回路実験ボード"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#bdcdd0" opacity=".45"/></pattern></defs><rect width="480" height="310" fill="url(#grid)" data-board-bg="1"/>${wireSvg}${pendingPath()}${lesson.id==="5-3"?`<g id="polarity-compass">${polarCompass(parts,result.results)}</g>`:""}${parts.map(p=>`<g class="part-instance ${boardMode==="move"&&selected===p.id?"is-moving-part":""}" data-part-instance="${p.id}">${shape(p,result.results[p.id])}</g>`).join("")}<g id="move-ghost-layer" pointer-events="none">${boardMode==="move"?ghostMarkup(movePreview,result):""}</g></svg></div><div class="board-status">${blocked?'<p class="warning">配線が部品と重なっています。部品や曲げ点を移動してください。</p>':""}${result.warning?`<p class="warning" role="alert">${esc(result.warning)}</p>`:`<p class="tiny">${parts.length} 部品 / ${wires.length} 本の電線　${schematic?"回路図モード":"実物風モード"}</p>`}</div>${diagnosisHTML(result)}${course==="g4"||course==="free"?boardMeasurements(result.results):""}${course==="mid"&&lesson.id==="m-1"?ohmGraph(result):""}<details><summary>実験モデルと安全について</summary><p>電池は内部抵抗0.15Ω、導線は理想導線。豆電球・モーターは固定抵抗の簡易モデルです。明るさは豆電球の電力、回転の速さはモーターの電圧をもとに表示します。LEDは簡易ダイオードです。選んだ部品の電流の正負は、端子aから端子bへ流れる向きを基準にします。電池の並列は同じ電池のみ。実物でショートや過負荷を起こさないでください。</p></details></div>${wireConfirmHTML()}</div>`;
  }
  function ohmGraph(result){
   const r=parts.find(p=>p.type==="resistor");if(!r)return "";const v=Math.abs(result.results[r.id].voltage),i=Math.abs(result.results[r.id].current),max=Math.max(.6,12/r.value);
@@ -597,12 +762,19 @@
  }
  function labHTML(){
   const ex=Experiments[lesson.experiment],z=ex.calc(labState);
-  return `<div class="experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p><div id="lab-result">${labResult(ex,z)}</div><div class="controls">${ex.controls.map(c=>`<label>${c.label}<output id="out-${c.key}">${c.key==="mode"?(labState[c.key]?"放電":"充電"):labState[c.key]} ${c.unit}</output><input type="range" data-lab="${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${labState[c.key]}"></label>`).join("")}</div><button class="secondary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button><div id="observations">${observationHTML()}</div></div><details open><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
+  return `<div class="experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p><div id="lab-result">${labResult(ex,z)}</div><p class="compare-tip">まず予想しよう：何を一つ変えると結果はどう変わるかな？ 条件を変える前と後で記録ボタンを押そう。</p><div class="controls">${ex.controls.map(c=>`<label>${c.label}<output id="out-${c.key}">${c.key==="mode"?(labState[c.key]?"放電":"充電"):labState[c.key]} ${c.unit}</output><input type="range" data-lab="${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${labState[c.key]}"></label>`).join("")}</div><button class="secondary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button><div id="observations">${observationHTML()}</div></div><details open><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
  }
  function labResult(ex,z){
   const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
   return `${labArt(ex.kind,z,clipCount)}<div class="readout"><span>${esc(z.label)}</span><strong>${typeof z.value==="number"?num(z.value,4):esc(z.value)} <small>${esc(z.unit)}</small></strong>${z.extra?`<p>${esc(z.extra)}</p>`:""}${clipCount===null?"":`<p>${attachedIronLabel(clipCount)}</p>`}</div>${z.bars?`<div class="bars">${z.bars.map(([k,v])=>`<div><span>${k} ${num(v)}秒</span><i style="width:${v/Math.max(...z.bars.map(b=>b[1]))*100}%"></i></div>`).join("")}</div>`:""}${z.graph?graph(z.graph):""}`}
- function observationHTML(){return observations.length?`<div class="table-scroll"><table><thead><tr>${Experiments[lesson.experiment].controls.map(c=>`<th>${esc(c.label)}</th>`).join("")}<th>結果</th></tr></thead><tbody>${observations.map(o=>`<tr>${Experiments[lesson.experiment].controls.map(c=>`<td>${esc(o.state[c.key])} ${c.unit}</td>`).join("")}<td>${esc(o.result)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="tiny">条件を変える前と後を記録して比べよう。</p>'}
+ function comparisonHTML(){
+  const ex=Experiments[lesson.experiment],last=observations.slice(-2),r=LearningNav.compare(ex.controls,last[0],last[1]);
+  if(r.kind==="missing")return '<p class="compare-tip">条件Aと条件Bを記録すると、変えた条件を確認できるよ。</p>';
+  const label=r.changed.map(c=>c.label).join("・");
+  const msg=r.kind==="controlled"?`変えた条件は「${label}」だけ。結果A：${last[0].result} → 結果B：${last[1].result}。どんな変化があったかな？`:r.kind==="same"?"2回とも同じ条件だよ。一つだけ条件を変えて記録しよう。":`変えた条件が複数（${label}）あるよ。一つずつ変えて、結果をくらべよう。`;
+  return `<p class="compare-result" role="status">${esc(msg)}</p>`;
+ }
+ function observationHTML(){return comparisonHTML()+(observations.length?`<div class="table-scroll"><table><thead><tr>${Experiments[lesson.experiment].controls.map(c=>`<th>${esc(c.label)}</th>`).join("")}<th>結果</th></tr></thead><tbody>${observations.map(o=>`<tr>${Experiments[lesson.experiment].controls.map(c=>`<td>${esc(o.state[c.key])} ${c.unit}</td>`).join("")}<td>${esc(o.result)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="tiny">条件を変える前と後を記録して比べよう。</p>')}
  const video={light:"https://microbit.org/ja/projects/make-it-code-it/nightlight/",temp:"https://microbit.org/ja/get-started/features/sensors/",sound:"https://microbit.org/ja/projects/make-it-code-it/clap-lights/",button:"https://microbit.org/ja/projects/make-it-code-it/",blink:"https://microbit.org/ja/projects/make-it-code-it/"};
  function config(){const p=lesson.program;return {light:["明るさ",0,255,"input.lightLevel()"],temp:["温度",0,50,"input.temperature()"],sound:["音の大きさ",0,255,"input.soundLevel()"],button:["ボタンA",0,1,"input.buttonIsPressed(Button.A)"],blink:["待ち時間",100,2000,""]}[p]}
  function programOn(value=progState.sensor){if(lesson.program==="blink")return progState.enabled&&(Date.now()-blinkStart)%(progState.delay*2)<progState.delay;if(lesson.program==="button")return progState.op===">"?value===1:value===0;return progState.op==="<"?value<progState.threshold:value>progState.threshold}
@@ -640,12 +812,38 @@
  function album(){
   resetNav();course=null;setPage(`${homeLink()}<header class="lesson-head"><h1>発明アルバム</h1><p>このブラウザに保存した回路</p></header>${albums.length?albums.map((a,i)=>`<div class="album-row"><span><b>${esc(a.name)}</b><small>${esc(a.date)}・${a.parts.length}部品</small></span><button class="secondary" data-album="${i}">開く</button><button class="danger" data-delete-album="${i}">削除</button></div>`).join(""):"<p>まだ回路がないよ。実験室で保存しよう。</p>"}`);
  }
- function save(){const name=prompt(rubyEnabled()?"かいろの なまえ":"回路の名前",lesson.title);if(!name?.trim())return;const a={name:name.trim().slice(0,60),date:new Date().toLocaleDateString("ja-JP"),parts:clone(parts),wires:clone(wires)};const next=[a,...albums].slice(0,80);if(write("albums",next)){albums=next;notify("発明アルバムに保存したよ！")}else notify("保存できません。ブラウザの保存設定を確認してください。")}
- function check(){const ok=lesson.kind==="board"?boardGoal():lesson.kind==="lab"?Experiments[lesson.experiment].goal(labState):programGoal();if(!ok)feedback="まだ実験の目標に届いていないよ。ヒントを見て条件を見直そう。";else if(quiz!==lesson.answer)feedback="実験は成功！ 理解チェックの答えも考えてみよう。";else {completed[lesson.id]={date:new Date().toISOString(),memo:pred??""};write("completed",completed);feedback="🎉 ミッションクリア！ 研究記録に追加したよ。"}refreshFooter()}
+ function save(){if(albums.length>=80){notify("回路作品が80件あります。既存の作品は削除しません。バックアップを保存して、不要な作品を自分で整理してね。");return}const name=prompt(rubyEnabled()?"かいろの なまえ":"回路の名前",lesson.title);if(!name?.trim())return;const a={name:name.trim().slice(0,60),date:new Date().toLocaleDateString("ja-JP"),parts:clone(parts),wires:clone(wires)};const next=[a,...albums];if(write("albums",next)){albums=next;notify("発明アルバムに保存したよ！")}else notify("保存できません。別の画面で記録を変更していないか、保存設定を確認してください。既存の記録は上書きしません。")}
+ function check(){const ok=lesson.kind==="board"?boardGoal():lesson.kind==="lab"?Experiments[lesson.experiment].goal(labState):programGoal();if(!ok)feedback="まだ実験の目標に届いていないよ。ヒントを見て条件を見直そう。";else if(quiz!==lesson.answer)feedback="実験は成功！ 理解チェックの答えも考えてみよう。";else {completed[lesson.id]={date:new Date().toISOString(),memo:pred??""};const stored=write("completed",completed);feedback=stored?"🎉 ミッションクリア！ 研究記録に追加したよ。":"ミッションクリア！ このブラウザには保存できなかったよ。"}refreshFooter()}
  function refreshFooter(){const r=$(".reflection");if(r)r.outerHTML=annotate(footer())}
  function action(name,target=selected){
   switch(name){
-   case "print":window.print();break;case "video":{const v=embeddedVideos[lesson.program];const target=$("#video-container");if(v&&target)target.innerHTML=annotate(`<iframe title="${esc(v[1])}" src="https://www.youtube-nocookie.com/embed/${v[0]}?cc_load_policy=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px"></iframe><p class="tiny">再生できない場合は下の公式教材リンクから見よう。</p>`);break;}case "course-motion":{
+   case "backup-page":backupPage();break;
+    case "backup-export":backupExport();break;
+    case "backup-raw-export":backupExport(true);break;
+    case "backup-apply":backupApply();break;
+    case "backup-cancel":backupCancel();break;
+    case "invent-list":inventList();break;
+    case "invent-open":inventOpen(target);break;
+    case "invent-op":{const [sid,op]=String(target).split(":");inventChange(sid+":op",op,name,target);break}
+    case "invent-value":{const [sid,v]=String(target).split(":");inventChange(sid+":value",Number(v),name,target);break}
+    case "invent-pattern":inventChange("pattern",target,name,target);break;
+    case "invent-join":inventChange("join",target,name,target);break;
+    case "invent-case":if(inventState)inventUpdate(InventionLab.selectCase(inventState,Number(target)),name,target);break;
+    case "invent-test":if(inventState)inventUpdate({...inventState,tested:true},name);break;
+    case "invent-save":inventSave();break;
+    case "book-open":bookList(target,"all");break;
+    case "book-grade":case "book-category":bookFilter(name,target);break;
+    case "book-topic":bookDetail(target);break;
+    case "book-back":bookList();break;
+    case "book-answer":bookAnswer(target);break;
+    case "compare-open":comparePage(target);break;
+    case "compare-choice":{if(compareState){const [side,n]=String(target).split(":");updateCompare(ComparisonLab.choose(compareState,side,+n),name,target)}break}
+    case "compare-predict":if(compareState)updateCompare(ComparisonLab.predict(compareState,target),name,target);break;
+    case "compare-measure":if(compareState)updateCompare(ComparisonLab.reveal(compareState),name);break;
+    case "compare-retry":if(compareState)updateCompare({...compareState,prediction:null,measured:false},"compare-predict","a");break;
+    case "nav-clear":saveNavigation({course:null});home();break;
+    case "browse-courses":{const target=$("#all-courses");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start"});break;}
+    case "print":window.print();break;case "video":{const v=embeddedVideos[lesson.program];const target=$("#video-container");if(v&&target)target.innerHTML=annotate(`<iframe title="${esc(v[1])}" src="https://www.youtube-nocookie.com/embed/${v[0]}?cc_load_policy=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px"></iframe><p class="tiny">再生できない場合は下の公式教材リンクから見よう。</p>`);break;}case "course-motion":{
     courseMotion=!courseMotion;
     write("course-motion",courseMotion);
     $("#course-motion-stage").classList.toggle("motion-paused",!courseMotion);
@@ -680,9 +878,9 @@
    }
    case "move":if(boardMode==="move"){cancelMove()}else if(startMove(selected)){updateWorkspace()}break;
    case "hint":hint=!hint;refreshFooter();break;case "check":check();break;
-   case "next":{const ls=lessons.filter(l=>l.course===course),next=ls[ls.findIndex(l=>l.id===lesson.id)+1];next?begin(next):coursePage(course);break}
+   case "next":{const next=learning.after(lesson.id,completed);next?begin(learning.lesson(next)):coursePage(course);break}
    case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();$("#observations").innerHTML=annotate(observationHTML());break}
-   case "clear-record":observations=[];$("#observations").innerHTML=annotate(observationHTML());break;
+   case "clear-record":if(observations.length&&!confirm("比較の記録を消しますか？"))break;observations=[];$("#observations").innerHTML=annotate(observationHTML());break;
    case "blink":progState.enabled=!progState.enabled;blinkStart=Date.now();stopBlink();if(progState.enabled)blinkTimer=setInterval(updateProgram,60);updateWorkspace();break;
    case "button-a":if(lesson.program==="button"){progState.sensor=progState.sensor?0:1;updateProgram()}break;
    case "copy-code":if(navigator.clipboard)navigator.clipboard.writeText(codeText()).then(()=>notify("コードをコピーしたよ！"),()=>notify("コード欄から手動でコピーしてね。"));else notify("コード欄から手動でコピーしてね。");break;
@@ -697,9 +895,9 @@
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);return}if(d.course){coursePage(d.course);return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
-  if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}}return}
+  if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}else notify("削除できません。別の画面で記録が変更されたか、保存領域を確認してください。")}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
   if(d.add){if(parts.length>=16){notify("部品は16個までだよ。");return}checkpoint();const type=d.add,id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spots=[];for(let y=60;y<=245;y+=92)for(let x=65;x<=420;x+=115)spots.push([x,y]);const [x,y]=spots.find(([x,y])=>parts.every(p=>Math.abs(p.x-x)>90||Math.abs(p.y-y)>70))??[240,155];parts.push({id,type,x,y,value:specs[type].value,closed:false});selected=id;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;boardMode="wire";movePreview=null;updateWorkspace();showInspector();return}
   if(d.terminal){const key=d.terminal;wireSelected=null;wireEditing=false;selected=null;if(!pending||pending===key){pending=pending===key?null:key;wirePoints=[]}else{if(!wires.some(([a,b])=>a===pending&&b===key||b===pending&&a===key)){checkpoint();wires.push([pending,key,{style:wireStyle,points:clone(wirePoints)}])}pending=null;wirePoints=[]}boardMode="wire";updateWorkspace();return}
@@ -739,7 +937,7 @@
  app.addEventListener("cancel",e=>{if(e.target.id==="wire-confirm-dialog"){e.preventDefault();closeWireConfirm()}},true);
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
-  const t=e.target;if(t.id==="memo"){pred=t.value;return}
+  const t=e.target;if(t.id==="iv-note"||t.id==="iv-prediction"){inventText(t.id==="iv-note"?"note":"prediction",t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
   if(t.dataset.lab){labState[t.dataset.lab]=+t.value;const ex=Experiments[lesson.experiment],c=ex.controls.find(c=>c.key===t.dataset.lab);$("#out-"+c.key).innerHTML=rubyText((c.key==="mode"?(+t.value?"放電":"充電"):t.value)+" "+c.unit);$("#lab-result").innerHTML=annotate(labResult(ex,ex.calc(labState)));return}
   if(["sensor","threshold","delay"].includes(t.id)){progState[t.id]=+t.value;updateProgram();return}
   if(t.id==="coil-turns"){
@@ -762,7 +960,7 @@
   }
   if(t.id==="partvalue"){const p=parts.find(p=>p.id===selected);if(p){if(!t.dataset.started){checkpoint();t.dataset.started="1"}p.value=+t.value;const output=t.closest("label").querySelector("output");output.textContent=t.value+" "+specs[p.type].unit}}
  });
- app.addEventListener("change",e=>{const t=e.target;if(t.id==="operator"){progState.op=t.value;updateProgram()}if(t.id==="partvalue"){updateWorkspace()}if(t.id==="coil-turns"){
+ app.addEventListener("change",e=>{const t=e.target;if(t.id==="backup-file"){backupImport(t.files?.[0]);return}if(t.id==="operator"){progState.op=t.value;updateProgram()}if(t.id==="partvalue"){updateWorkspace()}if(t.id==="coil-turns"){
   const p=parts.find(p=>p.id===selected&&p.type==="coil");
   if(p&&p.turns!==+t.value){checkpoint();p.turns=+t.value}
   delete t.dataset.started;

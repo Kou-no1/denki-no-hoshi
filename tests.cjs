@@ -1,14 +1,15 @@
 const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/strict"),path=require("node:path");
 const read=n=>fs.readFileSync(path.join(__dirname,n),"utf8");
 const fake={innerHTML:"",addEventListener(){},querySelectorAll(){return []},querySelector(){return null}};
-const ctx=vm.createContext({document:{querySelector:s=>s==="#app"?fake:null,activeElement:null},window:{scrollTo(){}},localStorage:{getItem(){return null},setItem(){}},console,Math,Date,setTimeout,clearTimeout,setInterval,clearInterval});
+const stored=new Map();let rejectWrites=false;const toast={innerHTML:"",classList:{add(){},remove(){}}};
+const ctx=vm.createContext({document:{querySelector:s=>s==="#app"?fake:s==="#toast"?toast:null,activeElement:null},window:{scrollTo(){}},localStorage:{getItem(k){return stored.has(k)?stored.get(k):null},setItem(k,v){if(rejectWrites)throw Error("storage blocked");stored.set(k,v)}},console,Math,Date,setTimeout,clearTimeout,setInterval,clearInterval});
 const polarityBoard=l=>{
  const parts=l.parts.map(p=>p.type==="switch"?{...p,closed:true}:p);
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
-vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,testApp};",ctx);
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 const p=(id,type,value)=>({id,type,value});
@@ -83,3 +84,313 @@ A.setBoard(polarity.parts,polarity.reversed);
 assert(compassAngle(A.boardHTML())<0);
 assert(A.boardGoal());
 console.log("OK: switched coil current, reversed poles and compass response");
+
+const N=require("./learning-nav.js"),n=N.create(D.lessons);
+const all=N.order.flatMap(id=>n.ids(id));
+assert.equal(all.length,39);assert.equal(new Set(all).size,39);
+assert.equal(all.slice().sort().join(","),D.lessons.map(l=>l.id).sort().join(","));
+assert.equal(n.recommend("g3",{}),"3-1");
+assert.equal(n.recommend("g3",{"3-1":true}),"3-2");
+assert.equal(n.recommend("g3",Object.fromEntries(n.ids("g3").map(k=>[k,true]))),null);
+assert.equal(n.normalize({course:"missing",last:"x"}).course,null);
+assert.equal(n.normalize({course:"g5",last:"5-1"}).last,"5-1");
+assert.equal(n.after("3-2",{"3-1":true,"3-2":true}),"3-3");
+for(const c of N.order){A.coursePage(c);for(const id of n.ids(c))assert(fake.innerHTML.includes('data-lesson="'+id+'"'),id+" accessible");}
+A.home();assert.equal((fake.innerHTML.match(/class="grade-visual"/g)||[]).length,7);assert(fake.innerHTML.includes('data-action="free"'));assert(fake.innerHTML.includes('data-action="browse-courses"'));assert(fake.innerHTML.includes('data-action="nav-clear"'));
+const controls=[{key:"x"},{key:"y"}],rec=(x,y)=>({state:{x,y},result:"1"});
+assert.equal(N.compare(controls,rec(1,2),rec(2,2)).kind,"controlled");
+assert.equal(N.compare(controls,rec(1,2),rec(1,2)).kind,"same");
+assert.equal(N.compare(controls,rec(1,2),rec(2,3)).kind,"multiple");
+assert.equal(N.compare(controls,null,rec(1,2)).kind,"missing");
+console.log("OK: curriculum coverage, navigation and controlled comparison");
+
+const CL=ctx.data.ComparisonLab;
+assert.equal(CL.scenes.length,5);
+for(const s of CL.scenes){
+ const state=CL.start(s.id);
+ assert(D.lessons.some(l=>l.id===s.related),s.id+" related lesson");
+ for(const choice of [0,1]){
+  const build=CL.build(s.id,choice);
+  for(const [a,b] of build.wires)for(const t of [a,b])assert(build.parts.some(p=>t===p.id+":a"||t===p.id+":b"),"wire endpoint");
+  const z=CL.measure(s.id,choice);
+  for(const k of ["current","voltage","power"])assert(Number.isFinite(z[k])&&z[k]>=0,s.id+" finite "+k);
+  assert.equal(z.warning,"");
+  assert(CL.diagram(s.id,choice).includes("<svg"));
+ }
+ assert.equal(CL.reveal(state).measured,false);
+ const next=CL.reveal(CL.predict(state,"skip"));assert(next.measured);
+ assert(CL.render(next).includes("compare-result"));
+ const same=CL.choose(next,"b",0);assert.equal(same.measured,false);assert.equal(same.prediction,null);
+ assert.equal(CL.compare(same).winner,"same");assert.equal(CL.compare(same).controlled,false);
+ A.comparePage(s.id);assert(fake.innerHTML.includes('id="comparison-workspace"'));
+ assert(fake.innerHTML.includes('data-target="'+s.id+'"'));
+ assert(!fake.innerHTML.includes('id="compare-result"'));
+ assert.equal(CL.predict(next,"a"),next);
+}
+assert.equal(CL.compare(CL.start("switch")).winner,"b");
+assert.equal(CL.compare(CL.start("cell-count")).winner,"b");
+assert.equal(CL.compare(CL.start("cell-connection")).winner,"a");
+assert.equal(CL.compare(CL.start("bulb-connection")).winner,"b");
+assert.equal(CL.compare(CL.start("resistance")).winner,"a");
+assert(near(CL.measure("cell-count",0).current,1.5/10.15));
+assert(near(CL.measure("cell-count",1).current,3/10.3));
+assert(near(CL.measure("cell-connection",1).current,1.5/10.075));
+assert(near(CL.measure("bulb-connection",0).current,1.5/20.15));
+assert(near(CL.measure("bulb-connection",1).current,1.5/(1+.15/5)/10));
+assert(near(CL.measure("resistance",1).current,1.5/20.15));
+assert.equal(CL.measure("switch",0).current,0);
+assert(near(CL.measure("switch",1).current,1.5/10.17));
+const open=CL.build("switch",0),closed=CL.build("switch",1);
+assert.equal(CL.diagnose(open.parts,open.wires,C.solve(open.parts,open.wires)).kind,"check");
+assert.equal(CL.diagnose(closed.parts,closed.wires,C.solve(closed.parts,closed.wires)).kind,"ok");
+assert.equal(CL.diagnose([p("b","battery",1.5)],[["b:a","b:b"]],C.solve([p("b","battery",1.5)],[["b:a","b:b"]])).kind,"danger");
+assert.equal(CL.diagnose([],[],C.solve([],[])).kind,"check");
+const note={...CL.start("switch"),note:"<script>alert(1)</script>"};
+assert(!CL.render(note).includes("<script>"));assert(CL.render(note).includes("&lt;script&gt;"));
+A.home();assert(fake.innerHTML.includes('data-action="compare-open"'));
+A.coursePage("g4");assert(fake.innerHTML.includes('data-target="cell-count"'));
+console.log("OK: 5 dual-circuit scenarios, 10 circuit models, predictions, one-variable controls, diagnosis and note escaping");
+
+A.comparePage("cell-connection");
+A.action("compare-predict","a");
+assert.equal(A.getCompareState().prediction,"a");
+A.action("compare-measure");
+assert.equal(A.getCompareState().measured,true);
+A.action("compare-choice","b:0");
+assert.equal(A.getCompareState().measured,false);
+assert.equal(A.getCompareState().prediction,null);
+A.action("compare-predict","same");
+A.action("compare-measure");
+assert.equal(CL.compare(A.getCompareState()).winner,"same");
+A.action("compare-open","switch");
+A.action("compare-open","cell-connection");
+assert.equal(A.getCompareState().measured,true);
+assert.equal(A.getCompareState().b,0);
+A.action("compare-retry");
+assert.equal(A.getCompareState().measured,false);
+assert.equal(A.getCompareState().prediction,null);
+console.log("OK: comparison action routing, remeasurement and session restoration");
+
+const EB=ctx.data.ElectricityBook;
+stored.set("denki-v1:completed",JSON.stringify({legacy:true}));stored.set("denki-v1:albums",JSON.stringify([{name:"legacy circuit"}]));
+const oldKeys=[stored.get("denki-v1:completed"),stored.get("denki-v1:albums")];
+assert.equal(EB.items.length,27);
+assert.equal(new Set(EB.items.map(x=>x.id)).size,EB.items.length);
+const emptyBook=EB.normalize(null);
+assert.equal(Object.keys(emptyBook.mastered).length,0);
+for(const x of EB.items){
+ assert(x.parts.length>=3&&x.summary&&x.safety&&x.misconception&&x.prompt,x.id+" content");
+ assert(x.gradeBands.every(g=>Object.hasOwn(EB.grades,g)),x.id+" grades");
+ assert(Object.hasOwn(EB.categories,x.category),x.id+" category");
+ assert(x.refs.every(k=>Object.hasOwn(EB.sources,k)),x.id+" references");
+ assert(x.lessons.length&&x.lessons.every(k=>D.lessons.some(l=>l.id===k)),x.id+" links");
+ if(x.compare)assert(CL.scene(x.compare),x.id+" comparison link");
+ assert.equal(new Set(x.quiz.options).size,3);
+ assert(x.quiz.answer>=0&&x.quiz.answer<3);
+ for(let a=0;a<3;a++){
+  const r=EB.record(emptyBook,x.id,a);
+  assert.equal(r.valid,true);assert.equal(r.correct,a===x.quiz.answer);
+  assert.equal(!!r.progress.mastered[x.id],a===x.quiz.answer);
+ }
+ const right=EB.record(emptyBook,x.id,x.quiz.answer);
+ const wrong=EB.record(right.progress,x.id,(x.quiz.answer+1)%3);
+ assert.equal(wrong.progress.mastered[x.id],true);
+ assert.equal(EB.record(emptyBook,x.id,5).valid,false);
+ A.bookDetail(x.id);
+ assert(fake.innerHTML.includes('id="book-quiz"'),x.id+" detail");
+ assert(fake.innerHTML.includes('data-lesson="'+x.lessons[0]+'"'),x.id+" lesson CTA");
+ A.action("book-answer",String(x.quiz.answer));
+ assert(A.getBook().bookProgress.mastered[x.id],x.id+" progress");
+ assert(fake.innerHTML.includes("book-feedback"));
+}
+assert.equal(Object.keys(emptyBook.mastered).length,0);
+assert.equal(Object.keys(EB.normalize({schemaVersion:1,mastered:{unknown:true,battery:true,bulb:1}}).mastered).join(","),"battery");
+for(const g of Object.keys(EB.grades)){
+ const subset=EB.select(g);assert(subset.length>0);assert(subset.every(x=>x.gradeBands.includes(g)));
+}
+for(const c of Object.keys(EB.categories))assert(EB.select("all",c).every(x=>x.category===c));
+A.action("book-open","g5");assert.equal(A.getBook().bookGrade,"g5");
+assert(fake.innerHTML.includes('data-target="electromagnet"'));assert(!fake.innerHTML.includes('data-target="battery"'));
+A.action("book-category","magnet");assert.equal(A.getBook().bookCategory,"magnet");
+A.action("book-topic","electromagnet");A.action("book-back");assert.equal(A.getBook().bookGrade,"g5");assert.equal(A.getBook().bookCategory,"magnet");
+A.home();assert(fake.innerHTML.includes('data-action="book-open"'));
+A.coursePage("g6");assert(fake.innerHTML.includes('data-action="book-open" data-target="g6"'));
+assert.equal(Object.keys(A.getBook().bookProgress.mastered).length,EB.items.length);
+console.log("OK: encyclopedia topics, filters, all quiz choices, mastery storage schema and mission links");
+
+assert.equal(Object.keys(JSON.parse(stored.get("denki-v1:encyclopedia")).mastered).length,EB.items.length,"persisted topic count");
+assert.equal(stored.get("denki-v1:completed"),oldKeys[0],"legacy completed key");
+assert.equal(stored.get("denki-v1:albums"),oldKeys[1],"legacy albums key");
+assert(EB.status("battery",A.getBook().bookProgress).includes("正解済み"),"topic status");
+const shownText=()=>fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>/g,"").replace(/<rp>[\s\S]*?<\/rp>/g,"").replace(/<[^>]*>/g,"");
+rejectWrites=true;A.bookDetail("battery");A.action("book-answer","1");
+assert(shownText().includes("端末に記録を保存できませんでした"),"storage failure message");
+A.action("book-answer","0");
+assert(!shownText().includes("端末に記録を保存できませんでした"),"wrong answer no save message");
+rejectWrites=false;A.action("book-answer","1");
+assert(!shownText().includes("端末に記録を保存できませんでした"),"successful retry clears message");
+console.log("OK: encyclopedia key isolation, persistence and failed-storage feedback");
+
+const IL=ctx.data.InventionLab;
+assert.equal(IL.tasks.length,5);
+assert.equal(new Set(IL.tasks.map(t=>t.id)).size,5);
+const expectedDesigns={
+ streetlight:{rules:{light:{op:"lte",value:80}},pattern:"lamp"},
+ temperature:{rules:{temp:{op:"gte",value:30}},pattern:"alert"},
+ "sound-indicator":{rules:{sound:{op:"gte",value:150}},pattern:"check"},
+ "button-signal":{rules:{button:{op:"eq",value:1}},pattern:"check"},
+ "eco-light":{rules:{light:{op:"lte",value:80},button:{op:"eq",value:1}},join:"and",pattern:"lamp"}
+};
+for(const t of IL.tasks){
+ assert(EB.get(t.book));assert(D.lessons.some(l=>l.id===t.lesson));
+ const design=expectedDesigns[t.id],r=IL.report(t.id,design);
+ assert(r.passed,t.id+" target design");
+ assert.equal(r.correct,t.tests.length);
+ assert(r.rows.every(s=>s.actual===s.expected));
+ assert(!IL.report(t.id,{...design,pattern:design.pattern==="lamp"?"check":"lamp"}).passed);
+ assert(IL.code(t.id,design).includes("basic.forever"));
+ assert(IL.code(t.id,design).includes("basic.showLeds"));
+ let state=IL.start(t.id);
+ assert.equal(state.tested,false);
+ assert.equal(IL.selectCase(state,999),state);
+ state=IL.change(state,"note","<script>alert(1)</script>");
+ assert(IL.render(state).includes("&lt;script&gt;"));
+ assert(!IL.render(state).includes("<script>"));
+ A.inventOpen(t.id);assert(fake.innerHTML.includes('id="invent-workspace"'));
+ for(const [id,rule] of Object.entries(design.rules)){
+  if(id!=="button")A.action("invent-op",id+":"+rule.op);
+  A.action("invent-value",id+":"+rule.value);
+ }
+ A.action("invent-pattern",design.pattern);
+ if(t.sensorIds.length===2)A.action("invent-join","and");
+ A.action("invent-test");
+ assert.equal(A.getInvent().inventState.tested,true);
+ assert(IL.report(t.id,A.getInvent().inventState.design).passed);
+ A.inventText("note","気づいたこと");
+ A.action("invent-save");
+ assert.equal(A.getInvent().inventState.dirty,false);
+ assert.equal(A.getInvent().inventStore.designs[t.id].design.note,"気づいたこと");
+}
+const eco=expectedDesigns["eco-light"];
+assert(!IL.report("eco-light",{...eco,join:"or"}).passed);
+assert.equal(IL.report("eco-light",eco).on,2);
+assert(!IL.report("streetlight",{rules:{light:{op:"lt",value:80}},pattern:"lamp"}).passed);
+assert(!IL.report("temperature",{rules:{temp:{op:"gt",value:30}},pattern:"alert"}).passed);
+assert.equal(IL.normalizeDesign("streetlight",{rules:{light:{op:"bad",value:999}},pattern:"unknown"}).rules.light.value,255);
+assert.equal(IL.normalizeDesign("streetlight",{rules:{light:{op:"bad",value:999}},pattern:"unknown"}).pattern,"lamp");
+assert.equal(Object.keys(IL.normalizeStore({schemaVersion:0,designs:{streetlight:{design:eco}}}).designs).length,0);
+const beforeInventions=stored.get("denki-v1:inventions"),beforeBook=stored.get("denki-v1:encyclopedia");
+A.inventOpen("streetlight");A.inventRange("light",75);assert.equal(A.getInvent().inventState.tested,false);
+rejectWrites=true;A.action("invent-save");assert(A.getInvent().inventState.dirty);assert.equal(stored.get("denki-v1:inventions"),beforeInventions);
+rejectWrites=false;A.inventRange("light",80);A.action("invent-save");assert(!A.getInvent().inventState.dirty);
+assert.equal(Object.keys(JSON.parse(stored.get("denki-v1:inventions")).designs).length,5);
+assert.equal(stored.get("denki-v1:encyclopedia"),beforeBook);
+assert.equal(stored.get("denki-v1:completed"),oldKeys[0]);assert.equal(stored.get("denki-v1:albums"),oldKeys[1]);
+A.inventList();assert(fake.innerHTML.includes('data-target="eco-light"'));
+A.home();assert(fake.innerHTML.includes('data-action="invent-list"'));
+A.coursePage("g6");assert(fake.innerHTML.includes('data-action="invent-list"'));
+console.log("OK: five invention challenges, boundary cases, AND/OR, MakeCode generation, storage isolation and failed-save recovery");
+
+function simulateExport(id,design,values){
+ let output=null,pause=null,cycles=0;
+ const input={lightLevel:()=>values.light,temperature:()=>values.temp,soundLevel:()=>values.sound,buttonIsPressed:()=>!!values.button};
+ const basic={forever:fn=>{cycles++;fn()},showLeds:s=>{output=s.trim().split(/\s+/).join("")},clearScreen:()=>{output=""},pause:ms=>{pause=ms}};
+ new Function("input","basic","Button",IL.code(id,design))(input,basic,{A:0});
+ assert.equal(cycles,1);assert.equal(pause,100);
+ const expected=IL.evaluate(id,design,values)?IL.patterns[design.pattern].rows.join(""):"";
+ assert.equal(output,expected,id+" generated program and model agree");
+}
+for(const t of IL.tasks){
+ const design=expectedDesigns[t.id],persisted=IL.normalizeStore(JSON.parse(stored.get("denki-v1:inventions"))).designs[t.id];
+ const restored=IL.start(t.id,persisted);
+ assert.equal(restored.design.note,"気づいたこと");
+ assert(IL.report(t.id,restored.design).passed,t.id+" restored design");
+ assert(!restored.dirty);
+ for(const s of t.tests)simulateExport(t.id,design,s.inputs);
+ if(t.sensorIds.length===2)for(const s of t.tests)simulateExport(t.id,{...design,join:"or"},s.inputs);
+}
+const printable=IL.render({...IL.start("streetlight"),design:IL.normalizeDesign("streetlight",{note:"<example>\nsecond line",prediction:"prediction"})});
+assert(printable.includes('id="iv-print-note"'));assert(printable.includes("&lt;example&gt;"));assert(printable.includes('id="iv-print-prediction"'));
+console.log("OK: saved invention restoration, generated JS/model agreement using mocked micro:bit APIs, print note escaping");
+
+const BK=ctx.data.DenkiBackup;
+const memStorage=(initial={},failAt=0)=>{
+ const values=new Map(Object.entries(initial));let writes=0;
+ return {getItem:k=>values.has(k)?values.get(k):null,setItem(k,v){writes++;if(writes===failAt)throw Error("quota");values.set(k,v)},removeItem:k=>values.delete(k),values};
+};
+const circuitRecord={name:"旧回路",date:"2026/12/9",parts:[{id:"b",type:"battery",x:100,y:100,value:1.5},{id:"l",type:"bulb",x:350,y:100,value:10}],wires:[["b:a","l:a"],["b:b","l:b",{style:"curve",points:[{x:200,y:250}]}]]};
+const oldComplete={"3-1":{date:"2026-12-09",memo:"old"}},oldDesign=IL.saveRecord(null,"streetlight",expectedDesigns.streetlight,"2026-12-09T00:00:00.000Z");
+const existing=memStorage({"denki-v1:completed":JSON.stringify(oldComplete),"denki-v1:albums":JSON.stringify([circuitRecord]),"denki-v1:inventions":JSON.stringify(oldDesign),"denki-v1:course-motion":"false","unrelated-key":"untouched"});
+const snap=BK.snapshot(existing),payload=BK.makeBackup(snap,"2026-12-09T00:00:00.000Z");
+assert.equal(JSON.stringify(BK.parse(JSON.stringify(payload))),JSON.stringify(payload));
+const incoming={appId:"denki-no-hoshi",schemaVersion:1,createdAt:"2026-12-09",records:{completed:{"3-1":{date:"2026-12-09",memo:"new"},"3-2":true},albums:[circuitRecord,{...circuitRecord,name:"追加作品"}],encyclopedia:{schemaVersion:1,mastered:{battery:true}},inventions:IL.saveRecord(IL.saveRecord(null,"streetlight",{...expectedDesigns.streetlight,note:"other"},"2026-12-09T00:00:00.000Z"),"eco-light",expectedDesigns["eco-light"],"2026-12-09T00:00:00.000Z"),"course-motion":true,"learning-nav":{schemaVersion:1,course:"g3",last:"3-2"}}};
+const planned=BK.plan(snap,BK.parse(JSON.stringify(incoming)));
+assert.equal(planned.added.completed,1);assert.equal(planned.added.albums,1);assert.equal(planned.added.encyclopedia,1);assert.equal(planned.added.inventions,1);
+assert.equal(planned.conflicts.completed,1);assert.equal(planned.conflicts.inventions,1);assert.equal(planned.conflicts.settings,1);
+assert.equal(planned.next.completed["3-1"].memo,"old");assert.equal(planned.next.inventions.designs.streetlight.design.note,"");
+assert.equal(planned.next["course-motion"],false);
+assert(BK.apply(existing,planned).ok);
+assert.equal(existing.getItem("unrelated-key"),"untouched");
+assert.equal(existing.getItem("denki-v1:course-motion"),"false");
+assert.equal(JSON.parse(existing.getItem("denki-v1:albums")).length,2);
+assert.equal(Object.keys(BK.plan(BK.snapshot(existing),incoming).changes).length,0);
+const stale=memStorage(Object.fromEntries(snap.raw?Object.entries(snap.raw).filter(([k,v])=>v!==null).map(([k,v])=>["denki-v1:"+k,v]):[]));
+const stalePlan=BK.plan(BK.snapshot(stale),incoming);stale.setItem("denki-v1:course-motion","true");
+assert(BK.apply(stale,stalePlan).stale);assert.equal(stale.getItem("denki-v1:completed"),JSON.stringify(oldComplete));
+const fail=memStorage(Object.fromEntries(Object.entries(snap.raw).filter(([k,v])=>v!==null).map(([k,v])=>["denki-v1:"+k,v])),2);
+const failPlan=BK.plan(BK.snapshot(fail),incoming),failResult=BK.apply(fail,failPlan);
+assert(!failResult.ok);assert(failResult.rollback);assert.equal(fail.getItem("denki-v1:completed"),JSON.stringify(oldComplete));assert.equal(fail.getItem("denki-v1:albums"),JSON.stringify([circuitRecord]));assert.equal(fail.getItem("denki-v1:encyclopedia"),null);
+function rejects(fn){let rejected=false;try{fn()}catch{rejected=true}assert(rejected,"invalid data must be rejected")}
+rejects(()=>BK.parse("{"));
+rejects(()=>BK.parse(JSON.stringify({...incoming,appId:"other"})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,schemaVersion:2})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{bad:{}}})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{albums:[{...circuitRecord,parts:[{...circuitRecord.parts[0],id:'b" onclick="bad'}]}]}})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{albums:[{...circuitRecord,wires:[["b:a","unknown:b"]]}]}})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{albums:[{...circuitRecord,parts:[{...circuitRecord.parts[0],value:"x"}]}]}})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{inventions:{schemaVersion:1,designs:{"streetlight":{design:{rules:{light:{op:"x",value:999}},pattern:"lamp"},savedAt:""}}}}})));
+rejects(()=>BK.snapshot(memStorage({"denki-v1:completed":"not-json"})));
+const full=memStorage({"denki-v1:albums":JSON.stringify(Array.from({length:80},(_,i)=>({...circuitRecord,name:"作品"+i})))});
+rejects(()=>BK.plan(BK.snapshot(full),{...incoming,records:{albums:[{...circuitRecord,name:"new"}]}}));
+assert.equal(JSON.parse(full.getItem("denki-v1:albums")).length,80);
+const legacy=memStorage({"denki-v1:albums":JSON.stringify([circuitRecord]),"denki-v1:completed":JSON.stringify(oldComplete)});
+assert.equal(BK.summarize(BK.snapshot(legacy).data).albums,1);
+A.backupPage();assert(fake.innerHTML.includes('id="backup-file"'));
+A.home();assert(fake.innerHTML.includes('data-action="backup-page"'));
+const manifest=JSON.parse(read("manifest.webmanifest"));
+assert.equal(manifest.start_url,"./");assert.equal(manifest.scope,"./");assert.equal(manifest.icons.length,2);
+const html=read("index.html"),sw=read("sw.js");
+for(const path of ["style.css","circuit.js","lessons.js","experiments.js","learning-nav.js","comparison-lab.js","electricity-book.js","invention-lab.js","backup.js","app.js","pwa.js"]){
+ assert(html.includes("./"+path+"?v=0.6.1"),path+" version");
+ assert(sw.includes('"./'+path+'?v=0.6.1"'),path+" precache");
+}
+assert(!sw.includes("skipWaiting("));assert(sw.includes('url.origin!==scope.origin'));assert(sw.includes('key.startsWith(prefix)'));
+console.log("OK: backup validation, legacy and duplicate merge, conflicts, stale plans, rollback, capacity and precache manifest");
+
+const guarded=memStorage({"denki-v1:completed":JSON.stringify(oldComplete),"denki-v1:albums":"broken-json"});
+const guard=BK.createGuard(()=>guarded);
+assert.equal(guard.read("completed",{} )["3-1"].memo,"old");
+assert.equal(guard.read("albums",[]).length,0);
+assert.equal(guard.issues().albums,"invalid");
+assert.equal(guard.write("albums",[]),false);
+assert.equal(guarded.getItem("denki-v1:albums"),"broken-json");
+guarded.setItem("denki-v1:completed",JSON.stringify({"3-2":true}));
+assert.equal(guard.write("completed",oldComplete),false);
+assert.equal(guard.issues().completed,"conflict");
+assert.equal(JSON.parse(guarded.getItem("denki-v1:completed"))["3-2"],true);
+const recovery=BK.rawRecovery(guarded,"2026-12-09");
+assert.equal(recovery.raw.albums,"broken-json");
+assert.equal(recovery.kind,"raw-recovery-not-importable");
+rejects(()=>BK.parse(JSON.stringify(recovery)));
+const okStore=memStorage(),okGuard=BK.createGuard(()=>okStore);
+assert.equal(okGuard.read("completed",{} )["3-1"],undefined);
+assert(okGuard.write("completed",oldComplete));assert(okGuard.write("completed",{"3-1":true}));
+assert.equal(JSON.parse(okStore.getItem("denki-v1:completed"))["3-1"],true);
+assert.equal(okGuard.write("completed",{"bad":true}),false);
+assert.equal(JSON.parse(okStore.getItem("denki-v1:completed"))["3-1"],true);
+const fullRecords=Array.from({length:80},(_,i)=>({...circuitRecord,name:"作品"+i}));
+A.setAlbumsForTest(fullRecords);const oldAlbumRaw=stored.get("denki-v1:albums");A.save();
+assert.equal(stored.get("denki-v1:albums"),oldAlbumRaw);
+assert(toast.innerHTML.includes("80"));
+assert.equal(fullRecords.length,80);
+console.log("OK: corrupt local data preservation, stale-tab guard, explicit capacity stop, recovery export");
