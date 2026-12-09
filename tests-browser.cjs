@@ -19,7 +19,7 @@ const server=http.createServer((req,res)=>{
 const action=(p,name,target)=>p.locator('[data-action="'+name+'"]'+(target===undefined?"":'[data-target="'+target+'"]')).first();
 const click=async(p,name,target)=>{await action(p,name,target).click()};
 async function waitVisible(p,selector){await p.locator(selector).first().waitFor({state:"visible"})}
-async function noOverflow(p,label){const v=await p.evaluate(()=>({viewport:window.innerWidth,document:document.documentElement.scrollWidth}));assert(v.document<=v.viewport+2,label+" page overflows: "+JSON.stringify(v))}
+async function noOverflow(p,label){const v=await p.evaluate(()=>({viewport:window.innerWidth,document:document.documentElement.scrollWidth}));assert(v.document<=v.viewport+2,label+" page overflows: "+JSON.stringify(v));const fills=await p.locator(".dv-chart .dv-axis,.dv-chart .dv-gridline").evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).fill));assert(fills.every(v=>v==="none"),label+" graph axes must not fill")}
 async function setRange(p,selector,value){await p.locator(selector).evaluate((el,v)=>{el.value=String(v);el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));},value)}
 async function storage(p,key){return p.evaluate(k=>JSON.parse(localStorage.getItem("denki-v1:"+k)||"null"),key)}
 async function main(){
@@ -112,7 +112,7 @@ async function main(){
     counts.courses++;
     for(const lesson of lessons){
      await page.locator('.mission-list [data-lesson="'+lesson+'"]').first().click();await waitVisible(page,"#workspace");await noOverflow(page,"mission "+lesson+" "+width);counts.images+=await checkArt("mission "+lesson);
-     if(width===1280)await capture("mission-"+lesson,"#workspace");
+     if(width===1280)await capture("mission-"+lesson,"#workspace");const ops=page.locator(".program-operator button");if(await ops.count()){assert.equal(await ops.count(),2);await ops.nth(0).click();assert.equal(await ops.nth(0).getAttribute("aria-pressed"),"true");await ops.nth(1).click();assert.equal(await ops.nth(1).getAttribute("aria-pressed"),"true")}
      const controls=page.locator("#workspace input[data-lab]");if(await controls.count()){const first=controls.first();const max=await first.getAttribute("max");await setRange(page,"#workspace input[data-lab]",Number(max)).catch(async()=>{await first.evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input",{bubbles:true}))})});await checkArt("mission changed "+lesson);await noOverflow(page,"changed mission "+lesson)}
      counts.missions++;await click(page,"back");await waitVisible(page,".mission-list");
     }

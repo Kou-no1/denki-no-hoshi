@@ -4,7 +4,7 @@ const DenkiVisual=(function visualFactory(){
  const courseIds=["g3","g4","g5","g6","code","mid","high","free"],names=["豆電球と乾電池","乾電池とモーター","電磁石","発電・蓄電","micro:bit","電流・電圧の計器","交流・電磁気","回路の部品"],crops={},courseNames={};
  courseIds.forEach((id,i)=>{crops[id]=[i%4*443.5,Math.floor(i/4)*443.5,443.5,443.5];courseNames[id]=names[i]});
  Object.assign(crops,{battery:[48,270,359,129],bulb:[202,38,219,237],wire:[4,142,190,245],switch:[1455,651,207,172],motor:[627,50,252,339],coil:[906,108,403,154],generator:[1460,4,310,270],solar:[1332,202,216,201],capacitor:[1552,257,100,159],led:[1646,247,123,172],resistor:[532,708,311,147],microbit:[9,467,418,344]});
- Object.assign(crops,{"feature-book":[1331,477,443,375],"feature-compare":[0,53,443,384],"feature-invent":[0,456,443,420]});
+ Object.assign(crops,{"feature-book":[1331,482,443,332.25],"feature-compare":[0,56,443,332.25],"feature-invent":[0,480,443,332.25]});
  const bookCrops={battery:"battery",bulb:"bulb",wire:"wire",switch:"switch",motor:"motor",coil:"coil",electromagnet:"g5",generator:"generator",solar:"solar",capacitor:"capacitor",led:"led",resistor:"resistor",microbit:"microbit"};
  const concept={materials:["金属","通しやすい","樹脂・ガラス","通しにくい"],"cell-wiring":["直列","起電力が加わる","並列","同じ極同士"],compass:["磁針","N・S","磁界","向きを知る"],ammeter:["A","電流","直列","通り道に入れる"],voltmeter:["V","電圧","並列","両端につなぐ"],galvanometer:["0","電流なし","＋ / −","向きの違い"],induction:["磁束の変化","原因","誘導起電力","結果"],ohm:["V = IR","抵抗一定","I = V ÷ R","電流を求める"],power:["P = VI","電力（W）","E = Pt","電力量（J）"],ac:["DC","向きが一定","AC","向きが交替"],"light-sensor":["明るさ","入力","基準と比較","LED出力"],"temperature-sensor":["温度","入力","基準と比較","注意表示"],"sound-sensor":["音","入力","基準と比較","合図"],"button-loop":["ボタン","入力","条件・反復","出力"]};
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]),pc=(n,d)=>Number((n/d*100).toFixed(5))+"%";
@@ -21,7 +21,23 @@ const DenkiVisual=(function visualFactory(){
  }
  function featureArt(id){return photo(id==="book"?"feature-book":id==="compare"?"feature-compare":"feature-invent",id==="book"?"電気の道具":id==="compare"?"回路をくらべる":"プログラミング","dv-feature-art")}
  function conceptArt(values,id){return `<span class="dv-concept" data-visual-kind="concept" data-visual-id="${esc(id)}"><span class="dv-concept-cell"><strong>${esc(values[0])}</strong><small>${esc(values[1])}</small></span><span class="dv-concept-arrow" aria-hidden="true">·</span><span class="dv-concept-cell"><strong>${esc(values[2])}</strong><small>${esc(values[3])}</small></span></span>`}
- function bookArt(item){return bookCrops[item.id]?photo(bookCrops[item.id],item.name,"dv-book-art"):conceptArt(concept[item.id]||[item.name,"しくみ","実験","確かめる"],item.id)}
+ function meterDiagram(id){
+ const voltage=id==="voltmeter";
+ const wires=voltage?'M32 65H92M145 65H268V138H166M134 138H32V65M68 65V105H99M137 105H180V65':'M32 65H92M145 65H179M215 65H268V138H166M134 138H32V65';
+ return `<svg viewBox="0 0 300 178" role="img" aria-label="${voltage?"抵抗器の両端に電圧計を並列につなぐ":"電流計を抵抗器と直列につなぐ"}" class="dv-meter-graph"><g stroke="#416877" stroke-width="2.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${wires}"/><rect x="92" y="55" width="53" height="20" rx="2"/><path d="M134 138H146M154 138H166M146 121V155M154 128V148"/>${voltage?'<circle cx="118" cy="105" r="19" fill="#fffdf8"/><circle cx="68" cy="65" r="2.4" fill="#416877"/><circle cx="180" cy="65" r="2.4" fill="#416877"/>':'<circle cx="197" cy="65" r="18" fill="#fffdf8"/>'}</g><g fill="#254c5c" font-size="13" font-family="system-ui,sans-serif" text-anchor="middle"><text x="119" y="45">抵抗器</text><text x="${voltage?118:197}" y="${voltage?110:70}" font-size="20" font-weight="700">${voltage?"V":"A"}</text><text x="139" y="113" font-size="11">+</text><text x="162" y="122" font-size="11">−</text><text x="150" y="172">${voltage?"電圧計は並列":"電流計は直列"}</text></g></svg>`;
+}
+ function bookArt(item){
+ const id=item.id;
+ if(id==="ohm"||id==="ac"||id==="cell-wiring"||id==="ammeter"||id==="voltmeter"){
+  let inner;
+  if(id==="ohm")inner=chart("mid",1);
+  else if(id==="ac")inner=chart("high",1);
+  else if(id==="cell-wiring")inner=`<span class="dv-book-pair"><span><strong>直列</strong>${ComparisonLab.diagram("cell-connection",0)}</span><span><strong>並列</strong>${ComparisonLab.diagram("cell-connection",1)}</span></span>`;
+  else inner=meterDiagram(id);
+  return `<span class="dv-book-technical" data-visual-kind="technical" data-visual-id="${esc(id)}">${inner}</span>`;
+ }
+ return bookCrops[id]?photo(bookCrops[id],item.name,"dv-book-art"):conceptArt(concept[id]||[item.name,"しくみ","実験","確かめる"],id);
+}
  function bookCaption(item){return bookCrops[item.id]?"器具の外観イメージ（生成イラスト・配線指示ではありません）":"働き・関係を表す学習図（実物の断面ではありません）"}
  const tasks={streetlight:["明るさ","暗いとき","ライト","点灯"],temperature:["温度","高いとき","注意","表示"],"sound-indicator":["音","大きいとき","合図","表示"],"button-signal":["ボタン","押したとき","合図","表示"],"eco-light":["暗さ ＋ 利用中","AND","ライト","点灯"]};
  function taskArt(id){return conceptArt(tasks[id]||tasks.streetlight,id)}
@@ -48,7 +64,7 @@ const DenkiVisual=(function visualFactory(){
   const d=demos[id];if(!d)return null;const i=Number.isInteger(selection)&&selection>=0&&selection<d.choices.length?selection:0;
   if(id==="g3"||id==="free"||id==="g4"){
    const scene=id==="g4"?(i===2?"cell-connection":"cell-count"):"switch",choice=id==="g4"?(i===2?1:i):i,z=ComparisonLab.measure(scene,choice);
-   return {i,art:ComparisonLab.diagram(scene,choice,true,z),metrics:metric("電流",fmt(z.current,3)," A")+metric("豆電球の電力",fmt(z.power,3)," W"),observation:z.current<1e-6?"電気の通り道が切れているよ。":id==="g4"?"同じ豆電球の電流・電力を比べよう。":"閉じた回路になって電流が流れるよ。"};
+   return {i,art:ComparisonLab.diagram(scene,choice,true,z),metrics:metric("電流",fmt(z.current,3)," A")+metric("豆電球の電力",fmt(z.power,3)," W"),observation:z.current<1e-6?"電気の通り道が切れているよ。":id==="g4"?"同じ豆電球の電流・電力を比べよう。2個同士ならつなぎ方だけを変えられるよ。":"閉じた回路になって電流が流れるよ。"};
   }
   if(id==="mid"){const v=[1,3,6][i];return {i,art:chart("mid",i),metrics:metric("抵抗",10," Ω")+metric("電圧",v," V")+metric("電流",fmt(v/10)," A"),observation:"電圧を増やすと電流も同じ割合で増えるよ。"}}
   if(id==="high"){const f=[1,2,3][i],z=Experiments.ac.calc({f,v:5});return {i,art:chart("high",i),metrics:metric("周波数",f," Hz")+metric("最大電圧",5," V")+metric("実効値",fmt(z.value)," V"),observation:"1秒の範囲で山と谷を数えてみよう。"}}
