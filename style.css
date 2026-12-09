@@ -563,3 +563,22 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-flow-nav button:disabled{opacity:.5;cursor:default}
 @media(max-width:480px){.ea-flow.ea-flow-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.ea-step{min-height:80px;padding:10px}.ea-flow-current{padding:12px}}
 @media print{.ea-flow-nav,.ea-flow-current .ea-links{display:none!important}}
+
+
+/* High-resolution observation viewer: keep pan inside its own viewport. */
+.eb-image-viewer{min-width:0;max-width:100%;width:100%}
+.eb-image-viewport{width:100%;aspect-ratio:var(--book-view-ratio);overflow:hidden;min-width:0;border:1px solid #b9cdd0;border-radius:10px;background:#eaf1f2;box-sizing:border-box}
+.eb-image-viewport[data-zoom]:not([data-zoom="1"]){overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
+.eb-image-viewport>.dv-dedicated{width:100%;max-width:none!important;height:auto;aspect-ratio:var(--book-image-ratio);border:0;border-radius:0;margin:0!important;flex-shrink:0}
+.eb-image-viewport:focus-visible{outline:3px solid #286278;outline-offset:2px}
+.eb-viewer-controls{display:none;gap:8px;margin-top:12px}
+.eb-image-figure.dv-ready .eb-viewer-controls{display:grid}
+.eb-zoom-options,.eb-pan-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.eb-viewer-controls button{min-width:0;min-height:46px;white-space:normal;overflow-wrap:anywhere;padding:7px}
+.eb-zoom-options button[aria-pressed=true]{background:#286278;color:white;border-color:#286278}
+.eb-pan-options button:disabled{opacity:.5;cursor:default}
+.eb-zoom-status{font-weight:700;text-align:center;margin:0;font-variant-numeric:tabular-nums;color:#254859}
+.eb-focus-options{display:flex;flex-wrap:wrap;gap:8px}
+.eb-viewer-controls p{margin:0;line-height:1.6}
+@media(max-width:480px){.eb-zoom-options,.eb-pan-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.eb-viewer-controls{display:none!important}.eb-image-viewport{overflow:hidden!important;height:auto!important}.eb-image-viewport>.dv-dedicated{width:100%!important}}
