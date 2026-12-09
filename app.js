@@ -691,7 +691,7 @@ function backupCancel(){
   const before=capturePolarityMotion();
   const panel=node.querySelector(".circuit-sidebar"),scroll=panel?.scrollTop||0;
   const openLists=[...panel?.querySelectorAll("details[open]")??[]].map(d=>d.classList.contains("part-list")?"part-list":"wire-list");
-  node.innerHTML=annotate(lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML());
+  node.innerHTML=annotate(lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML());DenkiVisual.hydrate(node);
   const next=node.querySelector(".circuit-sidebar");
   if(next){
    for(const name of openLists){const el=next.querySelector("."+name);if(el)el.open=true}
@@ -742,9 +742,9 @@ function backupCancel(){
   }return false;
  }
  function graph(g){
-  const pts=g.points, xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(0,...ys),maxY=Math.max(.0001,...ys),X=x=>48+(x-minX)/(maxX-minX||1)*308,Y=y=>168-(y-minY)/(maxY-minY||1)*140;
-  return `<div class="graph-panel"><h3>${g.label}</h3><svg class="graph" viewBox="0 0 380 209"><path d="M48 18V168H356" class="axis"/>${[0,.25,.5,.75,1].map(t=>`<path d="M48 ${Y(minY+(maxY-minY)*t)}H356" stroke="#cbd5d7" stroke-dasharray="3 4"/><text x="41" y="${Y(minY+(maxY-minY)*t)+4}" text-anchor="end">${num(minY+(maxY-minY)*t,2)}</text>`).join("")}<path d="${pts.map(([x,y],i)=>`${i?"L":"M"}${X(x)} ${Y(y)}`).join(" ")}" stroke="#287a99" stroke-width="2.5" fill="none"/><text x="7" y="11">${esc(kana(g.y))}</text><text x="356" y="202" text-anchor="end">${esc(kana(g.x))}</text><text x="48" y="184">${num(minX)}</text><text x="356" y="184" text-anchor="end">${num(maxX)}</text></svg></div>`;
- }
+ const pts=g.points,xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(0,...ys),maxY=Math.max(.0001,...ys),X=x=>60+(x-minX)/(maxX-minX||1)*440,Y=y=>224-(y-minY)/(maxY-minY||1)*192;
+ return `<div class="graph-panel dv-full-graph"><h3>${esc(g.label)}</h3><svg class="graph dv-chart" viewBox="0 0 530 270" role="img" aria-label="${esc(g.label+"："+g.x+" と "+g.y)}"><rect x="60" y="32" width="440" height="192" rx="4" fill="#fff"/>${[0,.25,.5,.75,1].map(t=>{const y=minY+(maxY-minY)*t,x=minX+(maxX-minX)*t;return `<path d="M60 ${Y(y)}H500M${X(x)} 32V224" class="dv-gridline"/><text x="49" y="${Y(y)+5}" text-anchor="end">${num(y,3)}</text><text x="${X(x)}" y="245" text-anchor="middle">${num(x,2)}</text>`}).join("")}<path d="M60 32V224H500M60 ${Y(0)}H500" class="dv-axis"/><path d="${pts.map(([x,y],i)=>`${i?"L":"M"}${X(x)} ${Y(y)}`).join(" ")}" class="dv-plot"/><text x="10" y="18">${esc(kana(g.y))}</text><text x="500" y="263" text-anchor="end">${esc(kana(g.x))}</text></svg></div>`;
+}
  function labArt(kind,z,clipCount){
   const s=labState,ratio=Math.max(0,Math.min(1,z.ratio??0));let body="";
   if(kind==="coil"||kind==="transformer"){
@@ -765,7 +765,7 @@ function backupCancel(){
  }
  function labResult(ex,z){
   const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
-  return `${labArt(ex.kind,z,clipCount)}<div class="readout"><span>${esc(z.label)}</span><strong>${typeof z.value==="number"?num(z.value,4):esc(z.value)} <small>${esc(z.unit)}</small></strong>${z.extra?`<p>${esc(z.extra)}</p>`:""}${clipCount===null?"":`<p>${attachedIronLabel(clipCount)}</p>`}</div>${z.bars?`<div class="bars">${z.bars.map(([k,v])=>`<div><span>${k} ${num(v)}秒</span><i style="width:${v/Math.max(...z.bars.map(b=>b[1]))*100}%"></i></div>`).join("")}</div>`:""}${z.graph?graph(z.graph):""}`}
+  return `${DenkiVisual.labVisual(lesson.experiment,labState,z,labArt(ex.kind,z,clipCount))}<div class="readout"><span>${esc(z.label)}</span><strong>${typeof z.value==="number"?num(z.value,4):esc(z.value)} <small>${esc(z.unit)}</small></strong>${z.extra?`<p>${esc(z.extra)}</p>`:""}${clipCount===null?"":`<p>${attachedIronLabel(clipCount)}</p>`}</div>${z.bars?`<div class="bars">${z.bars.map(([k,v])=>`<div><span>${k} ${num(v)}秒</span><i style="width:${v/Math.max(...z.bars.map(b=>b[1]))*100}%"></i></div>`).join("")}</div>`:""}${z.graph?graph(z.graph):""}`}
  function comparisonHTML(){
   const ex=Experiments[lesson.experiment],last=observations.slice(-2),r=LearningNav.compare(ex.controls,last[0],last[1]);
   if(r.kind==="missing")return '<p class="compare-tip">条件Aと条件Bを記録すると、変えた条件を確認できるよ。</p>';
@@ -938,7 +938,7 @@ function backupCancel(){
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
   const t=e.target;if(t.id==="iv-note"||t.id==="iv-prediction"){inventText(t.id==="iv-note"?"note":"prediction",t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
-  if(t.dataset.lab){labState[t.dataset.lab]=+t.value;const ex=Experiments[lesson.experiment],c=ex.controls.find(c=>c.key===t.dataset.lab);$("#out-"+c.key).innerHTML=rubyText((c.key==="mode"?(+t.value?"放電":"充電"):t.value)+" "+c.unit);$("#lab-result").innerHTML=annotate(labResult(ex,ex.calc(labState)));return}
+  if(t.dataset.lab){labState[t.dataset.lab]=+t.value;const ex=Experiments[lesson.experiment],c=ex.controls.find(c=>c.key===t.dataset.lab);$("#out-"+c.key).innerHTML=rubyText((c.key==="mode"?(+t.value?"放電":"充電"):t.value)+" "+c.unit);$("#lab-result").innerHTML=annotate(labResult(ex,ex.calc(labState)));DenkiVisual.hydrate($("#lab-result"));return}
   if(["sensor","threshold","delay"].includes(t.id)){progState[t.id]=+t.value;updateProgram();return}
   if(t.id==="coil-turns"){
    const p=parts.find(p=>p.id===selected&&p.type==="coil");

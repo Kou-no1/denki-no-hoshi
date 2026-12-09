@@ -403,3 +403,6 @@ for(const item of EB.items){const a=DV.bookArt(item);assert(a.includes('data-vis
 for(const t of IL.tasks)assert(DV.taskArt(t.id).includes('data-visual-id="'+t.id+'"'));
 assert(sw.includes('"./assets/course-illustrations.png?v=0.7.0"'));
 console.log("OK: explicit image crops, all 8 interactive course demos, 27 topic visuals, five invention concepts");
+
+for(const l of D.lessons.filter(l=>l.kind==="lab")){const ex=E[l.experiment],s=Object.fromEntries(ex.controls.map(c=>[c.key,c.start]));const h=DV.labVisual(l.experiment,s,ex.calc(s),"");assert(h.includes("dv-lab-"),l.id+" lab visual");A.begin(l);assert(fake.innerHTML.includes("dv-lab-"))}
+console.log("OK: all 17 lab visual panels");

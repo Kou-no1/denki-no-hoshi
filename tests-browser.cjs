@@ -75,6 +75,62 @@ async function main(){
   await context.setOffline(true);await page.reload();await waitVisible(page,".grade-entry");await click(page,"book-open","all");await click(page,"book-topic","battery");await waitVisible(page,"#book-quiz");await noOverflow(page,"offline book");
   await context.setOffline(false);await openHome();
   assert.deepEqual(errors,[],"browser JavaScript errors");assert.deepEqual(badLocal,[],"missing local assets");
+
+  // Audit actual decoded and painted images, not merely the presence of CSS classes.
+  const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
+  async function checkArt(label){
+   await page.waitForFunction(()=>Array.from(document.querySelectorAll("img[data-dv-image]")).every(img=>img.complete&&img.naturalWidth===1774&&img.naturalHeight===887&&img.classList.contains("dv-loaded")),{},{timeout:10000});
+   const result=await page.evaluate(()=>Array.from(document.querySelectorAll("img[data-dv-image]")).map(img=>{
+    const frame=img.closest(".dv-art"),r=frame.getBoundingClientRect(),i=img.getBoundingClientRect(),cs=getComputedStyle(img);
+    return {id:frame.dataset.visualId,w:r.width,h:r.height,ok:r.width>=24&&r.height>=24&&i.left<=r.left+2&&i.top<=r.top+2&&i.right>=r.right-2&&i.bottom>=r.bottom-2&&Number(cs.opacity)===1&&getComputedStyle(frame).overflow==="hidden"}
+   }));
+   assert(result.every(x=>x.ok),label+" failed image bounds "+JSON.stringify(result.filter(x=>!x.ok)));
+   return result.length;
+  }
+  async function painted(locator,label){
+   const shot=await locator.screenshot({type:"png",animations:"disabled"});
+   const metrics=await page.evaluate(async data=>{const image=new Image();image.src="data:image/png;base64,"+data;await image.decode();const c=document.createElement("canvas");c.width=c.height=64;const ctx=c.getContext("2d");ctx.drawImage(image,0,0,64,64);const a=ctx.getImageData(0,0,64,64).data;let sum=0,sum2=0;const colors=new Set();for(let i=0;i<a.length;i+=4){const v=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];sum+=v;sum2+=v*v;colors.add((a[i]>>4)+","+(a[i+1]>>4)+","+(a[i+2]>>4))}const n=a.length/4;return {deviation:Math.sqrt(Math.max(0,sum2/n-(sum/n)**2)),colors:colors.size}},shot.toString("base64"));
+   assert(metrics.deviation>8&&metrics.colors>=12,label+" appears blank: "+JSON.stringify(metrics));
+  }
+  async function capture(name,selector){
+   const f=path.join(out,name+".png");
+   if(selector)await page.locator(selector).first().screenshot({path:f,animations:"disabled"});
+   else await page.screenshot({path:f,animations:"disabled",fullPage:true});
+  }
+  const courses=["g3","g4","g5","g6","code","mid","high"],counts={courses:0,missions:0,topics:0,comparisons:0,inventions:0,images:0};
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});await openHome();counts.images+=await checkArt("home "+width);
+   if(width===1280){const cardImages=page.locator(".extra-learning-entries .dv-art");assert.equal(await cardImages.count(),3);for(let i=0;i<3;i++)await painted(cardImages.nth(i),"home feature "+i)}
+   await capture("home-"+width);
+   for(const id of courses){
+    await openHome();await page.locator('.grade-entry[data-course="'+id+'"]').click();
+    await waitVisible(page,"#visual-demo");await noOverflow(page,"course "+id+" "+width);counts.images+=await checkArt("course "+id);
+    const options=page.locator('#visual-demo [data-action="visual-demo-step"]');const n=await options.count();assert(n>=2);
+    for(let i=0;i<n;i++){await click(page,"visual-demo-step",id+":"+i);assert.equal(await page.locator('#visual-demo [data-target="'+id+':'+i+'"]').getAttribute("aria-pressed"),"true");await checkArt("demo "+id)}
+    const lessons=await page.locator(".mission-list [data-lesson]").evaluateAll(nodes=>nodes.map(x=>x.dataset.lesson));
+    await capture("course-"+id+"-"+width,"#visual-demo");if(id==="mid"&&width===1280){await capture("mid-feature-cards",".extra-learning-entries");const jpg=await page.locator(".extra-learning-entries").screenshot({type:"jpeg",quality:45,animations:"disabled"});console.log("VISUAL_CARD_PREVIEW:"+jpg.toString("base64"));const graph=await page.locator("#visual-demo").screenshot({type:"jpeg",quality:45,animations:"disabled"});console.log("VISUAL_GRAPH_PREVIEW:"+graph.toString("base64"))}
+    counts.courses++;
+    for(const lesson of lessons){
+     await page.locator('.mission-list [data-lesson="'+lesson+'"]').first().click();await waitVisible(page,"#workspace");await noOverflow(page,"mission "+lesson+" "+width);counts.images+=await checkArt("mission "+lesson);
+     if(width===1280)await capture("mission-"+lesson,"#workspace");
+     const controls=page.locator("#workspace input[data-lab]");if(await controls.count()){const first=controls.first();const max=await first.getAttribute("max");await setRange(page,"#workspace input[data-lab]",Number(max)).catch(async()=>{await first.evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input",{bubbles:true}))})});await checkArt("mission changed "+lesson);await noOverflow(page,"changed mission "+lesson)}
+     counts.missions++;await click(page,"back");await waitVisible(page,".mission-list");
+    }
+   }
+   await openHome();await click(page,"free");await waitVisible(page,"#visual-demo");await click(page,"visual-demo-step","free:1");await noOverflow(page,"free "+width);
+   await openHome();await click(page,"book-open","all");await waitVisible(page,".eb-grid");counts.images+=await checkArt("book list "+width);await noOverflow(page,"book list "+width);
+   const topics=await page.locator(".eb-card").evaluateAll(nodes=>nodes.map(x=>x.dataset.target));assert.equal(topics.length,27);
+   await capture("book-list-"+width);
+   for(const id of topics){await click(page,"book-topic",id);await waitVisible(page,"#book-quiz");await noOverflow(page,"book "+id+" "+width);counts.images+=await checkArt("book "+id);assert.equal(await page.locator(".eb-feature-visual [data-visual-kind]").count(),1);if(width===1280)await capture("book-"+id,".eb-feature");counts.topics++;await click(page,"book-back")}
+   await openHome();await click(page,"compare-open");
+   const comparisons=await page.locator(".cl-topics [data-target]").evaluateAll(nodes=>nodes.map(x=>x.dataset.target));assert.equal(comparisons.length,5);
+   for(const id of comparisons){await click(page,"compare-open",id);await click(page,"compare-predict","skip");await click(page,"compare-measure");await waitVisible(page,"#compare-result");await noOverflow(page,"compare "+id+" "+width);if(width===1280)await capture("compare-"+id,".cl-pair");counts.comparisons++}
+   await openHome();await click(page,"invent-list");await capture("inventions-"+width);
+   const inventions=await page.locator(".iv-task").evaluateAll(nodes=>nodes.map(x=>x.dataset.target));assert.equal(inventions.length,5);
+   for(const id of inventions){await click(page,"invent-open",id);await waitVisible(page,"#invent-workspace");await noOverflow(page,"invention "+id+" "+width);if(width===1280)await capture("invent-"+id,"#iv-preview");counts.inventions++;await click(page,"invent-list")}
+  }
+  assert.equal(counts.courses,14);assert.equal(counts.missions,78);assert.equal(counts.topics,54);assert.equal(counts.comparisons,10);assert.equal(counts.inventions,10);
+  fs.writeFileSync(path.join(out,"coverage.json"),JSON.stringify(counts,null,2));console.log("VISUAL COVERAGE "+JSON.stringify(counts));assert.deepEqual(errors,[],"browser JS errors after visual audit");assert.deepEqual(badLocal,[],"missing local assets after visual audit");
   await context.close();console.log("OK: browser 6 viewport widths, circuit, encyclopedia, comparison, invention, download/restore and offline");
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 }
