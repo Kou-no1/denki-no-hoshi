@@ -468,7 +468,7 @@ assert.equal(new Set(bookPaths).size,bookPaths.length,"duplicate image paths");
 assert.equal(new Set(DV.reviewedBookAssets.map(x=>x.id+":"+x.kind)).size,bookPaths.length,"one active reviewed image per topic and kind");
 let totalBookBytes=0;
 for(const a of DV.reviewedBookAssets){
- assert(DV.validBookAsset(a)&&EB.get(a.id),a.path);
+ assert(DV.validBookAsset(a)&&(EB.get(a.id)||EB.getAppliance(a.id)),a.path);
  const b=fs.readFileSync(path.join(__dirname,a.path));assert.equal(b.length,a.bytes,a.path+" byte size");
  assert.equal(require("node:crypto").createHash("sha256").update(b).digest("hex"),a.sha256,a.path+" content checksum");
  assert(b.length>=30&&b.toString("ascii",0,4)==="RIFF"&&b.toString("ascii",8,12)==="WEBP",a.path+" WebP format");
@@ -476,3 +476,33 @@ for(const a of DV.reviewedBookAssets){
 }
 assert(totalBookBytes<=20_000_000,"book image offline budget");
 console.log("OK: all 27 observation cards, approved asset validation, local binary and cache parity");
+
+
+// Supplementary appliance atlas: do not change existing 27 mastery IDs or storage.
+assert.equal(EB.appliances.length,6);assert.equal(EB.items.length,27);
+assert.equal(new Set(EB.appliances.map(x=>x.id)).size,6);
+assert(EB.applianceList().includes("電化製品のしくみ図鑑"));
+const applianceStoredBefore=JSON.stringify([...stored.entries()]);
+A.action("appliance-open");
+for(const x of EB.appliances){
+ assert(!EB.get(x.id)&&EB.getAppliance(x.id)===x,x.id);
+ assert(x.id.startsWith("appliance-")&&x.scope&&x.energy&&x.flow.length>=3&&x.parts.length===5,x.id);
+ assert(x.topics.every(id=>EB.get(id))&&x.lessons.every(id=>D.lessons.some(l=>l.id===id)),x.id+" links");
+ assert(x.source[1].startsWith("https://"),x.id+" source");
+ assert.equal(x.q[1].length,3);assert(x.q[2]>=0&&x.q[2]<3);
+ assert(EB.applianceList().includes('data-target="'+x.id+'"'));
+ A.action("appliance-topic",x.id);
+ assert(fake.innerHTML.includes('data-appliance-id="'+x.id+'"'));
+ assert(fake.innerHTML.includes('id="appliance-quiz"')&&fake.innerHTML.includes('ea-flow'));
+ assert.equal((fake.innerHTML.match(/class="eb-observation-card ea-part"/g)||[]).length,5);
+ for(const id of x.topics)assert(fake.innerHTML.includes('data-action="book-topic" data-target="'+id+'"'),id);
+ for(const id of x.lessons)assert(fake.innerHTML.includes('data-lesson="'+id+'"'),id);
+ assert(EB.applianceQuiz(x.id,x.q[2]).includes("正解！"));
+ assert(EB.applianceQuiz(x.id,(x.q[2]+1)%3).includes("もう一度"));
+ assert(!EB.applianceQuiz(x.id,99).includes('id="appliance-feedback"'));
+ A.action("appliance-open");
+}
+assert.equal(JSON.stringify([...stored.entries()]),applianceStoredBefore,"no appliance storage changes");
+assert.equal(EB.getAppliance("unknown"),null);
+assert.equal(EB.applianceDetail("unknown",()=>null),"");
+console.log("OK: six appliance topics, thirty component cards, quiz, existing lesson links and no storage migration");
