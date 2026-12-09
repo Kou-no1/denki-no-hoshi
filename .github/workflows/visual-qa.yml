@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: python3 tools/test-validate-book-review.py
+      - run: python3 tools/test-validate-region-review.py
       - run: node tests.cjs
       - run: node tests-pwa.cjs
       - run: npm install --no-save --no-package-lock playwright@1.51.1
