@@ -480,8 +480,8 @@ console.log("OK: all 27 observation cards, approved asset validation, local bina
 
 
 // Supplementary appliance atlas: do not change existing 27 mastery IDs or storage.
-assert.equal(EB.appliances.length,6);assert.equal(EB.items.length,27);
-assert.equal(new Set(EB.appliances.map(x=>x.id)).size,6);
+assert.equal(EB.appliances.length,12);assert.equal(EB.items.length,27);
+assert.equal(new Set(EB.appliances.map(x=>x.id)).size,12);
 assert(EB.applianceList().includes("電化製品のしくみ図鑑"));
 const applianceStoredBefore=JSON.stringify([...stored.entries()]);
 A.action("appliance-open");
@@ -506,7 +506,7 @@ for(const x of EB.appliances){
 assert.equal(JSON.stringify([...stored.entries()]),applianceStoredBefore,"no appliance storage changes");
 assert.equal(EB.getAppliance("unknown"),null);
 assert.equal(EB.applianceDetail("unknown",()=>null),"");
-console.log("OK: six appliance topics, thirty component cards, quiz, existing lesson links and no storage migration");
+console.log("OK: twelve appliance topics, sixty component cards, quiz, existing lesson links and no storage migration");
 
 
 // Appliance flow navigation: all stages map to valid component cards.
@@ -553,3 +553,14 @@ for(const patch of [{id:"unknown"},{review:"approved"},{creator:"other"},{kind:"
 for(const patch of [{review:"approved"},{schemaVersion:2},{entries:[]},{entries:[draftEntry,draftEntry]}])assert.throws(()=>DV.parseDraftPack({...draftPack,...patch},draftLookup));
 assert(DV.draftPreviewPanel().includes("data-draft-file"));
 console.log("OK: local draft package validation and isolation from published assets");
+
+// Second-wave appliance topics, per-pack cap, and preservation of the first wave.
+assert.deepEqual(Array.from(EB.appliances.slice(0,6),x=>x.id),["appliance-fan","appliance-dryer","appliance-vacuum","appliance-fridge","appliance-rice-cooker","appliance-washer"]);
+const secondWaveIds=["appliance-microwave","appliance-aircon","appliance-tv","appliance-kettle","appliance-led-lamp","appliance-ev"];
+assert.deepEqual(Array.from(EB.appliances.slice(6),x=>x.id),secondWaveIds);
+const secondWaveDraft={...draftPack,entries:secondWaveIds.map(id=>({...draftEntry,id}))};
+assert.equal(DV.parseDraftPack(secondWaveDraft,draftLookup).length,6);
+assert.throws(()=>DV.parseDraftPack({...secondWaveDraft,entries:[...secondWaveDraft.entries,draftEntry]},draftLookup));
+assert(EB.applianceList().includes("第2弾：熱・光・移動の技術"));
+assert(EB.applianceFlow("appliance-aircon",3).includes("循環をもう一度"));
+console.log("OK: second appliance series and six-image per-pack limit");
