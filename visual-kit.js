@@ -64,22 +64,59 @@ const DenkiVisual=(function visualFactory(){
   const d=demos[id];if(!d)return null;const i=Number.isInteger(selection)&&selection>=0&&selection<d.choices.length?selection:0;
   if(id==="g3"||id==="free"||id==="g4"){
    const scene=id==="g4"?(i===2?"cell-connection":"cell-count"):"switch",choice=id==="g4"?(i===2?1:i):i,z=ComparisonLab.measure(scene,choice);
-   return {i,art:ComparisonLab.diagram(scene,choice,true,z),metrics:metric("電流",fmt(z.current,3)," A")+metric("豆電球の電力",fmt(z.power,3)," W"),observation:z.current<1e-6?"電気の通り道が切れているよ。":id==="g4"?["電池1個のときの値を基準に、2個の直列・並列とくらべよう。","同じ電池2個を直列につなぐと起電力が加わるよ。並列ともくらべよう。","同じ電池2個を並列につなぐと起電力は1個分。直列と電流・電力をくらべよう。"][i]:"閉じた回路になって電流が流れるよ。"};
+   return {i,comparisonValue:id==="g4"?z.power:z.current,art:ComparisonLab.diagram(scene,choice,true,z),metrics:metric("電流",fmt(z.current,3)," A")+metric("豆電球の電力",fmt(z.power,3)," W"),observation:z.current<1e-6?"電気の通り道が切れているよ。":id==="g4"?["電池1個のときの値を基準に、2個の直列・並列とくらべよう。","同じ電池2個を直列につなぐと起電力が加わるよ。並列ともくらべよう。","同じ電池2個を並列につなぐと起電力は1個分。直列と電流・電力をくらべよう。"][i]:"閉じた回路になって電流が流れるよ。"};
   }
-  if(id==="mid"){const v=[1,3,6][i];return {i,art:chart("mid",i),metrics:metric("抵抗",10," Ω")+metric("電圧",v," V")+metric("電流",fmt(v/10)," A"),observation:"電圧を増やすと電流も同じ割合で増えるよ。"}}
-  if(id==="high"){const f=[1,2,3][i],z=Experiments.ac.calc({f,v:5});return {i,art:chart("high",i),metrics:metric("周波数",f," Hz")+metric("最大電圧",5," V")+metric("実効値",fmt(z.value)," V"),observation:"1秒の範囲で山と谷を数えてみよう。"}}
-  if(id==="g5"||id==="g6"){const x=id==="g5"?[40,120,200][i]:[60,120,180][i],z=id==="g5"?Experiments.coil.calc({n:x}):Experiments.generator.calc({rpm:x}),max=id==="g5"?100:3;return {i,art:`<div class="dv-real-demo"><div>${photo(id==="g5"?"g5":"generator",courseNames[id])}<p class="tiny">器具の外観イメージ（固定画像）</p></div><div class="dv-real-measure"><span>${esc(z.label)}</span><strong>${fmt(z.value)} <small>${esc(z.unit)}</small></strong><div class="dv-scale" role="img" aria-label="${esc(z.label)} ${fmt(z.value)} ${esc(z.unit)}"><span style="width:${100*z.value/max}%"></span></div><div class="dv-scale-label"><span>0</span><span>${max} ${esc(z.unit)}</span></div></div></div>`,metrics:metric(id==="g5"?"巻き数":"回す速さ",x,id==="g5"?" 回":" 回/分")+metric(z.label,fmt(z.value)," "+z.unit),observation:id==="g5"?"巻き数が多いほど、磁力の目安が大きくなるよ。":"回す速さが2倍になると、このモデルの電圧も2倍になるよ。"}}
+  if(id==="mid"){const v=[1,3,6][i];return {i,comparisonValue:v/10,art:chart("mid",i),metrics:metric("抵抗",10," Ω")+metric("電圧",v," V")+metric("電流",fmt(v/10)," A"),observation:"電圧を増やすと電流も同じ割合で増えるよ。"}}
+  if(id==="high"){const f=[1,2,3][i],z=Experiments.ac.calc({f,v:5});return {i,comparisonValue:f,art:chart("high",i),metrics:metric("周波数",f," Hz")+metric("最大電圧",5," V")+metric("実効値",fmt(z.value)," V"),observation:"1秒の範囲で山と谷を数えてみよう。"}}
+  if(id==="g5"||id==="g6"){const x=id==="g5"?[40,120,200][i]:[60,120,180][i],z=id==="g5"?Experiments.coil.calc({n:x}):Experiments.generator.calc({rpm:x}),max=id==="g5"?100:3;return {i,comparisonValue:z.value,art:`<div class="dv-real-demo"><div>${photo(id==="g5"?"g5":"generator",courseNames[id])}<p class="tiny">器具の外観イメージ（固定画像）</p></div><div class="dv-real-measure"><span>${esc(z.label)}</span><strong>${fmt(z.value)} <small>${esc(z.unit)}</small></strong><div class="dv-scale" role="img" aria-label="${esc(z.label)} ${fmt(z.value)} ${esc(z.unit)}"><span style="width:${100*z.value/max}%"></span></div><div class="dv-scale-label"><span>0</span><span>${max} ${esc(z.unit)}</span></div></div></div>`,metrics:metric(id==="g5"?"巻き数":"回す速さ",x,id==="g5"?" 回":" 回/分")+metric(z.label,fmt(z.value)," "+z.unit),observation:id==="g5"?"巻き数が多いほど、磁力の目安が大きくなるよ。":"回す速さが2倍になると、このモデルの電圧も2倍になるよ。"}}
   const value=[20,100,200][i],on=value<100;
-  return {i,art:`<div class="dv-control-demo"><div>${photo("microbit","micro:bit")}<p>器具イメージ</p></div><div class="dv-led-display"><span>仮想LED表示</span><span class="dv-led-grid">${Array.from({length:25},()=>`<i class="${on?"lit":""}"></i>`).join("")}</span><strong>${on?"点灯":"消灯"}</strong></div></div>`,metrics:metric("明るさ",value)+metric("条件","100より小さい")+metric("結果",on?"点灯":"消灯"),observation:on?"暗さの条件が成り立つので点灯。":"暗さの条件が成り立たないので消灯。"};
+  return {i,comparisonValue:on?1:0,art:`<div class="dv-control-demo"><div>${photo("microbit","micro:bit")}<p>器具イメージ</p></div><div class="dv-led-display"><span>仮想LED表示</span><span class="dv-led-grid">${Array.from({length:25},()=>`<i class="${on?"lit":""}"></i>`).join("")}</span><strong>${on?"点灯":"消灯"}</strong></div></div>`,metrics:metric("明るさ",value)+metric("条件","100より小さい")+metric("結果",on?"点灯":"消灯"),observation:on?"暗さの条件が成り立つので点灯。":"暗さの条件が成り立たないので消灯。"};
  }
  function demoLinks(id,i){
   if(id==="g4")return [{id:["3-1","4-1","4-2"][i],label:["小3の復習：豆電球を光らせる","乾電池の直列つなぎを作る","乾電池の並列つなぎを作る"][i]}];
   if(id==="high")return [{id:"m-9",label:"中学の復習：交流の波形を調べる"},{id:"h-5",label:"高校の発展：RLC交流回路を調べる"}];
   return [{id:demos[id].lesson,label:"自分で実験する"}];
  }
- function demo(id,selection=0){
+
+ // Optional guided inquiry. Results use the same model as the ordinary mini-lab.
+ const inquiries={
+  g3:{a:0,b:1,quantity:"電流の大きさ",fixed:"同じ乾電池・豆電球",reason:"スイッチを閉じると電気の通り道が一つの輪になるよ。",prompt:"スイッチのはたらきを「電気の通り道」という言葉を使って説明しよう。"},
+  g4:{a:1,b:2,quantity:"豆電球の電力（明るさの目安）",fixed:"同じ乾電池2個・同じ豆電球",reason:"同方向の直列では起電力が加わる。並列では起電力は1個分で、このモデルでは豆電球の電力も直列より小さい。",prompt:"電池の数を2個のままにしたのはなぜかな？"},
+  g5:{a:0,b:1,quantity:"磁力の目安",fixed:"電流0.5 A・同じ形のモデル",reason:"同じ電流なら巻き数を増やすと、この相対モデルでは磁力の目安も大きくなる。",prompt:"巻き数のはたらきを調べるとき、電流を変えないのはなぜかな？"},
+  g6:{a:0,b:1,quantity:"発生する電圧",fixed:"同じ発電機・無負荷のモデル",reason:"このモデルでは回転数が2倍になると無負荷電圧も2倍になる。",prompt:"回す速さと電圧の関係を、AとBの数値を使って説明しよう。"},
+  code:{a:0,b:1,quantity:"LEDの表示",fixed:"点灯の条件（明るさ100より小さい）",reason:"100ちょうどは100より小さくない。条件が成り立たないのでLEDは消灯する。",prompt:"「100より小さい」と「100以下」の違いを説明しよう。"},
+  mid:{a:0,b:1,quantity:"抵抗器に流れる電流",fixed:"抵抗10 Ω",reason:"抵抗が一定なら I=V/R。電圧を3倍にすると電流も3倍になる。",prompt:"測定した電流が何倍になったか、式と数値で説明しよう。"},
+  high:{a:0,b:2,quantity:"1秒間の周期の回数",fixed:"最大電圧5 V・観察時間1秒",reason:"周波数は1秒あたりの周期の回数。最大電圧を一定にしても波の数は増える。",prompt:"周波数と最大電圧は、それぞれグラフのどこに表れる？"},
+  free:{a:0,b:1,quantity:"電流の大きさ",fixed:"同じ乾電池・豆電球",reason:"通り道が途中で開いていると流れず、閉じた回路にすると流れる。",prompt:"自由実験室で、豆電球が光る回路と光らない回路を作って比べよう。"}
+ };
+ function inquiryChoices(id){return id==="code"?[["on","点灯する"],["off","消灯する"]]:[["more","大きくなる"],["same","変わらない"],["less","小さくなる"]]}
+ function inquiryState(id,raw){
+  if(!Object.prototype.hasOwnProperty.call(inquiries,id))return null;
+  const prediction=inquiryChoices(id).some(([k])=>k===raw?.prediction)?raw.prediction:null;
+  return {prediction,revealed:raw?.revealed===true};
+ }
+ function inquiryResult(id){
+  if(!Object.prototype.hasOwnProperty.call(inquiries,id))return null;
+  const q=inquiries[id],a=model(id,q.a),b=model(id,q.b);
+  const delta=b.comparisonValue-a.comparisonValue;
+  return {a,b,answer:id==="code"?(b.comparisonValue?"on":"off"):(Math.abs(delta)<1e-9?"same":delta>0?"more":"less")};
+ }
+ function inquiryStep(id,raw,action,value){
+  const s=inquiryState(id,raw);if(!s)return null;
+  if(action==="reset")return inquiryState(id,null);
+  if(action==="reveal")return {...s,revealed:true};
+  if(action==="predict"&&!s.revealed&&inquiryChoices(id).some(([k])=>k===value))return {...s,prediction:value};
+  return s;
+ }
+ function inquiryHTML(id,raw){
+  const s=inquiryState(id,raw);if(!s)return "";
+  const q=inquiries[id],d=demos[id],options=inquiryChoices(id);
+  const labels=Object.fromEntries(options),result=s.revealed?inquiryResult(id):null;
+  return `<section id="mini-inquiry" class="dv-inquiry" aria-labelledby="mini-inquiry-title"><header><p class="eyebrow">PREDICT / COMPARE / EXPLAIN</p><h3 id="mini-inquiry-title">予想して、くらべて、考えよう</h3><p>ミニ実験で確かめるチャレンジ。結果を見てからふり返ってもいいよ。</p></header><div class="dv-inquiry-conditions"><div><small>条件A</small><strong>${esc(d.choices[q.a])}</strong></div><div><small>条件B</small><strong>${esc(d.choices[q.b])}</strong></div></div><p class="dv-inquiry-fixed"><strong>同じにする条件：</strong>${esc(q.fixed)}</p><p><strong>1. 予想：</strong>${esc(q.quantity)}は、AからBへ変えるとどうなる？</p><div class="dv-inquiry-options" role="group" aria-label="結果の予想">${options.map(([k,label])=>`<button class="secondary" data-action="mini-inquiry-predict" data-target="${id}:${k}" aria-pressed="${s.prediction===k}" ${s.revealed?"disabled":""}>${esc(label)}</button>`).join("")}</div>${!s.revealed?`<button class="primary dv-inquiry-reveal" data-action="mini-inquiry-reveal" data-target="${id}">${s.prediction?"2. 結果をくらべる":"予想をとばして結果を見る"} →</button>`:`<section class="dv-inquiry-result" aria-labelledby="mini-inquiry-result-title"><h4 id="mini-inquiry-result-title" tabindex="-1">2. 結果をくらべる</h4><div class="dv-inquiry-results"><div><strong>A：${esc(d.choices[q.a])}</strong><div class="dv-metrics">${result.a.metrics}</div></div><div><strong>B：${esc(d.choices[q.b])}</strong><div class="dv-metrics">${result.b.metrics}</div></div></div><p class="dv-inquiry-feedback" role="status">${s.prediction===null?"結果を確認しよう。":s.prediction===result.answer?"予想と結果が一致したね。":"予想と違っても、結果をもとに考えれば大丈夫。"} <strong>結果：${esc(labels[result.answer])}</strong></p><p>${esc(q.reason)}</p><h4>3. 自分の言葉で説明しよう</h4><p>${esc(q.prompt)}</p><button class="secondary" data-action="mini-inquiry-reset" data-target="${id}">もう一度予想する</button></section>`}<p class="tiny">このチャレンジの予想・結果は画面内だけで保持し、学習記録には加えません。</p></section>`;
+ }
+ function demo(id,selection=0,inquiry=null){
   const d=demos[id],m=model(id,selection);if(!d||!m)return "";
-  return `<section class="dv-demo lab-demo" id="visual-demo" data-demo-id="${id}" aria-labelledby="lab-demo-title"><div class="dv-demo-head"><p class="eyebrow">さわってわかる / MINI LAB</p><h2 id="lab-demo-title">${d.title}</h2><p>条件を選んで、結果がどう変わるか確かめよう。</p></div><div class="dv-demo-options" role="group" aria-label="実験条件">${d.choices.map((v,i)=>`<button data-action="visual-demo-step" data-target="${id}:${i}" aria-pressed="${m.i===i}">${esc(v)}</button>`).join("")}</div><div class="dv-demo-content"><div class="dv-demo-visual">${m.art}</div><div class="dv-demo-info"><div class="dv-metrics">${m.metrics}</div><p class="dv-observation" role="status">${esc(m.observation)}</p><p class="tiny">${esc(d.note)}</p>${demoLinks(id,m.i).map(link=>`<button class="secondary" data-lesson="${esc(link.id)}">${esc(link.label)} →</button>`).join("")}</div></div></section>`;
+  return `<section class="dv-demo lab-demo" id="visual-demo" data-demo-id="${id}" aria-labelledby="lab-demo-title"><div class="dv-demo-head"><p class="eyebrow">さわってわかる / MINI LAB</p><h2 id="lab-demo-title">${d.title}</h2><p>条件を選んで、結果がどう変わるか確かめよう。</p></div><div class="dv-demo-options" role="group" aria-label="実験条件">${d.choices.map((v,i)=>`<button data-action="visual-demo-step" data-target="${id}:${i}" aria-pressed="${m.i===i}">${esc(v)}</button>`).join("")}</div><div class="dv-demo-content"><div class="dv-demo-visual">${m.art}</div><div class="dv-demo-info"><div class="dv-metrics">${m.metrics}</div><p class="dv-observation" role="status">${esc(m.observation)}</p><p class="tiny">${esc(d.note)}</p>${demoLinks(id,m.i).map(link=>`<button class="secondary" data-lesson="${esc(link.id)}">${esc(link.label)} →</button>`).join("")}</div></div>${inquiryHTML(id,inquiry)}</section>`;
  }
  function labVisual(id,s,z,legacy){
  const n=v=>Number(v.toFixed(3)),ratio=Math.max(0,Math.min(1,z.ratio??0));
@@ -103,6 +140,6 @@ const DenkiVisual=(function visualFactory(){
  if(!content&&!art)return `<div class="dv-lab-caption"><strong>${esc(captions[id]||"条件を変えて調べる")}</strong><p>次のグラフの変化に注目しよう。</p></div>`;
  return `<section class="dv-lab-panel"><h3>${esc(captions[id]||"条件を変えて調べる")}</h3><div class="dv-lab-media ${art&&content?"has-photo":""}">${art?`<div class="dv-lab-photo">${photo(art,courseNames[art]||"実験器具")}<p class="tiny">器具の外観イメージ・配線図ではありません</p></div>`:""}${content?`<div class="dv-lab-model">${content}<p class="tiny">画面内のモデル・模式図</p></div>`:""}</div></section>`;
 }
- return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual};
+ return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
 })();
 if(typeof module!=="undefined")module.exports=DenkiVisual;
