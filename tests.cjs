@@ -7,8 +7,8 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
-vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,testApp};",ctx);
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 const p=(id,type,value)=>({id,type,value});
@@ -83,3 +83,22 @@ A.setBoard(polarity.parts,polarity.reversed);
 assert(compassAngle(A.boardHTML())<0);
 assert(A.boardGoal());
 console.log("OK: switched coil current, reversed poles and compass response");
+
+const N=require("./learning-nav.js"),n=N.create(D.lessons);
+const all=N.order.flatMap(id=>n.ids(id));
+assert.equal(all.length,39);assert.equal(new Set(all).size,39);
+assert.equal(all.slice().sort().join(","),D.lessons.map(l=>l.id).sort().join(","));
+assert.equal(n.recommend("g3",{}),"3-1");
+assert.equal(n.recommend("g3",{"3-1":true}),"3-2");
+assert.equal(n.recommend("g3",Object.fromEntries(n.ids("g3").map(k=>[k,true]))),null);
+assert.equal(n.normalize({course:"missing",last:"x"}).course,null);
+assert.equal(n.normalize({course:"g5",last:"5-1"}).last,"5-1");
+assert.equal(n.after("3-2",{"3-1":true,"3-2":true}),"3-3");
+for(const c of N.order){A.coursePage(c);for(const id of n.ids(c))assert(fake.innerHTML.includes('data-lesson="'+id+'"'),id+" accessible");}
+A.home();assert(fake.innerHTML.includes('data-action="free"'));assert(fake.innerHTML.includes('data-action="browse-courses"'));assert(fake.innerHTML.includes('data-action="nav-clear"'));
+const controls=[{key:"x"},{key:"y"}],rec=(x,y)=>({state:{x,y},result:"1"});
+assert.equal(N.compare(controls,rec(1,2),rec(2,2)).kind,"controlled");
+assert.equal(N.compare(controls,rec(1,2),rec(1,2)).kind,"same");
+assert.equal(N.compare(controls,rec(1,2),rec(2,3)).kind,"multiple");
+assert.equal(N.compare(controls,null,rec(1,2)).kind,"missing");
+console.log("OK: curriculum coverage, navigation and controlled comparison");

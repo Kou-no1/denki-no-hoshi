@@ -288,3 +288,24 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 }
 .polarity-board .magnetic-object.is-attached {animation:none}
 @media print {.polarity-controls {display:none}}
+
+/* v0.2 — curriculum-first navigation */
+.home-hero{padding:clamp(14px,2.5vw,28px);grid-template-columns:minmax(0,1fr) minmax(100px,180px);gap:12px}
+.home-hero h1{font-size:clamp(30px,5vw,48px);margin:4px 0}.home-hero .lead{margin:4px 0;font-size:clamp(16px,2vw,20px)}
+.home-hero .hero-art{max-height:130px;max-width:100%;justify-self:end}.home-hero p:not(.eyebrow){margin:4px 0}
+.learning-nav{margin:18px 0 26px;padding:clamp(12px,2.4vw,24px);background:#fffdf8;border:1px solid #b9cdd0;border-radius:16px}
+.nav-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.nav-heading h2{margin:4px 0;font-size:clamp(22px,4vw,30px)}.nav-heading p{margin:0 0 10px}
+.grade-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grade-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;gap:3px 6px;padding:10px 12px;min-height:72px;background:#edf5f5;border:2px solid #7196a1;border-radius:12px;line-height:1.45;overflow-wrap:anywhere}
+.grade-entry .grade-label{grid-column:1/-1;font-size:13px;color:#365968;font-weight:700}.grade-entry strong{font-size:16px}.grade-entry:hover,.grade-entry.is-selected{border-color:#22596d;background:#d6e9ed}.grade-entry.is-selected{box-shadow:inset 0 0 0 1px #22596d}
+.nav-note{font-size:13px;color:#425e6a;margin:12px 0}.nav-actions{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:10px}
+.nav-recommend,.nav-alt{min-height:72px;width:100%;display:grid;gap:3px;text-align:left;border:2px solid #27566a;border-radius:12px;padding:12px 14px;line-height:1.55;overflow-wrap:anywhere}
+.nav-recommend{background:#27566a;color:#fff}.nav-recommend:hover{background:#1f4353}.nav-recommend strong,.nav-alt strong{font-size:18px}.nav-recommend small{color:#d7ebef;font-weight:700}.nav-recommend>span,.nav-alt>span{font-size:14px}
+.nav-alt{background:#fff;border-color:#8aa4ad;color:#263f4c}.nav-alt:hover{background:#eaf3f4}.nav-last,.nav-clear{min-height:48px;margin-top:10px;white-space:normal}
+.course-next{margin:12px 0}.learning-unit{margin:16px 0;padding:14px;border:1px solid #b9cdd0;border-radius:12px;background:#fffdf8}.learning-unit h3{margin:0 0 5px;color:#28566a}.learning-unit p{margin:0 0 12px;font-size:15px}
+.compare-tip,.compare-result{background:#eaf2f2;color:#263f4c;padding:10px 12px;border-left:4px solid #42788a;border-radius:4px}.real-world{margin:20px 0;padding:12px;border:1px solid #b9cdd0;border-radius:10px}.real-world summary{cursor:pointer;font-weight:700;min-height:48px}
+.learning-nav button:focus-visible,.course-next button:focus-visible{outline:3px solid #b16b00;outline-offset:3px}
+@media(max-width:700px){.grade-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nav-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.nav-recommend{grid-column:1/-1}.home-hero{grid-template-columns:1fr}.home-hero .hero-art{display:none}.home-hero .eyebrow{font-size:10px}.learning-unit{padding:10px}}
+@media(max-width:375px){.learning-nav{padding:10px}.grade-entry{padding:8px}.nav-actions{grid-template-columns:1fr}.nav-alt{min-height:56px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{.learning-nav,.course-next{display:none}}

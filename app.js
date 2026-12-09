@@ -1,6 +1,7 @@
 /* Application UI */
 (function main(){
  const {lessons,courses}=Curriculum, specs=Circuit.specs;
+ const learning=LearningNav.create(lessons);
  const CoursePreview = (function coursePreviewTools(){
  const info={
   g3:{i:0,learn:"回路をつないで、豆電球が光るしくみを調べよう。",demo:"スイッチを閉じると豆電球が光り、開くと消えるよ。"},
@@ -83,6 +84,8 @@
  const clone=x=>JSON.parse(JSON.stringify(x));
  const read=(k,d)=>{try{return JSON.parse(localStorage.getItem("denki-v1:"+k))??d}catch{return d}};
  const write=(k,v)=>{try{localStorage.setItem("denki-v1:"+k,JSON.stringify(v));return true}catch{return false}};
+ let navigation=learning.normalize(read("learning-nav",{}));
+ function saveNavigation(patch){navigation=learning.normalize({...navigation,...patch});write("learning-nav",navigation)}
  let courseMotion=read("course-motion",!(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches));
  const motionLabel=()=>courseMotion?'<span aria-hidden="true">Ⅱ</span> 一時停止':'<span aria-hidden="true">▶</span> 再生';
  const motionButton=()=>`<button class="secondary motion-toggle" data-action="course-motion" aria-controls="course-motion-stage">${motionLabel()}</button>`;
@@ -202,20 +205,45 @@
    <div id="course-motion-stage" class="course-mini lab-demo-diagram preview-${id} ${motionClass()}">${CoursePreview.mini(id)}</div>
   </section>`;
  }
+  function recommendedHTML(id,label,reason){
+  const l=learning.lesson(id);if(!l)return "";
+  return `<button class="nav-recommend" data-lesson="${esc(l.id)}"><small>${esc(label)}</small><strong>${esc(l.title)} →</strong><span>${esc(reason)}</span></button>`;
+ }
+ function learningNavigation(){
+  const chosen=navigation.course,g=LearningNav.groups[chosen],last=learning.lesson(navigation.last);
+  const lastUnfinished=last&&!completed[last.id]&&last.course===chosen;
+  const primary=lastUnfinished?last.id:learning.recommend(chosen||"g3",completed);
+  return `<section class="learning-nav" aria-labelledby="learning-nav-title"><div class="nav-heading"><div><p class="eyebrow">MY LEARNING MAP</p><h2 id="learning-nav-title">なんねんせい？</h2><p>いま学校で学んでいることをえらぼう。先取りや復習もできるよ。</p></div>${g?'<button class="secondary nav-clear" data-action="nav-clear">学年の選択を解除</button>':""}</div><div class="grade-grid">${LearningNav.order.map(id=>{const info=LearningNav.groups[id];return `<button data-course="${id}" class="grade-entry ${chosen===id?"is-selected":""}"><span class="grade-label">${esc(info.grade)}${chosen===id?" ・選択中":""}</span><strong>${esc(info.unit)}</strong><span aria-hidden="true">→</span></button>`}).join("")}</div><p class="nav-note">小3からの電気学習を中心に収録。小1・小2は豆電球の入門から体験できるよ。学校によって学ぶ時期や順番は違うよ。</p><div class="nav-actions">${primary?recommendedHTML(primary,lastUnfinished?"前回のミッションをもう一度":"おすすめの実験",lastUnfinished?"前に開いた実験からもう一度。条件は最初から。":g?"まだ完了していないミッションから始めよう。":"はじめてなら豆電球の実験から。"):g?`<button class="nav-recommend" data-course="${chosen}"><small>このコースは全ミッション完了</small><strong>もう一度学ぶ →</strong></button>`:""}<button class="nav-alt" data-action="free"><strong>自由に回路を作る →</strong><span>学年を選ばず実験</span></button><button class="nav-alt" data-action="browse-courses"><strong>絵から実験をえらぶ ↓</strong><span>何を学ぶか分からないときに</span></button></div>${last&&last.id!==primary?`<button class="secondary nav-last" data-lesson="${esc(last.id)}">前回：${esc(last.title)} をもう一度</button>`:""}</section>`;
+ }
+ function realWorldHTML(){
+  const tips={
+   g3:["乾電池、対応する豆電球とソケット、導線、先生が選んだ乾いた試料。","豆電球が光る・光らない条件を一つずつ変えて記録する。"],
+   g4:["同じ種類・同じ状態の乾電池、対応するモーター、学校指定の実験器具。","先生が用意した安全な回路で、電池の数・つなぎ方による変化を観察する。"],
+   g5:["学校用電磁石セット、方位磁針、クリップ、指定の乾電池。","通電は先生の指示に従い短時間。電流や巻き数の一方だけを変えてくらべる。"],
+   g6:["学校用手回し発電機・光電池、対応する蓄電器や電球。","先生の説明と器具の定格を確認してから発電・蓄電・利用の様子を観察する。"],
+   code:["micro:bitと対応USBケーブル、MakeCode、先生の許可。音の実験はV2。","仮想センサーで確かめた後、公式の手順で実機を観察する。"]
+  };
+  const tip=tips[course];if(!tip)return "";
+  return `<details class="real-world"><summary>実物でもたしかめたい人へ（先生・保護者と）</summary><p><strong>準備するもの：</strong>${tip[0]}</p><p><strong>観察のポイント：</strong>${tip[1]}</p><p class="notice">画面の数値は簡易モデルです。実物では必ず先生・保護者と器具の定格や説明書を確認し、短絡・家庭用電源への接続はしないでください。</p></details>`;
+ }
  function home(){
   resetNav();course=null;
   const done=lessons.filter(l=>completed[l.id]).length;
-  setPage(`<section class="hero"><div><p class="eyebrow">MANABITANE / SCIENCE LAB 01</p><h1>でんきの<span>ほし</span></h1><p class="lead">つなぐ。ためす。発見する。</p><p>豆電球から、micro:bit、そして高校物理まで。<br>自分の手で電気のひみつを見つけよう。</p><div class="progress"><span style="width:${done/lessons.length*100}%"></span></div><p class="tiny">研究記録　${done} / ${lessons.length} ミッション</p></div><svg class="hero-art" viewBox="0 0 290 220" aria-hidden="true"><g fill="none" stroke="#6999ac" stroke-width="3"><path d="M45 145V65H112M178 65H248V145H169M122 145H45"/><circle cx="145" cy="65" r="33" stroke="#fbd780"/><path d="m125 45 40 40m0-40-40 40"/></g><circle cx="145" cy="65" r="48" fill="#fbd780" opacity=".12"/><rect x="122" y="130" width="47" height="30" rx="5" fill="#ddb969"/><rect x="119" y="137" width="5" height="16" fill="#a5b9c5"/><text x="145" y="151" text-anchor="middle" fill="#233b4c" font-size="14" font-weight="bold">1.5V</text><g fill="#83d9d8"><circle cx="45" cy="105" r="5"/><circle cx="248" cy="107" r="5"/><circle cx="88" cy="65" r="5"/><circle cx="210" cy="65" r="5"/></g><text x="145" y="200" text-anchor="middle" font-size="13" fill="#a5c6d6">ELECTRICITY / DISCOVERY</text></svg></section>
-  <section class="section-head preview-section-head"><div><h2>研究室をえらぶ</h2><p>ミニ実験を見て、学びたいコースをえらぼう。</p></div>${motionButton()}</section><div id="course-motion-stage" class="courses course-preview-grid ${motionClass()}">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length,x=CoursePreview.info[c[0]];return `<button class="course course-with-preview" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-top"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span></span>${CoursePreview.preview(c[0])}<span class="course-copy"><strong class="course-title">${c[2]}</strong><span class="course-learn">${x.learn}</span></span><span class="course-meta"><span class="course-progress-text">${n}/${ls.length} 完了</span><span class="course-arrow">→</span></span></button>`}).join("")}<button class="course free course-with-preview" data-action="free"><span class="course-top"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span></span>${CoursePreview.preview("free")}<span class="course-copy"><strong class="course-title">自由実験室</strong><span class="course-learn">${CoursePreview.info.free.learn}</span></span><span class="course-meta"><span class="course-progress-text">実験をはじめる</span><span class="course-arrow">→</span></span></button></div>
+  setPage(`<section class="hero home-hero"><div><p class="eyebrow">MANABITANE / SCIENCE LAB 01</p><h1>でんきの<span>ほし</span></h1><p class="lead">つなぐ。ためす。発見する。</p><p>豆電球から、micro:bit、そして高校物理まで。<br>自分の手で電気のひみつを見つけよう。</p><div class="progress"><span style="width:${done/lessons.length*100}%"></span></div><p class="tiny">研究記録　${done} / ${lessons.length} ミッション</p></div><svg class="hero-art" viewBox="0 0 290 220" aria-hidden="true"><g fill="none" stroke="#6999ac" stroke-width="3"><path d="M45 145V65H112M178 65H248V145H169M122 145H45"/><circle cx="145" cy="65" r="33" stroke="#fbd780"/><path d="m125 45 40 40m0-40-40 40"/></g><circle cx="145" cy="65" r="48" fill="#fbd780" opacity=".12"/><rect x="122" y="130" width="47" height="30" rx="5" fill="#ddb969"/><rect x="119" y="137" width="5" height="16" fill="#a5b9c5"/><text x="145" y="151" text-anchor="middle" fill="#233b4c" font-size="14" font-weight="bold">1.5V</text><g fill="#83d9d8"><circle cx="45" cy="105" r="5"/><circle cx="248" cy="107" r="5"/><circle cx="88" cy="65" r="5"/><circle cx="210" cy="65" r="5"/></g><text x="145" y="200" text-anchor="middle" font-size="13" fill="#a5c6d6">ELECTRICITY / DISCOVERY</text></svg></section>
+  ${learningNavigation()}<section id="all-courses" tabindex="-1" class="section-head preview-section-head"><div><h2>絵とミニ実験から研究室をえらぶ</h2><p>ミニ実験を見て、学びたいコースをえらぼう。</p></div>${motionButton()}</section><div id="course-motion-stage" class="courses course-preview-grid ${motionClass()}">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length,x=CoursePreview.info[c[0]];return `<button class="course course-with-preview" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-top"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span></span>${CoursePreview.preview(c[0])}<span class="course-copy"><strong class="course-title">${c[2]}</strong><span class="course-learn">${x.learn}</span></span><span class="course-meta"><span class="course-progress-text">${n}/${ls.length} 完了</span><span class="course-arrow">→</span></span></button>`}).join("")}<button class="course free course-with-preview" data-action="free"><span class="course-top"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span></span>${CoursePreview.preview("free")}<span class="course-copy"><strong class="course-title">自由実験室</strong><span class="course-learn">${CoursePreview.info.free.learn}</span></span><span class="course-meta"><span class="course-progress-text">実験をはじめる</span><span class="course-arrow">→</span></span></button></div>
   <p class="preview-note">イラストは実験器具のイメージ、ミニ実験はしくみを表した模式図だよ。</p>
   <section class="lower"><button class="secondary" data-action="album">📒 発明アルバム（${albums.length}件）</button><a class="secondary" href="https://www.nhk.or.jp/school/" target="_blank" rel="noopener">NHK for School ↗</a><a class="secondary" href="https://microbit.org/ja/get-started/features/sensors/" target="_blank" rel="noopener">micro:bit センサー動画 ↗</a></section><p class="notice">画面内の低電圧回路は学習用モデルです。実物のショート、家庭用コンセントへの接続は絶対にしないでください。</p>`);
  }
  function coursePage(id){
-  resetNav();course=id;const c=courseInfo();
-  const tones=["amber","sky","mint","peach","rose","lilac"];
-  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${c[1]} / SCIENCE LAB</p><h1>${c[2]}</h1><p>${c[3]}</p></header>${labDemo(id)}<div class="mission-list">${lessons.filter(l=>l.course===id).map((l,i)=>`<button class="mission mission-card tone-${tones[i%tones.length]} ${completed[l.id]?"is-complete":""}" data-lesson="${l.id}"><div class="mission-card-top"><span class="number">${String(i+1).padStart(2,"0")}</span><span class="status" aria-label="${completed[l.id]?"完了":"未完了"}">${completed[l.id]?"✓ 完了":"→"}</span></div><div class="mission-card-copy"><strong>${l.title}</strong><small>${l.desc}</small></div><span class="mission-card-foot"><span>${l.kind==="board"?"回路を作る":l.kind==="lab"?"実験する":"プログラミング"}</span> <span aria-hidden="true">→</span></span></button>`).join("")}</div>`);
+  const g=LearningNav.groups[id];if(!g)return home();
+  resetNav();course=id;saveNavigation({course:id});
+  const ls=lessons.filter(l=>l.course===id),tones=["amber","sky","mint","peach","rose","lilac"],next=learning.recommend(id,completed);
+  const mission=(l,i)=>`<button class="mission mission-card tone-${tones[i%tones.length]} ${completed[l.id]?"is-complete":""}" data-lesson="${l.id}"><div class="mission-card-top"><span class="number">${String(i+1).padStart(2,"0")}</span><span class="status" aria-label="${completed[l.id]?"完了":"未完了"}">${completed[l.id]?"✓ 完了":"→"}</span></div><div class="mission-card-copy"><strong>${l.title}</strong><small>${l.desc}</small></div><span class="mission-card-foot"><span>${l.kind==="board"?"回路を作る":l.kind==="lab"?"実験する":"プログラミング"}</span> <span aria-hidden="true">→</span></span></button>`;
+  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${esc(g.grade)} / SCIENCE LAB</p><h1>${esc(g.unit)}</h1><p>${esc(g.goal)}</p><p class="tiny">${ls.filter(l=>completed[l.id]).length} / ${ls.length} ミッション完了 ・ ${g.source?"学校の単元に関連":"独自の発展コース"}</p></header><section class="course-next">${next?recommendedHTML(next,"まずはここから","まだ完了していないミッション。ほかの実験から始めても大丈夫。"):"<p>全ミッション完了！ もう一度ためす実験をえらぼう。</p>"}</section>${labDemo(id)}<h2>学ぶテーマをえらぶ</h2>${g.themes.map(u=>`<section class="learning-unit" id="${u[0]}"><h3>${esc(u[1])}</h3><p>${u[2].filter(k=>completed[k]).length}/${u[2].length} 完了</p><div class="mission-list">${u[2].map(k=>{const l=learning.lesson(k);return l?mission(l,ls.indexOf(l)):""}).join("")}</div></section>`).join("")}${g.source?`<p class="tiny">単元名の参照：<a href="${esc(g.source)}" target="_blank" rel="noopener noreferrer">文部科学省 学習指導要領解説 理科編</a>（平成29年告示、確認 ${LearningNav.checkedAt}）。実験順・発展内容は独自の学習案です。</p>`:"<p class='tiny'>独自の発展学習コースです。学校の履修範囲・順序を保証するものではありません。</p>"}`);
  }
  function begin(l){
+   if(!l)return home();
+   if(l.id!=="free")saveNavigation({course:l.course,last:l.id});
   stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;confirmWire=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
   if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires);if(["3-4","3-5"].includes(l.id))selected=parts.find(p=>p.type==="conductor")?.id??null}
   if(l.kind==="lab")labState=Object.fromEntries(Experiments[l.experiment].controls.map(c=>[c.key,c.start]));
@@ -229,7 +257,7 @@
  }
  function renderLesson(){
   const focus=document.activeElement?.dataset?.keep;
-  setPage(`<div class="lesson-nav"><button class="back" data-action="back">← ${course==="free"?"コース一覧":"ミッション一覧"}</button><span class="tiny">${courseInfo()?.[1]??"自由研究"}　${completed[lesson.id]?"✓ 完了":""}</span></div><header class="lesson-head"><p class="eyebrow">${lesson.id==="free"?"FREE EXPERIMENT":"MISSION "+lesson.id.toUpperCase()}</p><h1>${lesson.title}</h1><p>${lesson.desc}</p></header>${course==="free"?labDemo(course):""}<section id="workspace">${lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML()}</section>${footer()}<div class="actions print-actions"><button class="secondary" data-action="print">🖨 実験記録を印刷 / PDF</button></div>`);
+  setPage(`<div class="lesson-nav"><button class="back" data-action="back">← ${course==="free"?"コース一覧":"ミッション一覧"}</button><span class="tiny">${courseInfo()?.[1]??"自由研究"}　${completed[lesson.id]?"✓ 完了":""}</span></div><header class="lesson-head"><p class="eyebrow">${lesson.id==="free"?"FREE EXPERIMENT":"MISSION "+lesson.id.toUpperCase()}</p><h1>${lesson.title}</h1><p>${lesson.desc}</p></header>${course==="free"?labDemo(course):""}<section id="workspace">${lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML()}</section>${footer()}${realWorldHTML()}<div class="actions print-actions"><button class="secondary" data-action="print">🖨 実験記録を印刷 / PDF</button></div>`);
   if(focus)app.querySelector(`[data-keep="${focus}"]`)?.focus({preventScroll:true});
   if(lesson.kind==="program")updateProgram();
  }
@@ -597,12 +625,19 @@
  }
  function labHTML(){
   const ex=Experiments[lesson.experiment],z=ex.calc(labState);
-  return `<div class="experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p><div id="lab-result">${labResult(ex,z)}</div><div class="controls">${ex.controls.map(c=>`<label>${c.label}<output id="out-${c.key}">${c.key==="mode"?(labState[c.key]?"放電":"充電"):labState[c.key]} ${c.unit}</output><input type="range" data-lab="${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${labState[c.key]}"></label>`).join("")}</div><button class="secondary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button><div id="observations">${observationHTML()}</div></div><details open><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
+  return `<div class="experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p><div id="lab-result">${labResult(ex,z)}</div><p class="compare-tip">まず予想しよう：何を一つ変えると結果はどう変わるかな？ 条件を変える前と後で記録ボタンを押そう。</p><div class="controls">${ex.controls.map(c=>`<label>${c.label}<output id="out-${c.key}">${c.key==="mode"?(labState[c.key]?"放電":"充電"):labState[c.key]} ${c.unit}</output><input type="range" data-lab="${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${labState[c.key]}"></label>`).join("")}</div><button class="secondary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button><div id="observations">${observationHTML()}</div></div><details open><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
  }
  function labResult(ex,z){
   const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
   return `${labArt(ex.kind,z,clipCount)}<div class="readout"><span>${esc(z.label)}</span><strong>${typeof z.value==="number"?num(z.value,4):esc(z.value)} <small>${esc(z.unit)}</small></strong>${z.extra?`<p>${esc(z.extra)}</p>`:""}${clipCount===null?"":`<p>${attachedIronLabel(clipCount)}</p>`}</div>${z.bars?`<div class="bars">${z.bars.map(([k,v])=>`<div><span>${k} ${num(v)}秒</span><i style="width:${v/Math.max(...z.bars.map(b=>b[1]))*100}%"></i></div>`).join("")}</div>`:""}${z.graph?graph(z.graph):""}`}
- function observationHTML(){return observations.length?`<div class="table-scroll"><table><thead><tr>${Experiments[lesson.experiment].controls.map(c=>`<th>${esc(c.label)}</th>`).join("")}<th>結果</th></tr></thead><tbody>${observations.map(o=>`<tr>${Experiments[lesson.experiment].controls.map(c=>`<td>${esc(o.state[c.key])} ${c.unit}</td>`).join("")}<td>${esc(o.result)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="tiny">条件を変える前と後を記録して比べよう。</p>'}
+ function comparisonHTML(){
+  const ex=Experiments[lesson.experiment],last=observations.slice(-2),r=LearningNav.compare(ex.controls,last[0],last[1]);
+  if(r.kind==="missing")return '<p class="compare-tip">条件Aと条件Bを記録すると、変えた条件を確認できるよ。</p>';
+  const label=r.changed.map(c=>c.label).join("・");
+  const msg=r.kind==="controlled"?`変えた条件は「${label}」だけ。結果A：${last[0].result} → 結果B：${last[1].result}。どんな変化があったかな？`:r.kind==="same"?"2回とも同じ条件だよ。一つだけ条件を変えて記録しよう。":`変えた条件が複数（${label}）あるよ。一つずつ変えて、結果をくらべよう。`;
+  return `<p class="compare-result" role="status">${esc(msg)}</p>`;
+ }
+ function observationHTML(){return comparisonHTML()+(observations.length?`<div class="table-scroll"><table><thead><tr>${Experiments[lesson.experiment].controls.map(c=>`<th>${esc(c.label)}</th>`).join("")}<th>結果</th></tr></thead><tbody>${observations.map(o=>`<tr>${Experiments[lesson.experiment].controls.map(c=>`<td>${esc(o.state[c.key])} ${c.unit}</td>`).join("")}<td>${esc(o.result)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="tiny">条件を変える前と後を記録して比べよう。</p>')}
  const video={light:"https://microbit.org/ja/projects/make-it-code-it/nightlight/",temp:"https://microbit.org/ja/get-started/features/sensors/",sound:"https://microbit.org/ja/projects/make-it-code-it/clap-lights/",button:"https://microbit.org/ja/projects/make-it-code-it/",blink:"https://microbit.org/ja/projects/make-it-code-it/"};
  function config(){const p=lesson.program;return {light:["明るさ",0,255,"input.lightLevel()"],temp:["温度",0,50,"input.temperature()"],sound:["音の大きさ",0,255,"input.soundLevel()"],button:["ボタンA",0,1,"input.buttonIsPressed(Button.A)"],blink:["待ち時間",100,2000,""]}[p]}
  function programOn(value=progState.sensor){if(lesson.program==="blink")return progState.enabled&&(Date.now()-blinkStart)%(progState.delay*2)<progState.delay;if(lesson.program==="button")return progState.op===">"?value===1:value===0;return progState.op==="<"?value<progState.threshold:value>progState.threshold}
@@ -641,11 +676,13 @@
   resetNav();course=null;setPage(`${homeLink()}<header class="lesson-head"><h1>発明アルバム</h1><p>このブラウザに保存した回路</p></header>${albums.length?albums.map((a,i)=>`<div class="album-row"><span><b>${esc(a.name)}</b><small>${esc(a.date)}・${a.parts.length}部品</small></span><button class="secondary" data-album="${i}">開く</button><button class="danger" data-delete-album="${i}">削除</button></div>`).join(""):"<p>まだ回路がないよ。実験室で保存しよう。</p>"}`);
  }
  function save(){const name=prompt(rubyEnabled()?"かいろの なまえ":"回路の名前",lesson.title);if(!name?.trim())return;const a={name:name.trim().slice(0,60),date:new Date().toLocaleDateString("ja-JP"),parts:clone(parts),wires:clone(wires)};const next=[a,...albums].slice(0,80);if(write("albums",next)){albums=next;notify("発明アルバムに保存したよ！")}else notify("保存できません。ブラウザの保存設定を確認してください。")}
- function check(){const ok=lesson.kind==="board"?boardGoal():lesson.kind==="lab"?Experiments[lesson.experiment].goal(labState):programGoal();if(!ok)feedback="まだ実験の目標に届いていないよ。ヒントを見て条件を見直そう。";else if(quiz!==lesson.answer)feedback="実験は成功！ 理解チェックの答えも考えてみよう。";else {completed[lesson.id]={date:new Date().toISOString(),memo:pred??""};write("completed",completed);feedback="🎉 ミッションクリア！ 研究記録に追加したよ。"}refreshFooter()}
+ function check(){const ok=lesson.kind==="board"?boardGoal():lesson.kind==="lab"?Experiments[lesson.experiment].goal(labState):programGoal();if(!ok)feedback="まだ実験の目標に届いていないよ。ヒントを見て条件を見直そう。";else if(quiz!==lesson.answer)feedback="実験は成功！ 理解チェックの答えも考えてみよう。";else {completed[lesson.id]={date:new Date().toISOString(),memo:pred??""};const stored=write("completed",completed);feedback=stored?"🎉 ミッションクリア！ 研究記録に追加したよ。":"ミッションクリア！ このブラウザには保存できなかったよ。"}refreshFooter()}
  function refreshFooter(){const r=$(".reflection");if(r)r.outerHTML=annotate(footer())}
  function action(name,target=selected){
   switch(name){
-   case "print":window.print();break;case "video":{const v=embeddedVideos[lesson.program];const target=$("#video-container");if(v&&target)target.innerHTML=annotate(`<iframe title="${esc(v[1])}" src="https://www.youtube-nocookie.com/embed/${v[0]}?cc_load_policy=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px"></iframe><p class="tiny">再生できない場合は下の公式教材リンクから見よう。</p>`);break;}case "course-motion":{
+   case "nav-clear":saveNavigation({course:null});home();break;
+    case "browse-courses":{const target=$("#all-courses");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start"});break;}
+    case "print":window.print();break;case "video":{const v=embeddedVideos[lesson.program];const target=$("#video-container");if(v&&target)target.innerHTML=annotate(`<iframe title="${esc(v[1])}" src="https://www.youtube-nocookie.com/embed/${v[0]}?cc_load_policy=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px"></iframe><p class="tiny">再生できない場合は下の公式教材リンクから見よう。</p>`);break;}case "course-motion":{
     courseMotion=!courseMotion;
     write("course-motion",courseMotion);
     $("#course-motion-stage").classList.toggle("motion-paused",!courseMotion);
@@ -680,9 +717,9 @@
    }
    case "move":if(boardMode==="move"){cancelMove()}else if(startMove(selected)){updateWorkspace()}break;
    case "hint":hint=!hint;refreshFooter();break;case "check":check();break;
-   case "next":{const ls=lessons.filter(l=>l.course===course),next=ls[ls.findIndex(l=>l.id===lesson.id)+1];next?begin(next):coursePage(course);break}
+   case "next":{const next=learning.after(lesson.id,completed);next?begin(learning.lesson(next)):coursePage(course);break}
    case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();$("#observations").innerHTML=annotate(observationHTML());break}
-   case "clear-record":observations=[];$("#observations").innerHTML=annotate(observationHTML());break;
+   case "clear-record":if(observations.length&&!confirm("比較の記録を消しますか？"))break;observations=[];$("#observations").innerHTML=annotate(observationHTML());break;
    case "blink":progState.enabled=!progState.enabled;blinkStart=Date.now();stopBlink();if(progState.enabled)blinkTimer=setInterval(updateProgram,60);updateWorkspace();break;
    case "button-a":if(lesson.program==="button"){progState.sensor=progState.sensor?0:1;updateProgram()}break;
    case "copy-code":if(navigator.clipboard)navigator.clipboard.writeText(codeText()).then(()=>notify("コードをコピーしたよ！"),()=>notify("コード欄から手動でコピーしてね。"));else notify("コード欄から手動でコピーしてね。");break;
