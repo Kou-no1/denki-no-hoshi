@@ -1,7 +1,8 @@
 const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/strict"),path=require("node:path");
 const read=n=>fs.readFileSync(path.join(__dirname,n),"utf8");
 const fake={innerHTML:"",addEventListener(){},querySelectorAll(){return []},querySelector(){return null}};
-const ctx=vm.createContext({document:{querySelector:s=>s==="#app"?fake:null,activeElement:null},window:{scrollTo(){}},localStorage:{getItem(){return null},setItem(){}},console,Math,Date,setTimeout,clearTimeout,setInterval,clearInterval});
+const stored=new Map();let rejectWrites=false;
+const ctx=vm.createContext({document:{querySelector:s=>s==="#app"?fake:null,activeElement:null},window:{scrollTo(){}},localStorage:{getItem(k){return stored.has(k)?stored.get(k):null},setItem(k,v){if(rejectWrites)throw Error("storage blocked");stored.set(k,v)}},console,Math,Date,setTimeout,clearTimeout,setInterval,clearInterval});
 const polarityBoard=l=>{
  const parts=l.parts.map(p=>p.type==="switch"?{...p,closed:true}:p);
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
@@ -171,6 +172,8 @@ assert.equal(A.getCompareState().prediction,null);
 console.log("OK: comparison action routing, remeasurement and session restoration");
 
 const EB=ctx.data.ElectricityBook;
+stored.set("denki-v1:completed",JSON.stringify({legacy:true}));stored.set("denki-v1:albums",JSON.stringify([{name:"legacy circuit"}]));
+const oldKeys=[stored.get("denki-v1:completed"),stored.get("denki-v1:albums")];
 assert.equal(EB.items.length,27);
 assert.equal(new Set(EB.items.map(x=>x.id)).size,EB.items.length);
 const emptyBook=EB.normalize(null);
@@ -214,3 +217,16 @@ A.home();assert(fake.innerHTML.includes('data-action="book-open"'));
 A.coursePage("g6");assert(fake.innerHTML.includes('data-action="book-open" data-target="g6"'));
 assert.equal(Object.keys(A.getBook().bookProgress.mastered).length,EB.items.length);
 console.log("OK: encyclopedia topics, filters, all quiz choices, mastery storage schema and mission links");
+
+assert.equal(Object.keys(JSON.parse(stored.get("denki-v1:encyclopedia")).mastered).length,EB.items.length,"persisted topic count");
+assert.equal(stored.get("denki-v1:completed"),oldKeys[0],"legacy completed key");
+assert.equal(stored.get("denki-v1:albums"),oldKeys[1],"legacy albums key");
+assert(EB.status("battery",A.getBook().bookProgress).includes("正解済み"),"topic status");
+const shownText=()=>fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>/g,"").replace(/<rp>[\s\S]*?<\/rp>/g,"").replace(/<[^>]*>/g,"");
+rejectWrites=true;A.bookDetail("battery");A.action("book-answer","1");
+assert(shownText().includes("端末に記録を保存できませんでした"),"storage failure message");
+A.action("book-answer","0");
+assert(!shownText().includes("端末に記録を保存できませんでした"),"wrong answer no save message");
+rejectWrites=false;A.action("book-answer","1");
+assert(!shownText().includes("端末に記録を保存できませんでした"),"successful retry clears message");
+console.log("OK: encyclopedia key isolation, persistence and failed-storage feedback");

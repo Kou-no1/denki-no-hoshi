@@ -250,6 +250,11 @@ function bookList(grade=bookGrade,category=bookCategory){
  resetNav();course=null;bookGrade=ElectricityBook.validGrade(grade);bookCategory=ElectricityBook.validCategory(category);bookTopic=null;
  setPage(homeLink()+ElectricityBook.list(bookGrade,bookCategory,bookProgress,paletteArt));
 }
+function bookFilter(kind,target){
+ if(kind==="book-grade")bookList(target,bookCategory);else bookList(bookGrade,target);
+ const active=app.querySelector(`[data-action="${kind}"][aria-pressed="true"]`);
+ if(active)active.focus({preventScroll:true});
+}
 function bookDetail(id){
  const x=ElectricityBook.get(id);if(!x)return bookList();
  resetNav();course=null;bookTopic=id;
@@ -259,9 +264,9 @@ function bookAnswer(value){
  if(!bookTopic)return;
  const n=Number(value),r=ElectricityBook.record(bookProgress,bookTopic,n);
  if(!r.valid)return;
- bookAnswers[bookTopic]=n;bookProgress=r.progress;bookSaveFailed=r.correct&&!write("encyclopedia",bookProgress);
+ bookAnswers[bookTopic]=n;bookProgress=r.progress;if(r.correct)bookSaveFailed=!write("encyclopedia",bookProgress);
  const node=$("#book-quiz");
- if(node){node.innerHTML=annotate(ElectricityBook.quiz(bookTopic,n,bookSaveFailed));$("#book-feedback")?.focus({preventScroll:true});}
+ if(node){node.innerHTML=annotate(ElectricityBook.quiz(bookTopic,n,bookSaveFailed));const status=$("#book-topic-status");if(status)status.innerHTML=annotate(ElectricityBook.status(bookTopic,bookProgress));$("#book-feedback")?.focus({preventScroll:true});}
  else bookDetail(bookTopic);
 }
  function home(){
@@ -719,8 +724,7 @@ function bookAnswer(value){
  function action(name,target=selected){
   switch(name){
    case "book-open":bookList(target,"all");break;
-    case "book-grade":bookList(target,bookCategory);break;
-    case "book-category":bookList(bookGrade,target);break;
+    case "book-grade":case "book-category":bookFilter(name,target);break;
     case "book-topic":bookDetail(target);break;
     case "book-back":bookList();break;
     case "book-answer":bookAnswer(target);break;
@@ -783,7 +787,7 @@ function bookAnswer(value){
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-grade","book-category","book-topic","book-back"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
