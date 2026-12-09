@@ -72,6 +72,7 @@ async function main(){
 
   // All eight inquiry cards at a narrow phone width, with a real prediction/reveal/reset flow.
   const inquiryAnswers={g3:"more",g4:"less",g5:"more",g6:"more",code:"off",mid:"more",high:"more",free:"more"};
+  const inquiryFeedback=()=>page.locator(".dv-inquiry-feedback").evaluate(el=>{const node=el.cloneNode(true);node.querySelectorAll("rt,rp").forEach(x=>x.remove());return node.textContent});
   for(const [id,answer] of Object.entries(inquiryAnswers)){
    await openHome();
    if(id==="free")await click(page,"free");else await page.locator('.grade-entry[data-course="'+id+'"]').click();
@@ -82,12 +83,12 @@ async function main(){
    await prediction.click();assert.equal(await prediction.getAttribute("aria-pressed"),"true",id);
    assert.equal(await result.count(),0,id+" hidden after prediction");
    await click(page,"mini-inquiry-reveal",id);await result.waitFor({state:"visible"});
-   assert((await page.locator(".dv-inquiry-feedback").textContent()).includes("予想と結果が一致"),id);
+   assert((await inquiryFeedback()).includes("予想と結果が一致"),id);
    assert.equal(await page.locator(".dv-inquiry-results>div").count(),2);
    await noOverflow(page,"inquiry result "+id);
    await click(page,"mini-inquiry-reset",id);assert.equal(await result.count(),0,id+" reset");
    await click(page,"mini-inquiry-reveal",id);await result.waitFor({state:"visible"});
-   assert((await page.locator(".dv-inquiry-feedback").textContent()).includes("結果を確認"),id);
+   assert((await inquiryFeedback()).includes("結果を確認"),id);
    await click(page,"mini-inquiry-reset",id);
    assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith("denki-v1:")))),recordsBefore,id+" no persistent storage change");
   }
