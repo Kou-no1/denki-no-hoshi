@@ -162,6 +162,49 @@ async function main(){
   console.log("OK: appliance atlas all six topics, parts, quizzes, links and offline");
 
 
+  // Local draft review: real file selection, decoded WebP, zoom, hash rejection and no publication/storage.
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});await openHome();
+   await click(page,"book-open","all");await click(page,"appliance-open");await waitVisible(page,".ea-grid");
+   const panel=page.locator("[data-draft-preview]"),input=panel.locator("[data-draft-file]"),status=panel.locator("[data-draft-status]");
+   await panel.locator(":scope > summary").click();await noOverflow(page,"draft review empty "+width);
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const pack=await page.evaluate(async()=>{
+    const entries=[];
+    for(const [id,color] of [["appliance-dryer","#27566a"],["appliance-washer","#b46a43"]]){
+     const c=document.createElement("canvas");c.width=1536;c.height=1024;const x=c.getContext("2d");
+     x.fillStyle="#e4eef4";x.fillRect(0,0,c.width,c.height);x.fillStyle=color;x.fillRect(700,300,500,400);
+     const data=c.toDataURL("image/webp",.92),webp=data.split(",")[1],bytes=Uint8Array.from(atob(webp),v=>v.charCodeAt(0));
+     const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
+     entries.push({id,review:"draft",kind:"cutaway",creator:"GPT Images",revision:1,width:c.width,height:c.height,bytes:bytes.length,sha256,webp,regions:[{part:0,x:.65,y:.5,zoom:2}]});
+    }
+    return {schemaVersion:1,kind:"denki-local-draft-preview",review:"draft",entries};
+   });
+   const load=async raw=>input.setInputFiles({name:"draft-preview.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(raw))});
+   await load(pack);await panel.locator(".eb-viewer-controls").waitFor({state:"visible"});
+   await page.waitForFunction(()=>document.querySelector("[data-draft-status]").textContent.includes("2製品"));
+   assert.equal(await panel.locator("[data-draft-topic]").count(),2);
+   assert.equal(await panel.locator("img").evaluate(im=>im.naturalWidth),1536);
+   assert((await panel.locator(".ea-draft-view h3").textContent()).includes("試作・未確認"));
+   await panel.locator('[data-draft-topic="appliance-washer"]').click();
+   await panel.locator(".eb-viewer-controls").waitFor({state:"visible"});
+   assert((await panel.locator(".ea-draft-view h3").textContent()).includes("洗濯機"));
+   await panel.locator("[data-book-focus-x]").click();
+   assert.equal(await panel.locator(".eb-image-viewport").getAttribute("data-zoom"),"2");
+   await noOverflow(page,"draft review zoom "+width);
+   const bad={...pack,entries:[{...pack.entries[0],sha256:"0".repeat(64)}]};
+   await load(bad);await page.waitForFunction(()=>document.querySelector("[data-draft-status]").textContent.includes("ハッシュ"));
+   assert.equal(await panel.locator("[data-draft-topic]").count(),2,"failed import keeps last valid preview");
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   assert.equal(await page.evaluate(()=>DenkiVisual.reviewedBookAssets.filter(x=>x.id==="appliance-washer"&&x.review==="draft").length),0);
+   await panel.locator("[data-draft-clear]").click();
+   assert.equal(await panel.locator("[data-draft-topic]").count(),0);assert(await panel.locator("[data-draft-clear]").isDisabled());
+   await click(page,"appliance-topic","appliance-washer");await waitVisible(page,"#appliance-quiz");
+   assert.equal(await page.locator("[data-draft-preview]").count(),0);
+   assert.equal(await page.locator('[data-appliance-id] img[src^="data:image/webp"]').count(),0);
+  }
+  console.log("OK: local draft file import, WebP verification, product switch, zoom, hash rejection, clear and no persistent writes at 390/1280px");
+
   // Real viewer interactions with a synthetic canvas fixture, not a published science image.
   for(const width of [390,1280]){
    await page.setViewportSize({width,height:900});await openHome();
