@@ -342,3 +342,15 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 @media(max-width:600px){.cl-pair{gap:8px}.cl-side{padding:8px}.cl-side .cl-options{grid-template-columns:1fr}.cl-readings{grid-template-columns:1fr}.cl-readings div{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}.cl-diagram{height:150px}.cl-entry-visual{width:56px}.cl-entry{padding:10px;gap:10px}.cl-topics{grid-template-columns:repeat(2,minmax(0,1fr))}.cl-topics button,.cl-options button{padding:6px 7px;font-size:14px}}
 @media(max-width:360px){.cl-side{padding:5px}.cl-condition{padding:8px}.cl-diagram{height:125px}.cl-readings div{font-size:12px}.cl-chosen{font-size:12px}.cl-pair{gap:6px}}
 @media print{.cl-shell .no-print,.cl-notes textarea,.cl-notes label{display:none!important}.cl-print-note{display:block}.cl-condition,.cl-result,.cl-notes{break-inside:avoid}.cl-pair{grid-template-columns:repeat(2,minmax(0,1fr))}.cl-diagram{height:160px}.cl-track>span{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* Keep the two conditions readable on narrow phones; print and larger screens remain side by side. */
+@media screen and (max-width:520px){
+ .cl-pair{grid-template-columns:minmax(0,1fr);gap:12px}
+ .cl-side{padding:12px}
+ .cl-side .cl-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cl-side .cl-diagram{height:clamp(176px,62vw,240px)}
+ .cl-side .cl-readings{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .cl-side .cl-readings div{display:block}
+ .cl-chosen{font-size:14px}
+}
+.cl-topics button:focus-visible,.cl-options button:focus-visible,.cl-entry:focus-visible,.cl-measure:focus-visible,.cl-result:focus-visible{outline:3px solid #b16b00;outline-offset:3px}

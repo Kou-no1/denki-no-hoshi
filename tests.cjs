@@ -7,7 +7,7 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,action,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,action,getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -149,3 +149,23 @@ assert(!CL.render(note).includes("<script>"));assert(CL.render(note).includes("&
 A.home();assert(fake.innerHTML.includes('data-action="compare-open"'));
 A.coursePage("g4");assert(fake.innerHTML.includes('data-target="cell-count"'));
 console.log("OK: 5 dual-circuit scenarios, 10 circuit models, predictions, one-variable controls, diagnosis and note escaping");
+
+A.comparePage("cell-connection");
+A.action("compare-predict","a");
+assert.equal(A.getCompareState().prediction,"a");
+A.action("compare-measure");
+assert.equal(A.getCompareState().measured,true);
+A.action("compare-choice","b:0");
+assert.equal(A.getCompareState().measured,false);
+assert.equal(A.getCompareState().prediction,null);
+A.action("compare-predict","same");
+A.action("compare-measure");
+assert.equal(CL.compare(A.getCompareState()).winner,"same");
+A.action("compare-open","switch");
+A.action("compare-open","cell-connection");
+assert.equal(A.getCompareState().measured,true);
+assert.equal(A.getCompareState().b,0);
+A.action("compare-retry");
+assert.equal(A.getCompareState().measured,false);
+assert.equal(A.getCompareState().prediction,null);
+console.log("OK: comparison action routing, remeasurement and session restoration");

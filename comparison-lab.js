@@ -94,7 +94,7 @@ const ComparisonLab=(function comparisonFactory(){
  function render(state){
   const s=scene(state.id),r=state.measured?compare(state):null;
   const side=(key,label)=>{const n=state[key],z=r?.[key];
-   return `<section class="cl-side"><h3>条件 ${label}</h3><div class="cl-options no-print" role="group" aria-label="条件 ${label}">${s.options.map((o,i)=>`<button data-action="compare-choice" data-target="${key}:${i}" aria-pressed="${i===n}">${esc(o)}</button>`).join("")}</div><p class="cl-chosen">選んだ条件：<strong>${esc(s.options[n])}</strong></p>${diagram(s.id,n,state.measured,z)}${z?`<dl class="cl-readings"><div><dt>電流</dt><dd>${fmt(z.current)} A</dd></div><div><dt>電圧</dt><dd>${fmt(z.voltage)} V</dd></div><div><dt>電力</dt><dd>${fmt(z.power)} W</dd></div></dl>`:'<p class="cl-hidden-result">測定するまで数値は表示しないよ。</p>'}</section>`;
+   return `<section class="cl-side"><h3>条件 ${label}</h3><div class="cl-options no-print" role="group" aria-label="条件 ${label}">${s.options.map((o,i)=>`<button data-action="compare-choice" data-target="${key}:${i}" aria-pressed="${i===n}">${esc(o)}</button>`).join("")}</div><p class="cl-chosen">選んだ条件：<strong>${esc(s.options[n])}</strong></p>${diagram(s.id,n,state.measured,z)}${z?`<p class="tiny">観察する部品1個の測定値</p><dl class="cl-readings"><div><dt>電流</dt><dd>${fmt(z.current)} A</dd></div><div><dt>電圧</dt><dd>${fmt(z.voltage)} V</dd></div><div><dt>電力</dt><dd>${fmt(z.power)} W</dd></div></dl>`:'<p class="cl-hidden-result">測定するまで数値は表示しないよ。</p>'}</section>`;
   };
   const predictionLabels={a:"Aのほうが大きい",b:"Bのほうが大きい",same:"同じ",skip:"予想せずに測る"};
   let resultHTML="";
