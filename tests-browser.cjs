@@ -134,6 +134,15 @@ async function main(){
    for(const [id,answer] of applianceCases){
     await click(page,"appliance-topic",id);await waitVisible(page,"#appliance-quiz");
     assert.equal(await page.locator("[data-appliance-id]").getAttribute("data-appliance-id"),id);
+    const stepButtons=page.locator(".ea-step"),stepCount=await stepButtons.count();assert(stepCount>=3,id);
+    for(let i=0;i<stepCount;i++){
+     await stepButtons.nth(i).click();assert.equal(await stepButtons.nth(i).getAttribute("aria-pressed"),"true",id+" step "+i);
+     const related=page.locator('[data-action="appliance-part-open"]').first();const target=await related.getAttribute("data-target");
+     await related.click();const part=page.locator('[data-appliance-part="'+target.split(":")[1]+'"]');
+     assert.notEqual(await part.getAttribute("open"),null,id+" linked part");assert(await part.locator("p").isVisible());
+     await part.locator("summary").click();await noOverflow(page,"appliance flow "+id+" "+i+" "+width);
+    }
+    await page.locator(".ea-flow-nav .primary").click();assert.equal(await stepButtons.first().getAttribute("aria-pressed"),"true",id+" restart");
     const parts=page.locator(".ea-part");assert.equal(await parts.count(),5);
     for(let i=0;i<5;i++){await parts.nth(i).locator("summary").click();assert(await parts.nth(i).locator("p").isVisible());await parts.nth(i).locator("summary").click();}
     await click(page,"appliance-answer",String((answer+1)%3));await waitVisible(page,"#appliance-feedback");assert(!(await page.locator("#appliance-feedback").getAttribute("class")).includes("eb-correct"));
