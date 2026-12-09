@@ -78,11 +78,11 @@ const InventionLab=(function inventionFactory(){
   const pixels=patterns[d.pattern].rows.map(row=>"        "+row.split("").join(" ")).join("\n");
   return "basic.forever(function () {\n    if ("+condition+") {\n        basic.showLeds(`\n"+pixels+"\n        `)\n    } else {\n        basic.clearScreen()\n    }\n    basic.pause(100)\n})";
  }
- const art=()=>'<span class="iv-art" aria-hidden="true"></span>';
+ const art=()=>DenkiVisual.featureArt("invent");
  function entry(course){return course&&!["g6","code","mid"].includes(course)?"":`<button class="iv-entry" data-action="invent-list">${art()}<span><small>発明工房 ・ 5課題</small><strong>生活に役立つ装置をつくる →</strong><span>条件を組み合わせて、いろいろな場面で動作を確かめよう。</span></span></button>`}
  function list(raw,sessions={}){
   const store=normalizeStore(raw);
-  return `<section class="iv-shell"><header class="lesson-head"><p class="eyebrow">INVENTION WORKSHOP</p><h1>発明工房</h1><p>身近な困りごとを電気とプログラムで解決しよう。</p><p>小6〜中学・発展 / 5課題 ・ 保存した設計 ${Object.keys(store.designs).length}件</p></header><div class="iv-task-grid">${tasks.map(t=>{const saved=store.designs[t.id],current=sessions[t.id],r=saved?report(t.id,saved.design):null;return `<button class="iv-task" data-action="invent-open" data-target="${t.id}">${art()}<span><strong>${esc(t.name)}</strong><span>${esc(t.description)}</span><small>${current?.dirty?"編集途中・未保存":saved?(r.passed?"✓ 保存済み・全条件達成":"保存済み・改善できる"):"はじめる →"}</small></span></button>`}).join("")}</div><p class="notice">すべて仮想の学習装置です。安全・健康・防犯を保証する製品ではありません。実物への接続は先生・保護者と公式の手順で行ってね。</p></section>`;
+  return `<section class="iv-shell"><header class="lesson-head"><p class="eyebrow">INVENTION WORKSHOP</p><h1>発明工房</h1><p>身近な困りごとを電気とプログラムで解決しよう。</p><p>小6〜中学・発展 / 5課題 ・ 保存した設計 ${Object.keys(store.designs).length}件</p></header><div class="iv-task-grid">${tasks.map(t=>{const saved=store.designs[t.id],current=sessions[t.id],r=saved?report(t.id,saved.design):null;return `<button class="iv-task" data-action="invent-open" data-target="${t.id}">${DenkiVisual.taskArt(t.id)}<span><strong>${esc(t.name)}</strong><span>${esc(t.description)}</span><small>${current?.dirty?"編集途中・未保存":saved?(r.passed?"✓ 保存済み・全条件達成":"保存済み・改善できる"):"はじめる →"}</small></span></button>`}).join("")}</div><p class="notice">すべて仮想の学習装置です。安全・健康・防犯を保証する製品ではありません。実物への接続は先生・保護者と公式の手順で行ってね。</p></section>`;
  }
  function inputText(t,inputs){return t.sensorIds.map(sid=>sid==="button"?"ボタンA："+(inputs[sid]?"押している":"はなしている"):sensors[sid].name+"："+inputs[sid]+sensors[sid].unit).join(" / ")}
  function display(pattern,on){

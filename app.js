@@ -39,7 +39,7 @@
  }
  function preview(id){
   const x=info[id]||info.free,col=x.i%4,row=Math.floor(x.i/4);
-  return `<span class="course-preview preview-${id}" aria-hidden="true"><span class="course-photo"><span class="course-photo-tile" style="--photo-x:${col/3*100}%;--photo-y:${row*100}%"></span><span class="course-preview-mark"><span class="preview-play-dot"></span> ミニ実験</span></span><span class="course-mini">${mini(id)}</span></span>`;
+  return `<span class="course-preview preview-${id}" aria-hidden="true"><span class="course-photo">${DenkiVisual.photo(id,DenkiVisual.courseNames[id],"dv-course-photo")}<span class="course-preview-mark">器具イメージ</span></span></span>`;
  }
  return {info,preview,mini};
 })();
@@ -194,18 +194,17 @@
  const courseInfo=()=>courses.find(c=>c[0]===course);
  const homeLink=()=>'<button class="back" data-action="home">← コース一覧</button>';
  const icon={battery:"🔋",bulb:"💡",motor:"⚙",switch:"⌁",resistor:"▤",led:"◈",ammeter:"Ⓐ",voltmeter:"Ⓥ",conductor:"▣",coil:"🧲"};
- function setPage(html){app.innerHTML=annotate(html);window.scrollTo(0,0)}
+ function setPage(html){app.innerHTML=annotate(html);DenkiVisual.hydrate(app);window.scrollTo(0,0)}
  function focusPageTitle(){const h=app.querySelector("h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
  function resetNav(){stopBlink();closeSerial();movePreview=null;partDrag=null;confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
- function labDemo(id){
-  return `<section class="lab-demo" aria-labelledby="lab-demo-title">
-   <div class="lab-demo-copy">
-    <div class="lab-demo-heading"><h2 id="lab-demo-title">ミニ実験</h2>${motionButton()}</div>
-    <p>${CoursePreview.info[id].demo}</p>
-   </div>
-   <div id="course-motion-stage" class="course-mini lab-demo-diagram preview-${id} ${motionClass()}">${CoursePreview.mini(id)}</div>
-  </section>`;
+ const visualDemoSelections={};
+ function labDemo(id){return DenkiVisual.demo(id,visualDemoSelections[id]??(id==="mid"?1:0))}
+ function visualDemoStep(target){
+  const [id,raw]=String(target).split(":"),n=Number(raw),node=$("#visual-demo");
+  if(!node||node.dataset.demoId!==id||!DenkiVisual.demos[id]||!Number.isInteger(n)||n<0||n>=DenkiVisual.demos[id].choices.length)return;
+  visualDemoSelections[id]=n;node.outerHTML=annotate(labDemo(id));
+  const next=$("#visual-demo");if(next){DenkiVisual.hydrate(next);next.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})}
  }
   function recommendedHTML(id,label,reason){
   const l=learning.lesson(id);if(!l)return "";
@@ -215,7 +214,7 @@
   const chosen=navigation.course,g=LearningNav.groups[chosen],last=learning.lesson(navigation.last);
   const lastUnfinished=last&&!completed[last.id]&&last.course===chosen;
   const primary=lastUnfinished?last.id:chosen?learning.recommend(chosen,completed):LearningNav.order.map(id=>learning.recommend(id,completed)).find(Boolean)||null;
-  return `<section class="learning-nav" aria-labelledby="learning-nav-title"><div class="nav-heading"><div><p class="eyebrow">MY LEARNING MAP</p><h2 id="learning-nav-title">なんねんせい？</h2><p>いま学校で学んでいることをえらぼう。先取りや復習もできるよ。</p></div>${g?'<button class="secondary nav-clear" data-action="nav-clear">学年の選択を解除</button>':""}</div><div class="grade-grid">${LearningNav.order.map(id=>{const info=LearningNav.groups[id],i=CoursePreview.info[id].i;return `<button data-course="${id}" class="grade-entry ${chosen===id?"is-selected":""}"><span class="grade-visual" aria-hidden="true" style="--photo-x:${i%4/3*100}%;--photo-y:${Math.floor(i/4)*100}%"></span><span class="grade-label">${esc(info.grade)}${chosen===id?" ・選択中":""}</span><strong>${esc(info.unit)}</strong><span aria-hidden="true">→</span></button>`}).join("")}</div><p class="nav-note">小3からの電気学習を中心に収録。小1・小2は豆電球の入門から体験できるよ。学校によって学ぶ時期や順番は違うよ。</p><div class="nav-actions">${primary?recommendedHTML(primary,lastUnfinished?"前回のミッションをもう一度":"おすすめの実験",lastUnfinished?"前に開いた実験からもう一度。条件は最初から。":g?"まだ完了していないミッションから始めよう。":primary==="3-1"?"はじめてなら豆電球の実験から。":"まだ完了していない実験から始めよう。"):g?`<button class="nav-recommend" data-course="${chosen}"><small>このコースは全ミッション完了</small><strong>もう一度学ぶ →</strong></button>`:""}<button class="nav-alt" data-action="free"><strong>自由に回路を作る →</strong><span>学年を選ばず実験</span></button><button class="nav-alt" data-action="browse-courses"><strong>絵から実験をえらぶ ↓</strong><span>何を学ぶか分からないときに</span></button></div>${last&&last.id!==primary?`<button class="secondary nav-last" data-lesson="${esc(last.id)}">前回：${esc(last.title)} をもう一度</button>`:""}</section>`;
+  return `<section class="learning-nav" aria-labelledby="learning-nav-title"><div class="nav-heading"><div><p class="eyebrow">MY LEARNING MAP</p><h2 id="learning-nav-title">なんねんせい？</h2><p>いま学校で学んでいることをえらぼう。先取りや復習もできるよ。</p></div>${g?'<button class="secondary nav-clear" data-action="nav-clear">学年の選択を解除</button>':""}</div><div class="grade-grid">${LearningNav.order.map(id=>{const info=LearningNav.groups[id],i=CoursePreview.info[id].i;return `<button data-course="${id}" class="grade-entry ${chosen===id?"is-selected":""}">${DenkiVisual.photo(id,DenkiVisual.courseNames[id],"dv-grade-visual")}<span class="grade-label">${esc(info.grade)}${chosen===id?" ・選択中":""}</span><strong>${esc(info.unit)}</strong><span aria-hidden="true">→</span></button>`}).join("")}</div><p class="nav-note">小3からの電気学習を中心に収録。小1・小2は豆電球の入門から体験できるよ。学校によって学ぶ時期や順番は違うよ。</p><div class="nav-actions">${primary?recommendedHTML(primary,lastUnfinished?"前回のミッションをもう一度":"おすすめの実験",lastUnfinished?"前に開いた実験からもう一度。条件は最初から。":g?"まだ完了していないミッションから始めよう。":primary==="3-1"?"はじめてなら豆電球の実験から。":"まだ完了していない実験から始めよう。"):g?`<button class="nav-recommend" data-course="${chosen}"><small>このコースは全ミッション完了</small><strong>もう一度学ぶ →</strong></button>`:""}<button class="nav-alt" data-action="free"><strong>自由に回路を作る →</strong><span>学年を選ばず実験</span></button><button class="nav-alt" data-action="browse-courses"><strong>絵から実験をえらぶ ↓</strong><span>何を学ぶか分からないときに</span></button></div>${last&&last.id!==primary?`<button class="secondary nav-last" data-lesson="${esc(last.id)}">前回：${esc(last.title)} をもう一度</button>`:""}</section>`;
  }
  function realWorldHTML(){
   const tips={
@@ -367,8 +366,8 @@ function backupCancel(){
   resetNav();course=null;
   const done=lessons.filter(l=>completed[l.id]).length;
   setPage(`<section class="hero home-hero"><div><p class="eyebrow">MANABITANE / SCIENCE LAB 01</p><h1>でんきの<span>ほし</span></h1><p class="lead">つなぐ。ためす。発見する。</p><p>豆電球から、micro:bit、そして高校物理まで。<br>自分の手で電気のひみつを見つけよう。</p><div class="progress"><span style="width:${done/lessons.length*100}%"></span></div><p class="tiny">研究記録　${done} / ${lessons.length} ミッション</p></div><svg class="hero-art" viewBox="0 0 290 220" aria-hidden="true"><g fill="none" stroke="#6999ac" stroke-width="3"><path d="M45 145V65H112M178 65H248V145H169M122 145H45"/><circle cx="145" cy="65" r="33" stroke="#fbd780"/><path d="m125 45 40 40m0-40-40 40"/></g><circle cx="145" cy="65" r="48" fill="#fbd780" opacity=".12"/><rect x="122" y="130" width="47" height="30" rx="5" fill="#ddb969"/><rect x="119" y="137" width="5" height="16" fill="#a5b9c5"/><text x="145" y="151" text-anchor="middle" fill="#233b4c" font-size="14" font-weight="bold">1.5V</text><g fill="#83d9d8"><circle cx="45" cy="105" r="5"/><circle cx="248" cy="107" r="5"/><circle cx="88" cy="65" r="5"/><circle cx="210" cy="65" r="5"/></g><text x="145" y="200" text-anchor="middle" font-size="13" fill="#a5c6d6">ELECTRICITY / DISCOVERY</text></svg></section>
-  ${storageWarning()}${learningNavigation()}<div class="extra-learning-entries">${ElectricityBook.entry()}${ComparisonLab.entry()}${InventionLab.entry()}</div><section id="all-courses" tabindex="-1" class="section-head preview-section-head"><div><h2>絵とミニ実験から研究室をえらぶ</h2><p>ミニ実験を見て、学びたいコースをえらぼう。</p></div>${motionButton()}</section><div id="course-motion-stage" class="courses course-preview-grid ${motionClass()}">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length,x=CoursePreview.info[c[0]];return `<button class="course course-with-preview" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-top"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span></span>${CoursePreview.preview(c[0])}<span class="course-copy"><strong class="course-title">${c[2]}</strong><span class="course-learn">${x.learn}</span></span><span class="course-meta"><span class="course-progress-text">${n}/${ls.length} 完了</span><span class="course-arrow">→</span></span></button>`}).join("")}<button class="course free course-with-preview" data-action="free"><span class="course-top"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span></span>${CoursePreview.preview("free")}<span class="course-copy"><strong class="course-title">自由実験室</strong><span class="course-learn">${CoursePreview.info.free.learn}</span></span><span class="course-meta"><span class="course-progress-text">実験をはじめる</span><span class="course-arrow">→</span></span></button></div>
-  <p class="preview-note">イラストは実験器具のイメージ、ミニ実験はしくみを表した模式図だよ。</p>
+  ${storageWarning()}${learningNavigation()}<div class="extra-learning-entries">${ElectricityBook.entry()}${ComparisonLab.entry()}${InventionLab.entry()}</div><section id="all-courses" tabindex="-1" class="section-head preview-section-head"><div><h2>絵とミニ実験から研究室をえらぶ</h2><p>器具の絵から選び、コース内のミニ実験で条件を変えてみよう。</p></div></section><div id="course-motion-stage" class="courses course-preview-grid ${motionClass()}">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length,x=CoursePreview.info[c[0]];return `<button class="course course-with-preview" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-top"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span></span>${CoursePreview.preview(c[0])}<span class="course-copy"><strong class="course-title">${c[2]}</strong><span class="course-learn">${x.learn}</span></span><span class="course-meta"><span class="course-progress-text">${n}/${ls.length} 完了</span><span class="course-arrow">→</span></span></button>`}).join("")}<button class="course free course-with-preview" data-action="free"><span class="course-top"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span></span>${CoursePreview.preview("free")}<span class="course-copy"><strong class="course-title">自由実験室</strong><span class="course-learn">${CoursePreview.info.free.learn}</span></span><span class="course-meta"><span class="course-progress-text">実験をはじめる</span><span class="course-arrow">→</span></span></button></div>
+  <p class="preview-note">イラストは実験器具のイメージ。コースの中では、条件を選べるミニ実験を試せるよ。</p>
   <section class="lower"><button class="secondary" data-action="backup-page">学習記録のバックアップ・復元</button><button class="secondary" data-action="album">📒 発明アルバム（${albums.length}件）</button><a class="secondary" href="https://www.nhk.or.jp/school/" target="_blank" rel="noopener">NHK for School ↗</a><a class="secondary" href="https://microbit.org/ja/get-started/features/sensors/" target="_blank" rel="noopener">micro:bit センサー動画 ↗</a></section><p class="notice">画面内の低電圧回路は学習用モデルです。実物のショート、家庭用コンセントへの接続は絶対にしないでください。</p>`);
  }
  function coursePage(id){
@@ -817,7 +816,8 @@ function backupCancel(){
  function refreshFooter(){const r=$(".reflection");if(r)r.outerHTML=annotate(footer())}
  function action(name,target=selected){
   switch(name){
-   case "backup-page":backupPage();break;
+   case "visual-demo-step":visualDemoStep(target);break;
+    case "backup-page":backupPage();break;
     case "backup-export":backupExport();break;
     case "backup-raw-export":backupExport(true);break;
     case "backup-apply":backupApply();break;
@@ -846,8 +846,8 @@ function backupCancel(){
     case "print":window.print();break;case "video":{const v=embeddedVideos[lesson.program];const target=$("#video-container");if(v&&target)target.innerHTML=annotate(`<iframe title="${esc(v[1])}" src="https://www.youtube-nocookie.com/embed/${v[0]}?cc_load_policy=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:8px"></iframe><p class="tiny">再生できない場合は下の公式教材リンクから見よう。</p>`);break;}case "course-motion":{
     courseMotion=!courseMotion;
     write("course-motion",courseMotion);
-    $("#course-motion-stage").classList.toggle("motion-paused",!courseMotion);
-    $(".motion-toggle").innerHTML=annotate(motionLabel());
+    $("#course-motion-stage")?.classList.toggle("motion-paused",!courseMotion);
+    if($(".motion-toggle"))$(".motion-toggle").innerHTML=annotate(motionLabel());
     break;
    }case "home":home();break;case "back":course==="free"?home():coursePage(course);break;case "free":free();break;case "album":album();break;
    case "real":schematic=false;updateWorkspace();break;case "schematic":schematic=true;updateWorkspace();break;

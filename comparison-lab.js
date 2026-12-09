@@ -89,7 +89,7 @@ const ComparisonLab=(function comparisonFactory(){
  }
  function entry(course=null){
   const candidates=scenes.filter(s=>!course||s.course===course);if(!candidates.length)return "";
-  return `<button class="cl-entry" data-action="compare-open" data-target="${candidates[0].id}"><span class="cl-entry-visual" aria-hidden="true"></span><span><small>比較実験室 ${course?"・この学年":"・5テーマ"}</small><strong>2つの回路をくらべる →</strong><span>予想してから、同じ条件で結果を測ってみよう。</span></span></button>`;
+  return `<button class="cl-entry" data-action="compare-open" data-target="${candidates[0].id}">${DenkiVisual.featureArt("compare")}<span><small>比較実験室 ${course?"・この学年":"・5テーマ"}</small><strong>2つの回路をくらべる →</strong><span>予想してから、同じ条件で結果を測ってみよう。</span></span></button>`;
  }
  function render(state){
   const s=scene(state.id),r=state.measured?compare(state):null;

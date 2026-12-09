@@ -4,12 +4,13 @@ const DenkiVisual=(function visualFactory(){
  const courseIds=["g3","g4","g5","g6","code","mid","high","free"],names=["豆電球と乾電池","乾電池とモーター","電磁石","発電・蓄電","micro:bit","電流・電圧の計器","交流・電磁気","回路の部品"],crops={},courseNames={};
  courseIds.forEach((id,i)=>{crops[id]=[i%4*443.5,Math.floor(i/4)*443.5,443.5,443.5];courseNames[id]=names[i]});
  Object.assign(crops,{battery:[48,270,359,129],bulb:[202,38,219,237],wire:[4,142,190,245],switch:[1455,651,207,172],motor:[627,50,252,339],coil:[906,108,403,154],generator:[1460,4,310,270],solar:[1332,202,216,201],capacitor:[1552,257,100,159],led:[1646,247,123,172],resistor:[532,708,311,147],microbit:[9,467,418,344]});
+ Object.assign(crops,{"feature-book":[1331,477,443,375],"feature-compare":[0,53,443,384],"feature-invent":[0,456,443,420]});
  const bookCrops={battery:"battery",bulb:"bulb",wire:"wire",switch:"switch",motor:"motor",coil:"coil",electromagnet:"g5",generator:"generator",solar:"solar",capacitor:"capacitor",led:"led",resistor:"resistor",microbit:"microbit"};
  const concept={materials:["金属","通しやすい","樹脂・ガラス","通しにくい"],"cell-wiring":["直列","起電力が加わる","並列","同じ極同士"],compass:["磁針","N・S","磁界","向きを知る"],ammeter:["A","電流","直列","通り道に入れる"],voltmeter:["V","電圧","並列","両端につなぐ"],galvanometer:["0","電流なし","＋ / −","向きの違い"],induction:["磁束の変化","原因","誘導起電力","結果"],ohm:["V = IR","抵抗一定","I = V ÷ R","電流を求める"],power:["P = VI","電力（W）","E = Pt","電力量（J）"],ac:["DC","向きが一定","AC","向きが交替"],"light-sensor":["明るさ","入力","基準と比較","LED出力"],"temperature-sensor":["温度","入力","基準と比較","注意表示"],"sound-sensor":["音","入力","基準と比較","合図"],"button-loop":["ボタン","入力","条件・反復","出力"]};
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]),pc=(n,d)=>Number((n/d*100).toFixed(5))+"%";
  function photo(id,label,extra=""){
   const c=crops[id]||crops.g3,[x,y,w,h]=c;
-  return `<span class="dv-art ${extra}" data-visual-kind="raster" data-visual-id="${esc(id)}" style="--dv-ratio:${w}/${h};--dv-w:${pc(W,w)};--dv-h:${pc(H,h)};--dv-x:${pc(-x,w)};--dv-y:${pc(-y,h)}"><span class="dv-fallback">${esc(label||courseNames[id]||id)}<small>器具イメージ</small></span><img src="${source}" width="${W}" height="${H}" alt="" decoding="async" draggable="false" data-dv-image data-crop="${c.join(",")}"></span>`;
+  return `<span class="dv-art ${extra}" data-visual-kind="raster" data-visual-id="${esc(id)}" style="--dv-ratio:${w}/${h};--dv-aspect:${w/h};--dv-w:${pc(W,w)};--dv-h:${pc(H,h)};--dv-x:${pc(-x,w)};--dv-y:${pc(-y,h)}"><span class="dv-fallback">${esc(label||courseNames[id]||id)}<small>器具イメージ</small></span><img src="${source}" width="${W}" height="${H}" alt="" decoding="async" draggable="false" data-dv-image data-crop="${c.join(",")}"></span>`;
  }
  function hydrate(root){
   for(const img of root.querySelectorAll("img[data-dv-image]")){
@@ -18,7 +19,7 @@ const DenkiVisual=(function visualFactory(){
    img.addEventListener("load",update);img.addEventListener("error",update);update();
   }
  }
- function featureArt(id){return photo(id==="book"?"free":id==="compare"?"g3":"code",id==="book"?"電気の道具":id==="compare"?"回路をくらべる":"プログラミング","dv-feature-art")}
+ function featureArt(id){return photo(id==="book"?"feature-book":id==="compare"?"feature-compare":"feature-invent",id==="book"?"電気の道具":id==="compare"?"回路をくらべる":"プログラミング","dv-feature-art")}
  function conceptArt(values,id){return `<span class="dv-concept" data-visual-kind="concept" data-visual-id="${esc(id)}"><span class="dv-concept-cell"><strong>${esc(values[0])}</strong><small>${esc(values[1])}</small></span><span class="dv-concept-arrow" aria-hidden="true">·</span><span class="dv-concept-cell"><strong>${esc(values[2])}</strong><small>${esc(values[3])}</small></span></span>`}
  function bookArt(item){return bookCrops[item.id]?photo(bookCrops[item.id],item.name,"dv-book-art"):conceptArt(concept[item.id]||[item.name,"しくみ","実験","確かめる"],item.id)}
  function bookCaption(item){return bookCrops[item.id]?"器具の外観イメージ（生成イラスト・配線指示ではありません）":"働き・関係を表す学習図（実物の断面ではありません）"}

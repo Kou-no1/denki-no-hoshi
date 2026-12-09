@@ -9,7 +9,7 @@ const polarityBoard=l=>{
  return {parts,reversed};
 };
 const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
-vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,testApp};",ctx);
+vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 const p=(id,type,value)=>({id,type,value});
@@ -96,7 +96,7 @@ assert.equal(n.normalize({course:"missing",last:"x"}).course,null);
 assert.equal(n.normalize({course:"g5",last:"5-1"}).last,"5-1");
 assert.equal(n.after("3-2",{"3-1":true,"3-2":true}),"3-3");
 for(const c of N.order){A.coursePage(c);for(const id of n.ids(c))assert(fake.innerHTML.includes('data-lesson="'+id+'"'),id+" accessible");}
-A.home();assert.equal((fake.innerHTML.match(/class="grade-visual"/g)||[]).length,7);assert(fake.innerHTML.includes('data-action="free"'));assert(fake.innerHTML.includes('data-action="browse-courses"'));assert(fake.innerHTML.includes('data-action="nav-clear"'));
+A.home();assert.equal((fake.innerHTML.match(/class="dv-art dv-grade-visual"/g)||[]).length,7);assert(fake.innerHTML.includes('data-action="free"'));assert(fake.innerHTML.includes('data-action="browse-courses"'));assert(fake.innerHTML.includes('data-action="nav-clear"'));
 const controls=[{key:"x"},{key:"y"}],rec=(x,y)=>({state:{x,y},result:"1"});
 assert.equal(N.compare(controls,rec(1,2),rec(2,2)).kind,"controlled");
 assert.equal(N.compare(controls,rec(1,2),rec(1,2)).kind,"same");
@@ -360,9 +360,9 @@ A.home();assert(fake.innerHTML.includes('data-action="backup-page"'));
 const manifest=JSON.parse(read("manifest.webmanifest"));
 assert.equal(manifest.start_url,"./");assert.equal(manifest.scope,"./");assert.equal(manifest.icons.length,2);
 const html=read("index.html"),sw=read("sw.js");
-for(const path of ["style.css","circuit.js","lessons.js","experiments.js","learning-nav.js","comparison-lab.js","electricity-book.js","invention-lab.js","backup.js","app.js","pwa.js"]){
- assert(html.includes("./"+path+"?v=0.6.1"),path+" version");
- assert(sw.includes('"./'+path+'?v=0.6.1"'),path+" precache");
+for(const path of ["style.css","circuit.js","lessons.js","experiments.js","learning-nav.js","visual-kit.js","comparison-lab.js","electricity-book.js","invention-lab.js","backup.js","app.js","pwa.js"]){
+ assert(html.includes("./"+path+"?v=0.7.0"),path+" version");
+ assert(sw.includes('"./'+path+'?v=0.7.0"'),path+" precache");
 }
 assert(!sw.includes("skipWaiting("));assert(sw.includes('url.origin!==scope.origin'));assert(sw.includes('key.startsWith(prefix)'));
 console.log("OK: backup validation, legacy and duplicate merge, conflicts, stale plans, rollback, capacity and precache manifest");
@@ -394,3 +394,12 @@ assert.equal(stored.get("denki-v1:albums"),oldAlbumRaw);
 assert(toast.innerHTML.includes("80"));
 assert.equal(fullRecords.length,80);
 console.log("OK: corrupt local data preservation, stale-tab guard, explicit capacity stop, recovery export");
+
+const DV=ctx.data.DenkiVisual;
+assert.equal(DV.courseIds.length,8);
+for(const [id,c] of Object.entries(DV.crops)){assert(c[0]>=0&&c[1]>=0&&c[2]>0&&c[3]>0&&c[0]+c[2]<=1774&&c[1]+c[3]<=887,id);assert(DV.photo(id,id).includes('data-dv-image'))}
+for(const id of DV.courseIds){const def=DV.demos[id];assert(def.choices.length>=2);for(let i=0;i<def.choices.length;i++){const m=DV.model(id,i);assert(m.art&&m.metrics&&m.observation,id);assert(DV.demo(id,i).includes('data-demo-id="'+id+'"'))}}
+for(const item of EB.items){const a=DV.bookArt(item);assert(a.includes('data-visual-id'));assert(a.includes('data-visual-kind'))}
+for(const t of IL.tasks)assert(DV.taskArt(t.id).includes('data-visual-id="'+t.id+'"'));
+assert(sw.includes('"./assets/course-illustrations.png?v=0.7.0"'));
+console.log("OK: explicit image crops, all 8 interactive course demos, 27 topic visuals, five invention concepts");

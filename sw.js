@@ -1,26 +1,27 @@
 /* App-only offline shell. Updates activate naturally after old clients close. */
-const VERSION="0.6.1";
+const VERSION="0.7.0";
 const scope=new URL("./",self.location.href);
 const prefix="denki-shell:"+scope.href+":";
 const cacheName=prefix+VERSION;
 const files=[
  "./index.html",
- "./style.css?v=0.6.1",
- "./circuit.js?v=0.6.1",
- "./lessons.js?v=0.6.1",
- "./experiments.js?v=0.6.1",
- "./learning-nav.js?v=0.6.1",
- "./comparison-lab.js?v=0.6.1",
- "./electricity-book.js?v=0.6.1",
- "./invention-lab.js?v=0.6.1",
- "./backup.js?v=0.6.1",
- "./app.js?v=0.6.1",
- "./pwa.js?v=0.6.1",
+ "./style.css?v=0.7.0",
+ "./circuit.js?v=0.7.0",
+ "./lessons.js?v=0.7.0",
+ "./experiments.js?v=0.7.0",
+ "./learning-nav.js?v=0.7.0",
+ "./visual-kit.js?v=0.7.0",
+ "./comparison-lab.js?v=0.7.0",
+ "./electricity-book.js?v=0.7.0",
+ "./invention-lab.js?v=0.7.0",
+ "./backup.js?v=0.7.0",
+ "./app.js?v=0.7.0",
+ "./pwa.js?v=0.7.0",
  "./manifest.webmanifest",
  "./favicon.svg",
  "./assets/icon-192.png",
  "./assets/icon-512.png",
- "./assets/course-illustrations.png"
+ "./assets/course-illustrations.png?v=0.7.0"
 ];
 const urls=files.map(path=>new URL(path,scope).href);
 const shell=new URL("./index.html",scope).href;
