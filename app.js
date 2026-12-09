@@ -324,7 +324,9 @@ function backupExport(){
  try{
   const snapshot=DenkiBackup.snapshot(localStorage),payload=DenkiBackup.makeBackup(snapshot,new Date().toISOString()),content=JSON.stringify(payload,null,2);
   DenkiBackup.parse(content);
-  const blob=new Blob([content],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  const blob=new Blob([content],{type:"application/json"});
+  if(blob.size>DenkiBackup.maxChars)throw Error("保存ファイルが5 MBを超えます。既存記録は変更していません。");
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="denki-no-hoshi-backup-"+new Date().toISOString().slice(0,10)+".json";
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   backupMessage("バックアップファイルの保存操作を開始しました。ダウンロード先を確認してください。");
@@ -343,8 +345,8 @@ async function backupImport(file){
 }
 function backupApply(){
  if(!backupPlan)return;
- const r=DenkiBackup.apply(localStorage,backupPlan);backupTicket++;backupPlan=null;
- if(!r.ok){const output=$("#backup-plan");if(output)output.innerHTML="";const input=$("#backup-file");if(input)input.value="";backupMessage(r.message);return}
+ let r;try{r=DenkiBackup.apply(localStorage,backupPlan)}catch{r={ok:false,message:"保存領域にアクセスできません。復元を中止しました。"}}backupTicket++;backupPlan=null;
+ if(!r.ok&&r.rollback!==false){const output=$("#backup-plan");if(output)output.innerHTML="";const input=$("#backup-file");if(input)input.value="";backupMessage(r.message);return}
  try{
   const d=DenkiBackup.snapshot(localStorage).data;
   completed={...(d.completed||{}),...completed};
