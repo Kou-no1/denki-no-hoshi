@@ -582,3 +582,22 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .eb-viewer-controls p{margin:0;line-height:1.6}
 @media(max-width:480px){.eb-zoom-options,.eb-pan-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.eb-viewer-controls{display:none!important}.eb-image-viewport{overflow:hidden!important;height:auto!important}.eb-image-viewport>.dv-dedicated{width:100%!important}}
+
+/* Local, session-only review mode, deliberately separate from the public atlas. */
+.ea-draft-preview{min-width:0;margin-bottom:18px;padding:16px;border:1px solid #b8c7ce;border-radius:14px;background:#f6f9fa}
+.ea-draft-preview>summary{cursor:pointer;font-weight:800;line-height:1.6;padding:4px 0;overflow-wrap:anywhere}
+.ea-draft-preview>p{line-height:1.7;overflow-wrap:anywhere}
+.ea-draft-file-label{display:grid;gap:8px;margin:12px 0;font-weight:700;min-width:0}
+.ea-draft-file-label input{width:100%;min-width:0;max-width:100%;font-size:14px;padding:10px;border:1px solid #a9bfc9;border-radius:8px;background:#fff}
+.ea-draft-preview [data-draft-clear]{min-height:44px;white-space:normal}
+.ea-draft-preview [data-draft-status]{min-height:1.6em;font-size:14px;font-weight:700}
+.ea-draft-switch{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:8px;margin:14px 0}
+.ea-draft-switch button{min-height:48px;white-space:normal;overflow-wrap:anywhere}
+.ea-draft-switch button[aria-pressed=true]{background:#286278;border-color:#286278;color:white}
+.ea-draft-view{min-width:0;max-width:100%}
+.ea-draft-view h3{font-size:clamp(20px,3vw,26px);line-height:1.5}
+.ea-draft-view h3 small{display:inline-block;font-size:12px;font-weight:700;vertical-align:middle;background:#e6ecef;color:#425968;border-radius:6px;padding:4px 8px}
+.ea-draft-view figure{margin:12px 0;max-width:100%}
+.ea-draft-view dl{line-height:1.7}
+.ea-draft-view dd{margin:0 0 12px;overflow-wrap:anywhere}
+@media print{.ea-draft-preview{display:none!important}}
