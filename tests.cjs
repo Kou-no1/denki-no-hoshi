@@ -7,8 +7,8 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
-vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,testApp};",ctx);
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,action,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 const p=(id,type,value)=>({id,type,value});
@@ -102,3 +102,50 @@ assert.equal(N.compare(controls,rec(1,2),rec(1,2)).kind,"same");
 assert.equal(N.compare(controls,rec(1,2),rec(2,3)).kind,"multiple");
 assert.equal(N.compare(controls,null,rec(1,2)).kind,"missing");
 console.log("OK: curriculum coverage, navigation and controlled comparison");
+
+const CL=ctx.data.ComparisonLab;
+assert.equal(CL.scenes.length,5);
+for(const s of CL.scenes){
+ const state=CL.start(s.id);
+ assert(D.lessons.some(l=>l.id===s.related),s.id+" related lesson");
+ for(const choice of [0,1]){
+  const build=CL.build(s.id,choice);
+  for(const [a,b] of build.wires)for(const t of [a,b])assert(build.parts.some(p=>t===p.id+":a"||t===p.id+":b"),"wire endpoint");
+  const z=CL.measure(s.id,choice);
+  for(const k of ["current","voltage","power"])assert(Number.isFinite(z[k])&&z[k]>=0,s.id+" finite "+k);
+  assert.equal(z.warning,"");
+  assert(CL.diagram(s.id,choice).includes("<svg"));
+ }
+ assert.equal(CL.reveal(state).measured,false);
+ const next=CL.reveal(CL.predict(state,"skip"));assert(next.measured);
+ assert(CL.render(next).includes("compare-result"));
+ const same=CL.choose(next,"b",0);assert.equal(same.measured,false);assert.equal(same.prediction,null);
+ assert.equal(CL.compare(same).winner,"same");assert.equal(CL.compare(same).controlled,false);
+ A.comparePage(s.id);assert(fake.innerHTML.includes('id="comparison-workspace"'));
+ assert(fake.innerHTML.includes('data-target="'+s.id+'"'));
+ assert(!fake.innerHTML.includes('id="compare-result"'));
+ assert.equal(CL.predict(next,"a"),next);
+}
+assert.equal(CL.compare(CL.start("switch")).winner,"b");
+assert.equal(CL.compare(CL.start("cell-count")).winner,"b");
+assert.equal(CL.compare(CL.start("cell-connection")).winner,"a");
+assert.equal(CL.compare(CL.start("bulb-connection")).winner,"b");
+assert.equal(CL.compare(CL.start("resistance")).winner,"a");
+assert(near(CL.measure("cell-count",0).current,1.5/10.15));
+assert(near(CL.measure("cell-count",1).current,3/10.3));
+assert(near(CL.measure("cell-connection",1).current,1.5/10.075));
+assert(near(CL.measure("bulb-connection",0).current,1.5/20.15));
+assert(near(CL.measure("bulb-connection",1).current,1.5/(1+.15/5)/10));
+assert(near(CL.measure("resistance",1).current,1.5/20.15));
+assert.equal(CL.measure("switch",0).current,0);
+assert(near(CL.measure("switch",1).current,1.5/10.17));
+const open=CL.build("switch",0),closed=CL.build("switch",1);
+assert.equal(CL.diagnose(open.parts,open.wires,C.solve(open.parts,open.wires)).kind,"check");
+assert.equal(CL.diagnose(closed.parts,closed.wires,C.solve(closed.parts,closed.wires)).kind,"ok");
+assert.equal(CL.diagnose([p("b","battery",1.5)],[["b:a","b:b"]],C.solve([p("b","battery",1.5)],[["b:a","b:b"]])).kind,"danger");
+assert.equal(CL.diagnose([],[],C.solve([],[])).kind,"check");
+const note={...CL.start("switch"),note:"<script>alert(1)</script>"};
+assert(!CL.render(note).includes("<script>"));assert(CL.render(note).includes("&lt;script&gt;"));
+A.home();assert(fake.innerHTML.includes('data-action="compare-open"'));
+A.coursePage("g4");assert(fake.innerHTML.includes('data-target="cell-count"'));
+console.log("OK: 5 dual-circuit scenarios, 10 circuit models, predictions, one-variable controls, diagnosis and note escaping");
