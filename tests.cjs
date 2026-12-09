@@ -469,6 +469,7 @@ assert.equal(new Set(DV.reviewedBookAssets.map(x=>x.id+":"+x.kind)).size,bookPat
 let totalBookBytes=0;
 for(const a of DV.reviewedBookAssets){
  assert(DV.validBookAsset(a)&&(EB.get(a.id)||EB.getAppliance(a.id)),a.path);
+ const topic=EB.get(a.id)||EB.getAppliance(a.id);assert((a.regions||[]).every(r=>r.part<topic.parts.length),a.path+" reviewed component region");
  const b=fs.readFileSync(path.join(__dirname,a.path));assert.equal(b.length,a.bytes,a.path+" byte size");
  assert.equal(require("node:crypto").createHash("sha256").update(b).digest("hex"),a.sha256,a.path+" content checksum");
  assert(b.length>=30&&b.toString("ascii",0,4)==="RIFF"&&b.toString("ascii",8,12)==="WEBP",a.path+" WebP format");
@@ -523,3 +524,20 @@ for(const x of EB.appliances){
 assert.equal(EB.applianceFlow("unknown"),"");assert.equal(EB.applianceFlowIndex("unknown",0),null);
 assert(EB.applianceFlow("appliance-fridge",4).includes("循環をもう一度"));
 console.log("OK: all appliance flow stages, selected states and component references");
+
+
+// Viewer metadata and controls: synthetic fixtures do not enter the production asset registry.
+const zoomFixture={...fixtureBookAsset,kind:"cutaway",path:"./assets/book/battery-cutaway-r1.webp",regions:[{part:0,x:.75,y:.65,zoom:3}]};
+assert(DV.validBookAsset(zoomFixture));assert(DV.validBookRegions(zoomFixture));
+for(const regions of [null,{},[{part:0,x:-.1,y:.5,zoom:2}],[{part:0,x:.5,y:1.1,zoom:2}],[{part:0,x:.5,y:.5,zoom:4}],[{part:0,x:.5,y:.5,zoom:1}],[{part:0,x:.5,y:.5,zoom:2},{part:0,x:.1,y:.1,zoom:3}],[{part:0,x:"0.5",y:.5,zoom:2}],[{part:-1,x:.5,y:.5,zoom:2}]])assert(!DV.validBookAsset({...zoomFixture,regions}),JSON.stringify(regions));
+assert(!DV.validBookAsset({...fixtureBookAsset,regions:zoomFixture.regions}));
+for(const z of [1,1.5,2,3])assert.equal(DV.normalizeBookZoom(z),z);
+for(const z of [0,4,"2",NaN,null,undefined])assert.equal(DV.normalizeBookZoom(z),1);
+const zoomHTML=DV.bookGallery(EB.get("battery"),[zoomFixture]);
+assert(zoomHTML.includes("data-book-viewer")&&zoomHTML.includes('data-zoom="1"'));
+assert.equal((zoomHTML.match(/data-book-zoom="/g)||[]).length,4);
+assert.equal((zoomHTML.match(/data-book-pan="/g)||[]).length,4);
+assert(zoomHTML.includes('data-book-focus-x="0.75"')&&zoomHTML.includes('data-book-focus-zoom="3"'));
+assert(!DV.bookGallery(EB.get("battery"),[{...zoomFixture,review:"draft"}]).includes("data-book-viewer"));
+assert(!DV.bookViewer({...zoomFixture,regions:[{part:99,x:.5,y:.5,zoom:2}]},EB.get("battery")).includes("data-book-focus-x"));
+console.log("OK: image zoom controls, approved regions, safe invalid values and no draft images");
