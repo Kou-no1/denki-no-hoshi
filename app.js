@@ -198,8 +198,18 @@
  function focusPageTitle(){const h=app.querySelector("h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
  function resetNav(){stopBlink();closeSerial();movePreview=null;partDrag=null;confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
- const visualDemoSelections={};
- function labDemo(id){return DenkiVisual.demo(id,visualDemoSelections[id]??(id==="mid"?1:0))}
+ const visualDemoSelections={},miniInquirySessions={};
+ function labDemo(id){return DenkiVisual.demo(id,visualDemoSelections[id]??(id==="mid"?1:0),miniInquirySessions[id])}
+ function miniInquiryAction(kind,target){
+  const [id,value]=String(target??"").split(":"),demo=$("#visual-demo"),panel=$("#mini-inquiry");
+  if(!demo||!panel||demo.dataset.demoId!==id||!DenkiVisual.inquiryState(id,null))return;
+  miniInquirySessions[id]=DenkiVisual.inquiryStep(id,miniInquirySessions[id],kind,value);
+  panel.outerHTML=annotate(DenkiVisual.inquiryHTML(id,miniInquirySessions[id]));
+  const next=$("#mini-inquiry");if(!next)return;
+  if(kind==="reveal")next.querySelector("#mini-inquiry-result-title")?.focus({preventScroll:true});
+  else if(kind==="reset")next.querySelector('[data-action="mini-inquiry-predict"]')?.focus({preventScroll:true});
+  else next.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+ }
  function visualDemoStep(target){
   const [id,raw]=String(target).split(":"),n=Number(raw),node=$("#visual-demo");
   if(!node||node.dataset.demoId!==id||!DenkiVisual.demos[id]||!Number.isInteger(n)||n<0||n>=DenkiVisual.demos[id].choices.length)return;
@@ -818,6 +828,9 @@ function backupCancel(){
   switch(name){
    case "program-operator":if(lesson?.kind==="program"&&["lt","gt"].includes(target)){progState.op=target==="lt"?"<":">";updateWorkspace()}break;
     case "visual-demo-step":visualDemoStep(target);break;
+    case "mini-inquiry-predict":miniInquiryAction("predict",target);break;
+    case "mini-inquiry-reveal":miniInquiryAction("reveal",target);break;
+    case "mini-inquiry-reset":miniInquiryAction("reset",target);break;
     case "backup-page":backupPage();break;
     case "backup-export":backupExport();break;
     case "backup-raw-export":backupExport(true);break;
