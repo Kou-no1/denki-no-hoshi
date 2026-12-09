@@ -1,0 +1,27 @@
+name: Release candidate QA
+on:
+  push:
+    branches:
+      - rebuild/learning-navigation-v0.2
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Model and storage regression
+        run: node tests.cjs
+      - name: Service worker mocked tests
+        run: node tests-pwa.cjs
+      - name: Install browser test dependency
+        run: npm install --no-save --no-package-lock playwright@1.51.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser smoke test (local synthetic data)
+        run: node tests-browser.cjs
