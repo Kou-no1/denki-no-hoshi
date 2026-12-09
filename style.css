@@ -402,3 +402,12 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 
 .iv-print-text{display:none;white-space:pre-wrap;overflow-wrap:anywhere}
 @media print{.iv-shell textarea{display:none!important}.iv-print-text{display:block}}
+
+/* v0.6 backup & offline status */
+.pwa-status{display:block;margin-top:6px;font-size:13px;color:#385c69}
+.bk-shell{min-width:0}.bk-shell h2{font-size:clamp(20px,3vw,24px);margin:0 0 10px}.bk-panel,.bk-preview{padding:clamp(12px,2vw,22px);background:#fffdf8;border:1px solid #b9cdd0;border-radius:14px;margin:16px 0;min-width:0}
+.bk-message:not(:empty){padding:12px;background:#e8f1f2;border-left:4px solid #42788a;border-radius:6px;overflow-wrap:anywhere}
+.bk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bk-grid>div{background:#edf5f5;border-radius:8px;padding:12px;display:grid;gap:5px;min-width:0}.bk-grid strong{font-size:23px;color:#27566a}.bk-grid span{overflow-wrap:anywhere}
+.bk-panel button,.bk-actions button{min-height:52px;white-space:normal;text-align:left}.bk-file-label{display:block;font-weight:700;margin:12px 0 6px}.bk-panel input[type=file]{width:100%;font:inherit;color:#254554;min-height:48px;max-width:100%}.bk-panel input[type=file]::file-selector-button{font:inherit;min-height:48px;border:2px solid #88a8b0;border-radius:8px;background:#edf5f5;color:#254554;cursor:pointer;white-space:normal;margin-right:8px}
+.bk-preview{border:2px solid #42788a;background:#f1f7f6}.bk-preview table{width:100%;border-collapse:collapse;font-size:15px;background:#fff}.bk-preview th,.bk-preview td{padding:8px;border-bottom:1px solid #c2d1d4;text-align:left}.bk-preview td{font-variant-numeric:tabular-nums}.bk-actions{display:flex;gap:8px;flex-wrap:wrap}.bk-actions button{flex:1 1 160px}.bk-shell button:focus-visible,.bk-shell input:focus-visible,.bk-preview:focus-visible{outline:3px solid #b16b00;outline-offset:3px}
+@media(max-width:600px){.bk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bk-preview th,.bk-preview td{padding:6px;font-size:13px}.bk-panel .primary{width:100%}}

@@ -8,8 +8,8 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,action,getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
-vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,testApp};",ctx);
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 const p=(id,type,value)=>({id,type,value});
@@ -312,3 +312,57 @@ for(const t of IL.tasks){
 const printable=IL.render({...IL.start("streetlight"),design:IL.normalizeDesign("streetlight",{note:"<example>\nsecond line",prediction:"prediction"})});
 assert(printable.includes('id="iv-print-note"'));assert(printable.includes("&lt;example&gt;"));assert(printable.includes('id="iv-print-prediction"'));
 console.log("OK: saved invention restoration, generated JS/model agreement using mocked micro:bit APIs, print note escaping");
+
+const BK=ctx.data.DenkiBackup;
+const memStorage=(initial={},failAt=0)=>{
+ const values=new Map(Object.entries(initial));let writes=0;
+ return {getItem:k=>values.has(k)?values.get(k):null,setItem(k,v){writes++;if(writes===failAt)throw Error("quota");values.set(k,v)},removeItem:k=>values.delete(k),values};
+};
+const circuitRecord={name:"旧回路",date:"2026/12/9",parts:[{id:"b",type:"battery",x:100,y:100,value:1.5},{id:"l",type:"bulb",x:350,y:100,value:10}],wires:[["b:a","l:a"],["b:b","l:b",{style:"curve",points:[{x:200,y:250}]}]]};
+const oldComplete={"3-1":{date:"2026-12-09",memo:"old"}},oldDesign=IL.saveRecord(null,"streetlight",expectedDesigns.streetlight,"2026-12-09T00:00:00.000Z");
+const existing=memStorage({"denki-v1:completed":JSON.stringify(oldComplete),"denki-v1:albums":JSON.stringify([circuitRecord]),"denki-v1:inventions":JSON.stringify(oldDesign),"denki-v1:course-motion":"false","unrelated-key":"untouched"});
+const snap=BK.snapshot(existing),payload=BK.makeBackup(snap,"2026-12-09T00:00:00.000Z");
+assert.equal(JSON.stringify(BK.parse(JSON.stringify(payload))),JSON.stringify(payload));
+const incoming={appId:"denki-no-hoshi",schemaVersion:1,createdAt:"2026-12-09",records:{completed:{"3-1":{date:"2026-12-09",memo:"new"},"3-2":true},albums:[circuitRecord,{...circuitRecord,name:"追加作品"}],encyclopedia:{schemaVersion:1,mastered:{battery:true}},inventions:IL.saveRecord(IL.saveRecord(null,"streetlight",{...expectedDesigns.streetlight,note:"other"},"2026-12-09T00:00:00.000Z"),"eco-light",expectedDesigns["eco-light"],"2026-12-09T00:00:00.000Z"),"course-motion":true,"learning-nav":{schemaVersion:1,course:"g3",last:"3-2"}}};
+const planned=BK.plan(snap,BK.parse(JSON.stringify(incoming)));
+assert.equal(planned.added.completed,1);assert.equal(planned.added.albums,1);assert.equal(planned.added.encyclopedia,1);assert.equal(planned.added.inventions,1);
+assert.equal(planned.conflicts.completed,1);assert.equal(planned.conflicts.inventions,1);assert.equal(planned.conflicts.settings,1);
+assert.equal(planned.next.completed["3-1"].memo,"old");assert.equal(planned.next.inventions.designs.streetlight.design.note,"");
+assert.equal(planned.next["course-motion"],false);
+assert(BK.apply(existing,planned).ok);
+assert.equal(existing.getItem("unrelated-key"),"untouched");
+assert.equal(existing.getItem("denki-v1:course-motion"),"false");
+assert.equal(JSON.parse(existing.getItem("denki-v1:albums")).length,2);
+assert.equal(Object.keys(BK.plan(BK.snapshot(existing),incoming).changes).length,0);
+const stale=memStorage(Object.fromEntries(snap.raw?Object.entries(snap.raw).filter(([k,v])=>v!==null).map(([k,v])=>["denki-v1:"+k,v]):[]));
+const stalePlan=BK.plan(BK.snapshot(stale),incoming);stale.setItem("denki-v1:course-motion","true");
+assert(BK.apply(stale,stalePlan).stale);assert.equal(stale.getItem("denki-v1:completed"),JSON.stringify(oldComplete));
+const fail=memStorage(Object.fromEntries(Object.entries(snap.raw).filter(([k,v])=>v!==null).map(([k,v])=>["denki-v1:"+k,v])),2);
+const failPlan=BK.plan(BK.snapshot(fail),incoming),failResult=BK.apply(fail,failPlan);
+assert(!failResult.ok);assert(failResult.rollback);assert.equal(fail.getItem("denki-v1:completed"),JSON.stringify(oldComplete));assert.equal(fail.getItem("denki-v1:albums"),JSON.stringify([circuitRecord]));assert.equal(fail.getItem("denki-v1:encyclopedia"),null);
+function rejects(fn){let rejected=false;try{fn()}catch{rejected=true}assert(rejected,"invalid data must be rejected")}
+rejects(()=>BK.parse("{"));
+rejects(()=>BK.parse(JSON.stringify({...incoming,appId:"other"})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,schemaVersion:2})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{bad:{}}})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{albums:[{...circuitRecord,parts:[{...circuitRecord.parts[0],id:'b" onclick="bad'}]}]}})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{albums:[{...circuitRecord,wires:[["b:a","unknown:b"]]}]}})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{albums:[{...circuitRecord,parts:[{...circuitRecord.parts[0],value:"x"}]}]}})));
+rejects(()=>BK.parse(JSON.stringify({...incoming,records:{inventions:{schemaVersion:1,designs:{"streetlight":{design:{rules:{light:{op:"x",value:999}},pattern:"lamp"},savedAt:""}}}}})));
+rejects(()=>BK.snapshot(memStorage({"denki-v1:completed":"not-json"})));
+const full=memStorage({"denki-v1:albums":JSON.stringify(Array.from({length:80},(_,i)=>({...circuitRecord,name:"作品"+i})))});
+rejects(()=>BK.plan(BK.snapshot(full),{...incoming,records:{albums:[{...circuitRecord,name:"new"}]}}));
+assert.equal(JSON.parse(full.getItem("denki-v1:albums")).length,80);
+const legacy=memStorage({"denki-v1:albums":JSON.stringify([circuitRecord]),"denki-v1:completed":JSON.stringify(oldComplete)});
+assert.equal(BK.summarize(BK.snapshot(legacy).data).albums,1);
+A.backupPage();assert(fake.innerHTML.includes('id="backup-file"'));
+A.home();assert(fake.innerHTML.includes('data-action="backup-page"'));
+const manifest=JSON.parse(read("manifest.webmanifest"));
+assert.equal(manifest.start_url,"./");assert.equal(manifest.scope,"./");assert.equal(manifest.icons.length,2);
+const html=read("index.html"),sw=read("sw.js");
+for(const path of ["style.css","circuit.js","lessons.js","experiments.js","learning-nav.js","comparison-lab.js","electricity-book.js","invention-lab.js","backup.js","app.js","pwa.js"]){
+ assert(html.includes("./"+path+"?v=0.6.0"),path+" version");
+ assert(sw.includes('"./'+path+'?v=0.6.0"'),path+" precache");
+}
+assert(!sw.includes("skipWaiting("));assert(sw.includes('url.origin!==scope.origin'));assert(sw.includes('key.startsWith(prefix)'));
+console.log("OK: backup validation, legacy and duplicate merge, conflicts, stale plans, rollback, capacity and precache manifest");
