@@ -37,9 +37,11 @@ const DenkiVisual=(function visualFactory(){
  }
  function normalizeBookZoom(value){return bookZoomLevels.includes(value)?value:1}
  function bookViewer(a,item){
-  if(!validBookAsset(a))return "";
+  return validBookAsset(a)?renderBookViewer(a,item,bookImage(a),false):"";
+ }
+ function renderBookViewer(a,item,imageHTML,draft=false){
   const regions=(a.regions||[]).filter(r=>Array.isArray(item?.parts?.[r.part])&&typeof item.parts[r.part][0]==="string");
-  return `<div class="eb-image-viewer" data-book-viewer><div class="eb-image-viewport" tabindex="0" role="region" aria-label="画像の観察範囲。拡大後はスクロールして移動できます" data-zoom="1" style="--book-view-ratio:${a.width}/${a.height}">${bookImage(a)}</div><div class="eb-viewer-controls"><div class="eb-zoom-options" role="group" aria-label="画像の拡大率">${bookZoomLevels.map(z=>`<button type="button" class="secondary" data-book-zoom="${z}" aria-pressed="${z===1}">${z===1?"全体":z===1.5?"1.5倍":z+"倍"}</button>`).join("")}</div><p class="eb-zoom-status" role="status">全体表示</p><div class="eb-pan-options" role="group" aria-label="画像の観察位置">${[["left","← 左"],["up","↑ 上"],["down","↓ 下"],["right","右 →"]].map(([k,label])=>`<button type="button" class="secondary" data-book-pan="${k}" disabled>${label}</button>`).join("")}</div>${regions.length?`<p><strong>部分を選んで拡大</strong></p><div class="eb-focus-options">${regions.map(r=>`<button type="button" class="secondary" data-book-focus-x="${r.x}" data-book-focus-y="${r.y}" data-book-focus-zoom="${r.zoom}">${esc(item.parts[r.part][0])}</button>`).join("")}</div>`:""}<p class="tiny">拡大して移動し、細部を観察しよう。全体を選ぶと元に戻ります。拡大は表示倍率で、原本の解像度は変わりません。</p></div></div>`;
+  return `<div class="eb-image-viewer" data-book-viewer><div class="eb-image-viewport" tabindex="0" role="region" aria-label="画像の観察範囲。拡大後はスクロールして移動できます" data-zoom="1" style="--book-view-ratio:${a.width}/${a.height}">${imageHTML}</div><div class="eb-viewer-controls"><div class="eb-zoom-options" role="group" aria-label="画像の拡大率">${bookZoomLevels.map(z=>`<button type="button" class="secondary" data-book-zoom="${z}" aria-pressed="${z===1}">${z===1?"全体":z===1.5?"1.5倍":z+"倍"}</button>`).join("")}</div><p class="eb-zoom-status" role="status">全体表示</p><div class="eb-pan-options" role="group" aria-label="画像の観察位置">${[["left","← 左"],["up","↑ 上"],["down","↓ 下"],["right","右 →"]].map(([k,label])=>`<button type="button" class="secondary" data-book-pan="${k}" disabled>${label}</button>`).join("")}</div>${regions.length?`<p><strong>${draft?"部位の位置候補（未確認）":"部分を選んで拡大"}</strong></p><div class="eb-focus-options">${regions.map(r=>`<button type="button" class="secondary" data-book-focus-x="${r.x}" data-book-focus-y="${r.y}" data-book-focus-zoom="${r.zoom}">${esc(item.parts[r.part][0])}</button>`).join("")}</div>`:""}<p class="tiny">拡大して移動し、細部を観察しよう。全体を選ぶと元に戻ります。拡大は表示倍率で、原本の解像度は変わりません。</p></div></div>`;
  }
  function hydrateBookViewers(root){
   for(const viewer of root.querySelectorAll("[data-book-viewer]")){
@@ -77,8 +79,10 @@ const DenkiVisual=(function visualFactory(){
   return Object.keys(bookAssetKinds).map(k=>found.get(k)).filter(Boolean);
  }
  function bookImage(a,thumbnail=false){
-  if(!validBookAsset(a))return "";
-  return `<span class="dv-dedicated ${thumbnail?"dv-dedicated-thumb":""}" data-visual-kind="dedicated" data-visual-id="${esc(a.id)}" data-book-kind="${esc(a.kind)}" style="--book-image-ratio:${a.width}/${a.height}"><span class="dv-book-fallback">${esc(a.alt)}<small>画像を読み込み中</small></span><img src="${esc(a.path)}" width="${a.width}" height="${a.height}" alt="${thumbnail?"":esc(a.alt)}" decoding="async" draggable="false" data-book-image></span>`;
+  return validBookAsset(a)?renderBookImage(a,a.path,thumbnail):"";
+ }
+ function renderBookImage(a,src,thumbnail=false){
+  return `<span class="dv-dedicated ${thumbnail?"dv-dedicated-thumb":""}" data-visual-kind="dedicated" data-visual-id="${esc(a.id)}" data-book-kind="${esc(a.kind)}" style="--book-image-ratio:${a.width}/${a.height}"><span class="dv-book-fallback">${esc(a.alt)}<small>画像を読み込み中</small></span><img src="${esc(src)}" width="${a.width}" height="${a.height}" alt="${thumbnail?"":esc(a.alt)}" decoding="async" draggable="false" data-book-image></span>`;
  }
  function bookCardArt(item){
   const a=bookAssetsFor(item.id).find(x=>x.kind==="exterior");
@@ -102,12 +106,78 @@ const DenkiVisual=(function visualFactory(){
    img.addEventListener("load",update);img.addEventListener("error",update);update();
   }
  }
+
+ // Local draft preview packs never enter reviewedBookAssets, storage, or the PWA cache.
+ const draftIds=["appliance-fan","appliance-dryer","appliance-vacuum","appliance-fridge","appliance-rice-cooker","appliance-washer"];
+ const draftFileLimit=16_000_000;
+ const draftRequire=(ok,msg)=>{if(!ok)throw Error(msg)};
+ function parseDraftPack(raw,lookup){
+  draftRequire(raw&&raw.schemaVersion===1&&raw.kind==="denki-local-draft-preview"&&raw.review==="draft","試作画像パックの形式が違います。");
+  draftRequire(Array.isArray(raw.entries)&&raw.entries.length>=1&&raw.entries.length<=draftIds.length,"画像の件数が不正です。");
+  let total=0;const seen=new Set();
+  return raw.entries.map(a=>{
+   draftRequire(a&&draftIds.includes(a.id)&&!seen.has(a.id)&&lookup(a.id),"製品IDが不正、または重複しています。");seen.add(a.id);
+   draftRequire(a.review==="draft"&&a.kind==="cutaway"&&a.creator==="GPT Images","試作画像だけを読み込めます。");
+   draftRequire(Number.isInteger(a.revision)&&a.revision>=1&&a.revision<=999,"画像の版が不正です。");
+   draftRequire(Number.isInteger(a.width)&&Number.isInteger(a.height)&&Math.min(a.width,a.height)>=600&&Math.max(a.width,a.height)>=1200&&Math.max(a.width,a.height)<=4096,"画像の寸法が範囲外です。");
+   draftRequire(Number.isInteger(a.bytes)&&a.bytes>=30&&a.bytes<=1_500_000&&typeof a.sha256==="string"&&/^[a-f0-9]{64}$/.test(a.sha256),"画像のサイズまたはハッシュが不正です。");
+   total+=a.bytes;draftRequire(total<=9_000_000,"画像全体の容量が大きすぎます。");
+   draftRequire(typeof a.webp==="string"&&a.webp.length===4*Math.ceil(a.bytes/3)&&/^[A-Za-z0-9+/]+={0,2}$/.test(a.webp),"画像データの形式が不正です。");
+   draftRequire(Array.isArray(a.regions)&&validBookRegions(a)&&a.regions.every(r=>r.part<lookup(a.id).parts.length),"部位の位置候補が不正です。");
+   return {id:a.id,kind:a.kind,revision:a.revision,width:a.width,height:a.height,bytes:a.bytes,sha256:a.sha256,review:"draft",regions:a.regions.map(r=>({part:r.part,x:r.x,y:r.y,zoom:r.zoom})),webp:a.webp,alt:lookup(a.id).name+"の生成による内部構造の試作画像"};
+  });
+ }
+ async function verifyDraftPack(raw,lookup){
+  const rows=parseDraftPack(raw,lookup);
+  draftRequire(typeof crypto!=="undefined"&&crypto.subtle,"安全な画像検証にはHTTPSまたはlocalhostが必要です。");
+  for(const a of rows){
+   const bytes=Uint8Array.from(atob(a.webp),c=>c.charCodeAt(0));
+   draftRequire(bytes.length===a.bytes&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP","WebP画像のデータが不正です。");
+   const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+   draftRequire(digest===a.sha256,"画像のハッシュが一致しません。");
+   const img=new Image();img.src="data:image/webp;base64,"+a.webp;
+   try{await img.decode()}catch{throw Error("画像を読み込めません。")}
+   draftRequire(img.naturalWidth===a.width&&img.naturalHeight===a.height,"画像の実寸が記録と違います。");
+  }
+  return rows;
+ }
+ function draftPreviewPanel(){
+  return '<details class="eb-panel ea-draft-preview" data-draft-preview><summary>先生・制作者用：試作画像を端末から読み込む</summary><p><strong>レビュー専用・未確認の生成イラスト</strong>。公開教材ではありません。実際の機種の断面・修理手順ではなく、部位の位置も候補です。</p><label class="ea-draft-file-label">試作プレビューパック（JSON）<input type="file" accept=".json,application/json" data-draft-file></label><button type="button" class="secondary" data-draft-clear disabled>読み込んだ画像を消す</button><p data-draft-status role="status" aria-live="polite">ファイルを選んでください。</p><div data-draft-content></div><p class="tiny">画像はこのページ内だけに保持します。外部送信、学習記録への保存、公開・承認への変更は行いません。</p></details>';
+ }
+ function hydrateDraftPreview(root){
+  for(const panel of root.querySelectorAll("[data-draft-preview]")){
+   if(panel.dataset.draftBound)continue;
+   const input=panel.querySelector("[data-draft-file]"),clear=panel.querySelector("[data-draft-clear]"),status=panel.querySelector("[data-draft-status]"),content=panel.querySelector("[data-draft-content]");
+   if(!input||!clear||!status||!content)continue;
+   panel.dataset.draftBound="1";let ticket=0,rows=[],selected=null;
+   const lookup=id=>ElectricityBook.getAppliance(id);
+   function show(id){
+    const a=rows.find(x=>x.id===id),item=lookup(id);if(!a||!item)return;
+    selected=id;
+    content.innerHTML=`<div class="ea-draft-switch" role="group" aria-label="試作画像の製品選択">${rows.map(x=>`<button type="button" class="secondary" data-draft-topic="${esc(x.id)}" aria-pressed="${x.id===selected}">${esc(lookup(x.id).name)}</button>`).join("")}</div><section class="ea-draft-view"><h3>${esc(item.name)} <small>試作・未確認</small></h3><p>${esc(item.summary)}</p><figure class="eb-image-figure">${renderBookViewer(a,item,renderBookImage(a,"data:image/webp;base64,"+a.webp),true)}<figcaption>実寸 ${a.width} × ${a.height}px ・ 画像の版 r${a.revision} ・ 部位候補 ${a.regions.length}/${item.parts.length}</figcaption></figure><details><summary>部品の機能解説（画像位置とは別）</summary><dl>${item.parts.map(([name,desc])=>`<dt><strong>${esc(name)}</strong></dt><dd>${esc(desc)}</dd>`).join("")}</dl></details></section>`;
+    hydrateDedicated(content);hydrateBookViewers(content);
+   }
+   input.addEventListener("change",async()=>{
+    const file=input.files?.[0];if(!file)return;
+    const current=++ticket;input.value="";status.textContent="画像データを検証しています…";panel.setAttribute("aria-busy","true");
+    try{
+     draftRequire(file.size>0&&file.size<=draftFileLimit,"ファイルが空か容量が大きすぎます。");
+     const result=await verifyDraftPack(JSON.parse(await file.text()),lookup);
+     if(current!==ticket||!panel.isConnected)return;
+     rows=result;clear.disabled=false;show(rows[0].id);status.textContent=rows.length+"製品の試作画像を読み込みました（未確認）。";
+    }catch(e){if(current===ticket&&panel.isConnected)status.textContent="読み込みできませんでした。 "+(e instanceof SyntaxError?"JSONの形式を確認してください。":e.message);}
+    finally{if(current===ticket)panel.removeAttribute("aria-busy");}
+   });
+   clear.addEventListener("click",()=>{ticket++;rows=[];selected=null;content.replaceChildren();clear.disabled=true;input.value="";panel.removeAttribute("aria-busy");status.textContent="試作画像を消しました。";input.focus();});
+   content.addEventListener("click",e=>{const b=e.target.closest("[data-draft-topic]");if(b&&content.contains(b)){show(b.dataset.draftTopic);content.querySelector('[data-draft-topic][aria-pressed="true"]')?.focus({preventScroll:true});}});
+  }
+ }
  function photo(id,label,extra=""){
   const c=crops[id]||crops.g3,[x,y,w,h]=c;
   return `<span class="dv-art ${extra}" data-visual-kind="raster" data-visual-id="${esc(id)}" style="--dv-ratio:${w}/${h};--dv-aspect:${w/h};--dv-w:${pc(W,w)};--dv-h:${pc(H,h)};--dv-x:${pc(-x,w)};--dv-y:${pc(-y,h)}"><span class="dv-fallback">${esc(label||courseNames[id]||id)}<small>器具イメージ</small></span><img src="${source}" width="${W}" height="${H}" alt="" decoding="async" draggable="false" data-dv-image data-crop="${c.join(",")}"></span>`;
  }
  function hydrate(root){
-  hydrateDedicated(root);hydrateBookViewers(root);
+  hydrateDedicated(root);hydrateBookViewers(root);hydrateDraftPreview(root);
   for(const img of root.querySelectorAll("img[data-dv-image]")){
    if(img.dataset.dvBound)continue;img.dataset.dvBound="1";
    const update=()=>{const loaded=img.complete&&img.naturalWidth>0;img.classList.toggle("dv-loaded",loaded);const parent=img.closest(".dv-art");parent?.classList.toggle("dv-missing",img.complete&&!img.naturalWidth);parent?.classList.toggle("dv-ready",loaded)};
@@ -235,6 +305,6 @@ const DenkiVisual=(function visualFactory(){
  if(!content&&!art)return `<div class="dv-lab-caption"><strong>${esc(captions[id]||"条件を変えて調べる")}</strong><p>次のグラフの変化に注目しよう。</p></div>`;
  return `<section class="dv-lab-panel"><h3>${esc(captions[id]||"条件を変えて調べる")}</h3><div class="dv-lab-media ${art&&content?"has-photo":""}">${art?`<div class="dv-lab-photo">${photo(art,courseNames[art]||"実験器具")}<p class="tiny">器具の外観イメージ・配線図ではありません</p></div>`:""}${content?`<div class="dv-lab-model">${content}<p class="tiny">画面内のモデル・模式図</p></div>`:""}</div></section>`;
 }
- return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,validBookRegions,bookZoomLevels,normalizeBookZoom,bookAssetsFor,bookImage,bookViewer,bookCardArt,bookGallery,hydrateDedicated,hydrateBookViewers,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
+ return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,validBookRegions,bookZoomLevels,normalizeBookZoom,bookAssetsFor,bookImage,bookViewer,bookCardArt,bookGallery,hydrateDedicated,hydrateBookViewers,draftPreviewPanel,parseDraftPack,verifyDraftPack,hydrateDraftPreview,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
 })();
 if(typeof module!=="undefined")module.exports=DenkiVisual;
