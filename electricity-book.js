@@ -269,8 +269,8 @@ const ElectricityBook=(function bookFactory(){
       "m-6"
     ],
     "source": [
-      "日本電機工業会「掃除機の上手な選び方」",
-      "https://www.jema-net.or.jp/living/soujiki/erabikata.html"
+      "東芝ライフスタイル「クリーナーの構造と吸い込むしくみを知りたい」",
+      "https://faq-toshiba-lifestyle.dga.jp/faq_detail.html?category=123&id=424&page=1"
     ],
     "q": [
       "紙パックの主な役割は？",
