@@ -47,6 +47,29 @@ async function main(){
    await openHome();await click(page,"invent-list");await click(page,"invent-open","eco-light");await waitVisible(page,"#invent-workspace");await noOverflow(page,"invention "+width);
    await openHome();await click(page,"backup-page");await waitVisible(page,"#backup-file");await noOverflow(page,"backup "+width);
   }
+  // Confirm actual click-through, not just generated HTML, for each changed mini-lab route.
+  await page.setViewportSize({width:390,height:844});
+  for(const [i,lessonId] of ["3-1","4-1","4-2"].entries()){
+   await openHome();await page.locator('.grade-entry[data-course="g4"]').click();
+   await click(page,"visual-demo-step","g4:"+i);await noOverflow(page,"g4 selected "+i);
+   await page.locator('#visual-demo [data-lesson="'+lessonId+'"]').click();await waitVisible(page,"#workspace");
+   assert((await page.locator(".lesson-head .eyebrow").textContent()).includes("MISSION "+lessonId.toUpperCase()),lessonId);
+  }
+  await openHome();await page.locator('.grade-entry[data-course="code"]').click();
+  for(const [i,expected] of ["点灯","消灯","消灯"].entries()){
+   await click(page,"visual-demo-step","code:"+i);
+   assert((await page.locator("#visual-demo .dv-observation").textContent()).includes(expected),"light boundary "+i);
+  }
+  await noOverflow(page,"light demo boundary");
+  await page.locator('#visual-demo [data-lesson="p-1"]').click();await waitVisible(page,"#workspace");
+  assert((await page.locator(".lesson-head .eyebrow").textContent()).includes("MISSION P-1"));
+  for(const id of ["m-9","h-5"]){
+   await openHome();await page.locator('.grade-entry[data-course="high"]').click();await noOverflow(page,"high demo choices");
+   await page.locator('#visual-demo [data-lesson="'+id+'"]').click();await waitVisible(page,"#workspace");
+   assert((await page.locator(".lesson-head .eyebrow").textContent()).includes("MISSION "+id.toUpperCase()));
+  }
+  console.log("OK: mini-lab navigation and threshold boundary in real Chromium");
+
   await page.setViewportSize({width:1024,height:800});
   await openHome();await page.locator('.grade-entry[data-course="g3"]').click();await page.locator('[data-lesson="3-1"]').first().click();await waitVisible(page,"#circuit");
   for(const terminal of ["b:a","l:a","b:b","l:b"]){await page.locator('[data-terminal="'+terminal+'"]').click()}
