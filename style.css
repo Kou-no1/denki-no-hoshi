@@ -516,3 +516,30 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .eb-image-figure.dv-ready .eb-open-image{display:inline-block;width:fit-content}
 @media(max-width:480px){.eb-observation-grid,.eb-image-grid{grid-template-columns:1fr}}
 @media print{.eb-observation-card:not([open])>p{display:block!important}.eb-observation-card summary{break-after:avoid}.eb-observation-card{break-inside:avoid}.eb-observation-chevron,.eb-open-image{display:none!important}}
+
+
+/* Everyday appliance encyclopedia: no empty or fabricated image tiles. */
+.ea-entry{width:100%;display:flex;align-items:center;justify-content:space-between;gap:18px;text-align:left;padding:20px;margin:0 0 16px;border:1px solid #aec5cc;border-radius:15px;background:#edf5f5;color:#254859;white-space:normal}
+.ea-entry>span:first-child{display:grid;gap:6px}
+.ea-entry small,.ea-card-body small{font-weight:700;color:#446775}
+.ea-entry strong{font-size:clamp(20px,3vw,27px);line-height:1.5}
+.ea-entry>span:last-child{font-size:24px}
+.ea-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:14px;align-items:stretch}
+.ea-card{display:grid;text-align:left;grid-template-rows:auto 1fr;gap:0;padding:0;background:#fff;border:1px solid #b7cbd0;border-radius:14px;overflow:hidden;min-width:0;color:#254859;white-space:normal}
+.ea-card>.dv-dedicated{height:auto;aspect-ratio:4/3;border:0;border-radius:0}
+.ea-card-body{display:grid;gap:10px;align-content:start;padding:17px;line-height:1.7;overflow-wrap:anywhere}
+.ea-card-body>strong{font-size:clamp(19px,2.5vw,24px)}
+.ea-energy{display:block;border-left:4px solid #39778a;background:#e6f0f1;padding:8px 12px;line-height:1.7;font-weight:700;border-radius:7px;overflow-wrap:anywhere}
+.ea-hero-energy{font-size:clamp(16px,2.5vw,22px);margin:14px 0}
+.ea-card-status{font-size:12px;color:#4b6874}
+.ea-image-pending{padding:12px 15px;background:#f5f4ef;border:1px dashed #bfbcb2;border-radius:10px;color:#59635e;line-height:1.7}
+.ea-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px;list-style:none;counter-reset:ea-flow;margin:12px 0;padding:0}
+.ea-flow li{counter-increment:ea-flow;display:grid;gap:8px;align-content:start;min-width:0;padding:14px;background:#f2f7f6;border:1px solid #bed0d3;border-radius:10px;line-height:1.7;overflow-wrap:anywhere}
+.ea-flow li::before{content:"STEP " counter(ea-flow);font-size:12px;font-weight:800;color:#346477}
+.ea-links{display:flex;flex-wrap:wrap;gap:10px}
+.ea-links button{min-height:48px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.ea-part summary>strong{min-width:0;overflow-wrap:anywhere}
+.ea-shell .eb-image-grid:has(.eb-image-figure:only-child){grid-template-columns:1fr}
+.ea-shell .eb-image-figure:has([data-book-kind="cutaway"]){grid-column:1/-1}
+.ea-shell .eb-image-figure:has([data-book-kind="cutaway"]) .dv-dedicated{max-width:100%;margin:auto}
+@media(max-width:480px){.ea-grid,.ea-flow{grid-template-columns:1fr}.ea-links button{width:100%}}
