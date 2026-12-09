@@ -7,8 +7,8 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,action,getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
-vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,testApp};",ctx);
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,action,getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 const p=(id,type,value)=>({id,type,value});
@@ -169,3 +169,48 @@ A.action("compare-retry");
 assert.equal(A.getCompareState().measured,false);
 assert.equal(A.getCompareState().prediction,null);
 console.log("OK: comparison action routing, remeasurement and session restoration");
+
+const EB=ctx.data.ElectricityBook;
+assert.equal(EB.items.length,27);
+assert.equal(new Set(EB.items.map(x=>x.id)).size,EB.items.length);
+const emptyBook=EB.normalize(null);
+assert.equal(Object.keys(emptyBook.mastered).length,0);
+for(const x of EB.items){
+ assert(x.parts.length>=3&&x.summary&&x.safety&&x.misconception&&x.prompt,x.id+" content");
+ assert(x.gradeBands.every(g=>Object.hasOwn(EB.grades,g)),x.id+" grades");
+ assert(Object.hasOwn(EB.categories,x.category),x.id+" category");
+ assert(x.refs.every(k=>Object.hasOwn(EB.sources,k)),x.id+" references");
+ assert(x.lessons.length&&x.lessons.every(k=>D.lessons.some(l=>l.id===k)),x.id+" links");
+ if(x.compare)assert(CL.scene(x.compare),x.id+" comparison link");
+ assert.equal(new Set(x.quiz.options).size,3);
+ assert(x.quiz.answer>=0&&x.quiz.answer<3);
+ for(let a=0;a<3;a++){
+  const r=EB.record(emptyBook,x.id,a);
+  assert.equal(r.valid,true);assert.equal(r.correct,a===x.quiz.answer);
+  assert.equal(!!r.progress.mastered[x.id],a===x.quiz.answer);
+ }
+ const right=EB.record(emptyBook,x.id,x.quiz.answer);
+ const wrong=EB.record(right.progress,x.id,(x.quiz.answer+1)%3);
+ assert.equal(wrong.progress.mastered[x.id],true);
+ assert.equal(EB.record(emptyBook,x.id,5).valid,false);
+ A.bookDetail(x.id);
+ assert(fake.innerHTML.includes('id="book-quiz"'),x.id+" detail");
+ assert(fake.innerHTML.includes('data-lesson="'+x.lessons[0]+'"'),x.id+" lesson CTA");
+ A.action("book-answer",String(x.quiz.answer));
+ assert(A.getBook().bookProgress.mastered[x.id],x.id+" progress");
+ assert(fake.innerHTML.includes("book-feedback"));
+}
+assert.equal(Object.keys(emptyBook.mastered).length,0);
+assert.equal(Object.keys(EB.normalize({schemaVersion:1,mastered:{unknown:true,battery:true,bulb:1}}).mastered).join(","),"battery");
+for(const g of Object.keys(EB.grades)){
+ const subset=EB.select(g);assert(subset.length>0);assert(subset.every(x=>x.gradeBands.includes(g)));
+}
+for(const c of Object.keys(EB.categories))assert(EB.select("all",c).every(x=>x.category===c));
+A.action("book-open","g5");assert.equal(A.getBook().bookGrade,"g5");
+assert(fake.innerHTML.includes('data-target="electromagnet"'));assert(!fake.innerHTML.includes('data-target="battery"'));
+A.action("book-category","magnet");assert.equal(A.getBook().bookCategory,"magnet");
+A.action("book-topic","electromagnet");A.action("book-back");assert.equal(A.getBook().bookGrade,"g5");assert.equal(A.getBook().bookCategory,"magnet");
+A.home();assert(fake.innerHTML.includes('data-action="book-open"'));
+A.coursePage("g6");assert(fake.innerHTML.includes('data-action="book-open" data-target="g6"'));
+assert.equal(Object.keys(A.getBook().bookProgress.mastered).length,EB.items.length);
+console.log("OK: encyclopedia topics, filters, all quiz choices, mastery storage schema and mission links");

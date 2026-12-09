@@ -354,3 +354,30 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
  .cl-chosen{font-size:14px}
 }
 .cl-topics button:focus-visible,.cl-options button:focus-visible,.cl-entry:focus-visible,.cl-measure:focus-visible,.cl-result:focus-visible{outline:3px solid #b16b00;outline-offset:3px}
+
+/* v0.4 — encyclopedia, original copy and existing theme artwork */
+.extra-learning-entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin:14px 0 22px}
+.extra-learning-entries>.cl-entry{margin:0}
+.eb-entry{display:flex;align-items:center;gap:14px;padding:14px 16px;min-height:88px;width:100%;border:2px solid #27566a;background:#edf5f5;color:#244859;border-radius:14px;text-align:left;line-height:1.5}
+.eb-entry:hover{background:#dcecef}.eb-entry>span:last-child{display:grid;gap:4px;min-width:0}.eb-entry strong{font-size:clamp(18px,2.5vw,22px)}.eb-entry small{font-size:13px;font-weight:700}
+.eb-art{display:block;aspect-ratio:1;width:100%;background:#e9efef url("./assets/course-illustrations.png") var(--eb-x) var(--eb-y)/400% 200% no-repeat;border:1px solid #b9cdd0;border-radius:12px}
+.eb-art-small{width:76px;flex:none}.eb-shell{min-width:0}.eb-shell h2{font-size:clamp(20px,3vw,24px);margin:0 0 12px}.eb-progress{font-weight:700;padding:8px 12px;border-left:4px solid #42788a;background:#e8f1f2}
+.eb-filter-panel,.eb-panel{padding:clamp(12px,2vw,22px);border:1px solid #b9cdd0;background:#fffdf8;border-radius:12px;margin:16px 0;min-width:0}
+.eb-filters,.eb-answers,.eb-related{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.eb-filters button,.eb-answers button{min-height:48px;padding:8px 12px;border:2px solid #88a8b0;border-radius:9px;background:#fffdf8;color:#254554;line-height:1.55;font-size:16px}
+.eb-filters button[aria-pressed=true],.eb-answers button[aria-pressed=true]{background:#27566a;color:#fff;border-color:#27566a}
+.eb-filters button[aria-pressed=true]::before,.eb-answers button[aria-pressed=true]::before{content:"✓ ";font-weight:700}
+.eb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}
+.eb-card{display:flex;align-items:flex-start;gap:12px;min-height:155px;padding:12px;border:1px solid #8caab4;background:#fffdf8;border-radius:12px;text-align:left;color:#254554;line-height:1.5;min-width:0}
+.eb-card:hover{background:#edf5f5}.eb-card-visual{width:82px;flex:none;display:grid;gap:4px;text-align:center;justify-items:center}.eb-card-visual small{font-size:10px}
+.eb-card-visual svg{width:76px;height:62px;background:#edf5f5;border-radius:8px;padding:5px}
+.eb-card-text{display:grid;gap:4px;min-width:0}.eb-card-text>small{font-size:12px;color:#45636e}.eb-card-text>strong{font-size:19px;overflow-wrap:anywhere}.eb-card-text>span{font-size:14px;overflow-wrap:anywhere}.eb-card-status{font-weight:700;color:#27566a}
+.eb-feature{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;align-items:center;margin:16px 0}
+.eb-feature-visual{min-width:0}.eb-feature-visual p{margin:6px 0}.eb-part-icon{display:flex;align-items:center;gap:10px;background:#edf5f5;padding:8px;border-radius:8px}.eb-part-icon svg{width:86px;height:62px;flex:none}.eb-part-icon span{font-size:14px}
+.eb-structure{display:grid;gap:8px;margin:0}.eb-structure>div{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr);gap:10px;border-bottom:1px solid #d7e2e4;padding:8px 0}.eb-structure dt{font-weight:700;color:#27566a}.eb-structure dd{margin:0;overflow-wrap:anywhere}
+.eb-safety{padding:14px 16px;border:1px solid #b77856;border-left:4px solid #a75832;background:#fff2e8;border-radius:10px;margin:16px 0}
+.eb-answers{display:grid;grid-template-columns:1fr}.eb-answers button{text-align:left;min-height:52px}.eb-feedback{border-left:4px solid #ab7336;background:#fff4df;padding:12px;border-radius:6px}.eb-feedback.eb-correct{border-color:#347a6a;background:#e6f3ee}
+.eb-related button{min-height:52px;text-align:left;white-space:normal;flex:1 1 220px}
+.eb-shell button:focus-visible,.eb-entry:focus-visible,.eb-feedback:focus-visible{outline:3px solid #b16b00;outline-offset:3px}
+@media(max-width:600px){.eb-feature{grid-template-columns:1fr;gap:10px}.eb-feature-visual .eb-art{width:min(100%,260px);margin:auto}.eb-filters button{font-size:15px}.eb-structure>div{grid-template-columns:1fr;gap:3px}.eb-card{min-height:130px}.eb-entry .eb-art-small{width:56px}}
+@media print{.eb-filters,.eb-related,.eb-answers,.extra-learning-entries{display:none!important}.eb-panel,.eb-safety{break-inside:avoid}.eb-feature{grid-template-columns:180px 1fr}.eb-feature-visual{max-width:180px}}
