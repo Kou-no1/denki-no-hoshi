@@ -124,6 +124,34 @@ async function main(){
   await context.setOffline(false);await openHome();
   assert.deepEqual(errors,[],"browser JavaScript errors");assert.deepEqual(badLocal,[],"missing local assets");
 
+
+  // Appliance supplement: all topics at phone and desktop widths, including real quiz actions.
+  const applianceCases=[["appliance-fan",1],["appliance-dryer",0],["appliance-vacuum",2],["appliance-fridge",0],["appliance-rice-cooker",1],["appliance-washer",1]];
+  const applianceBefore=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith("denki-v1:"))));
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await waitVisible(page,".ea-grid");
+   assert.equal(await page.locator(".ea-card").count(),6);await noOverflow(page,"appliances "+width);
+   for(const [id,answer] of applianceCases){
+    await click(page,"appliance-topic",id);await waitVisible(page,"#appliance-quiz");
+    assert.equal(await page.locator("[data-appliance-id]").getAttribute("data-appliance-id"),id);
+    const parts=page.locator(".ea-part");assert.equal(await parts.count(),5);
+    for(let i=0;i<5;i++){await parts.nth(i).locator("summary").click();assert(await parts.nth(i).locator("p").isVisible());await parts.nth(i).locator("summary").click();}
+    await click(page,"appliance-answer",String((answer+1)%3));await waitVisible(page,"#appliance-feedback");assert(!(await page.locator("#appliance-feedback").getAttribute("class")).includes("eb-correct"));
+    await click(page,"appliance-answer",String(answer));await waitVisible(page,"#appliance-feedback");assert((await page.locator("#appliance-feedback").getAttribute("class")).includes("eb-correct"));
+    await noOverflow(page,"appliance "+id+" "+width);await click(page,"appliance-open");await waitVisible(page,".ea-grid");
+   }
+   await click(page,"appliance-topic","appliance-fan");await page.locator('.ea-links [data-action="book-topic"][data-target="motor"]').click();await waitVisible(page,"#book-quiz");
+   await click(page,"book-back");await click(page,"appliance-open");await click(page,"appliance-topic","appliance-rice-cooker");
+   await page.locator('.ea-links [data-lesson="m-8"]').click();await waitVisible(page,"#workspace");
+   assert((await page.locator(".lesson-head .eyebrow").textContent()).includes("MISSION M-8"));
+  }
+  // A real offline visit to the supplement.
+  await openHome();await context.setOffline(true);await page.reload();await waitVisible(page,".grade-entry");await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"appliance-topic","appliance-fridge");await waitVisible(page,"#appliance-quiz");await noOverflow(page,"offline appliance");await context.setOffline(false);await openHome();
+  const applianceAfter=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith("denki-v1:")&&k!=="denki-v1:learning-nav")));
+  delete applianceBefore["denki-v1:learning-nav"];
+  assert.deepEqual(applianceAfter,applianceBefore,"appliance supplement does not modify learner records");
+  console.log("OK: appliance atlas all six topics, parts, quizzes, links and offline");
+
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
