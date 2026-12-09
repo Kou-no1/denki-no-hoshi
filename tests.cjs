@@ -506,3 +506,20 @@ assert.equal(JSON.stringify([...stored.entries()]),applianceStoredBefore,"no app
 assert.equal(EB.getAppliance("unknown"),null);
 assert.equal(EB.applianceDetail("unknown",()=>null),"");
 console.log("OK: six appliance topics, thirty component cards, quiz, existing lesson links and no storage migration");
+
+
+// Appliance flow navigation: all stages map to valid component cards.
+for(const x of EB.appliances){
+ assert.equal(EB.applianceFlowParts[x.id].length,x.flow.length,x.id);
+ for(let i=0;i<x.flow.length;i++){
+  const partIds=EB.applianceFlowParts[x.id][i];assert(partIds.length&&partIds.every(k=>Number.isInteger(k)&&k>=0&&k<x.parts.length),x.id+":"+i);
+  const h=EB.applianceFlow(x.id,i);assert(h.includes('data-target="'+x.id+':'+i+'" aria-pressed="true"'));assert.equal((h.match(/aria-pressed="true"/g)||[]).length,1);
+  for(const k of partIds)assert(h.includes('data-action="appliance-part-open" data-target="'+x.id+':'+k+'"'));
+  assert.equal(EB.applianceFlowIndex(x.id,i),i);
+ }
+ assert.equal(EB.applianceFlowIndex(x.id,-1),0);assert.equal(EB.applianceFlowIndex(x.id,999),0);
+ const h=EB.applianceDetail(x.id,k=>null,null,0);assert(h.includes('id="appliance-flow"'));assert.equal((h.match(/data-appliance-part="/g)||[]).length,x.parts.length);
+}
+assert.equal(EB.applianceFlow("unknown"),"");assert.equal(EB.applianceFlowIndex("unknown",0),null);
+assert(EB.applianceFlow("appliance-fridge",4).includes("循環をもう一度"));
+console.log("OK: all appliance flow stages, selected states and component references");
