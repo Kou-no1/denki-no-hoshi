@@ -543,3 +543,23 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-shell .eb-image-figure:has([data-book-kind="cutaway"]){grid-column:1/-1}
 .ea-shell .eb-image-figure:has([data-book-kind="cutaway"]) .dv-dedicated{max-width:100%;margin:auto}
 @media(max-width:480px){.ea-grid,.ea-flow{grid-template-columns:1fr}.ea-links button{width:100%}}
+
+
+/* Interactive appliance flow: select an individual stage and inspect its related parts. */
+.ea-flow-steps li{padding:0;overflow:hidden}
+.ea-flow-steps li::before{content:none}
+.ea-step{display:grid;gap:5px;width:100%;height:100%;min-height:72px;align-content:center;text-align:left;padding:12px 14px;background:#f2f7f6;color:#254859;border:2px solid transparent;border-radius:9px;white-space:normal;overflow-wrap:anywhere}
+.ea-step small{font-size:12px;font-weight:800;color:#446775}
+.ea-step strong{font-size:clamp(16px,2vw,20px);line-height:1.5}
+.ea-step[aria-pressed=true]{border-color:#286278;background:#286278;color:white}
+.ea-step[aria-pressed=true] small{color:#e2f3f7}
+.ea-step:focus-visible{outline:3px solid #226780;outline-offset:-3px}
+.ea-flow-current{padding:16px;border:1px solid #b6cdd2;border-radius:12px;background:#f4f8f8;min-width:0;overflow-wrap:anywhere}
+.ea-flow-current h3{font-size:clamp(20px,3vw,25px);margin:4px 0 8px}
+.ea-flow-current p{line-height:1.8}
+.ea-flow-related-label{margin:16px 0 6px}
+.ea-flow-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.ea-flow-nav button{min-height:52px;white-space:normal;overflow-wrap:anywhere}
+.ea-flow-nav button:disabled{opacity:.5;cursor:default}
+@media(max-width:480px){.ea-flow.ea-flow-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.ea-step{min-height:80px;padding:10px}.ea-flow-current{padding:12px}}
+@media print{.ea-flow-nav,.ea-flow-current .ea-links{display:none!important}}
