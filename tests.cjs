@@ -541,3 +541,15 @@ assert(zoomHTML.includes('data-book-focus-x="0.75"')&&zoomHTML.includes('data-bo
 assert(!DV.bookGallery(EB.get("battery"),[{...zoomFixture,review:"draft"}]).includes("data-book-viewer"));
 assert(!DV.bookViewer({...zoomFixture,regions:[{part:99,x:.5,y:.5,zoom:2}]},EB.get("battery")).includes("data-book-focus-x"));
 console.log("OK: image zoom controls, approved regions, safe invalid values and no draft images");
+
+// Local draft image packs must never become published assets.
+const draftEntry={id:"appliance-dryer",review:"draft",kind:"cutaway",creator:"GPT Images",revision:1,width:1536,height:1024,bytes:30,sha256:"a".repeat(64),webp:"A".repeat(40),regions:[{part:1,x:.65,y:.35,zoom:2}]};
+const draftPack={schemaVersion:1,kind:"denki-local-draft-preview",review:"draft",entries:[draftEntry]};
+const draftLookup=id=>EB.getAppliance(id);
+const checkedDraft=DV.parseDraftPack(draftPack,draftLookup);
+assert.equal(checkedDraft.length,1);assert.equal(checkedDraft[0].review,"draft");assert.equal(checkedDraft[0].regions[0].part,1);
+assert(!DV.validBookAsset(checkedDraft[0]));assert(!DV.bookGallery(EB.getAppliance(draftEntry.id),checkedDraft).includes("data-book-viewer"));
+for(const patch of [{id:"unknown"},{review:"approved"},{creator:"other"},{kind:"exterior"},{revision:0},{width:99999},{bytes:1500001},{sha256:"invalid"},{webp:"data:image/svg+xml,<svg>"},{regions:[{part:9,x:.5,y:.5,zoom:2}]},{regions:[{part:1,x:-1,y:.5,zoom:2}]}])assert.throws(()=>DV.parseDraftPack({...draftPack,entries:[{...draftEntry,...patch}]},draftLookup));
+for(const patch of [{review:"approved"},{schemaVersion:2},{entries:[]},{entries:[draftEntry,draftEntry]}])assert.throws(()=>DV.parseDraftPack({...draftPack,...patch},draftLookup));
+assert(DV.draftPreviewPanel().includes("data-draft-file"));
+console.log("OK: local draft package validation and isolation from published assets");
