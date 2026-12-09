@@ -409,7 +409,7 @@ const ElectricityBook=(function bookFactory(){
         "熱や蒸気を扱うための構造を持つ。"
       ]
     ],
-    "concept": "IHでは内釜が発熱する。底のヒーターから熱を伝える方式とは異なる。",
+    "concept": "IHでは、変化する磁界で内釜に電流が生じ、内釜自体が発熱する。コイルを赤熱させて、その熱を内釜に伝える方式とは異なる。",
     "prompt": "磁石とコイルの間で磁界が変化すると、何が生じる？",
     "topics": [
       "coil",
@@ -421,8 +421,8 @@ const ElectricityBook=(function bookFactory(){
       "p-2"
     ],
     "source": [
-      "象印「炊飯器の内釜の種類と特徴とは？」",
-      "https://www.zojirushi.co.jp/kakushiaji/article/002354/"
+      "日本電機工業会「炊飯器の仕組み」",
+      "https://www.jema-net.or.jp/living/suihanki/about.html"
     ],
     "q": [
       "IH炊飯器で内釜が発熱するのに関係する現象は？",
