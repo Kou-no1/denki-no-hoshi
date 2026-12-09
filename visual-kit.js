@@ -24,7 +24,7 @@ const DenkiVisual=(function visualFactory(){
  function meterDiagram(id){
  const voltage=id==="voltmeter";
  const wires=voltage?'M32 65H92M145 65H268V138H166M134 138H32V65M68 65V105H99M137 105H180V65':'M32 65H92M145 65H179M215 65H268V138H166M134 138H32V65';
- return `<svg viewBox="0 0 300 178" role="img" aria-label="${voltage?"抵抗器の両端に電圧計を並列につなぐ":"電流計を抵抗器と直列につなぐ"}" class="dv-meter-graph"><g stroke="#416877" stroke-width="2.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${wires}"/><rect x="92" y="55" width="53" height="20" rx="2"/><path d="M134 138H146M154 138H166M146 121V155M154 128V148"/>${voltage?'<circle cx="118" cy="105" r="19" fill="#fffdf8"/><circle cx="68" cy="65" r="2.4" fill="#416877"/><circle cx="180" cy="65" r="2.4" fill="#416877"/>':'<circle cx="197" cy="65" r="18" fill="#fffdf8"/>'}</g><g fill="#254c5c" font-size="13" font-family="system-ui,sans-serif" text-anchor="middle"><text x="119" y="45">抵抗器</text><text x="${voltage?118:197}" y="${voltage?110:70}" font-size="20" font-weight="700">${voltage?"V":"A"}</text><text x="139" y="113" font-size="11">+</text><text x="162" y="122" font-size="11">−</text><text x="150" y="172">${voltage?"電圧計は並列":"電流計は直列"}</text></g></svg>`;
+ return `<svg viewBox="0 0 300 178" role="img" aria-label="${voltage?"抵抗器の両端に電圧計を並列につなぐ。左側がプラス、右側がマイナス。":"電流計を抵抗器と直列につなぐ。左側がプラス、右側がマイナス。"}" class="dv-meter-graph"><g stroke="#416877" stroke-width="2.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${wires}"/><rect x="92" y="55" width="53" height="20" rx="2"/><path d="M134 138H146M154 138H166M146 121V155M154 128V148"/>${voltage?'<circle cx="118" cy="105" r="19" fill="#fffdf8"/><circle cx="68" cy="65" r="2.4" fill="#416877"/><circle cx="180" cy="65" r="2.4" fill="#416877"/>':'<circle cx="197" cy="65" r="18" fill="#fffdf8"/>'}</g><g fill="#254c5c" font-size="13" font-family="system-ui,sans-serif" text-anchor="middle"><text x="119" y="45">抵抗器</text><text x="${voltage?118:197}" y="${voltage?110:70}" font-size="20" font-weight="700">${voltage?"V":"A"}</text><text data-battery-polarity="positive" x="124" y="156" font-size="13">＋</text><text data-battery-polarity="negative" x="176" y="156" font-size="13">−</text><text data-meter-polarity="positive" x="${voltage?91:170}" y="${voltage?96:51}" font-size="12">＋</text><text data-meter-polarity="negative" x="${voltage?145:224}" y="${voltage?96:51}" font-size="12">−</text><text x="150" y="172">${voltage?"電圧計は並列":"電流計は直列"}</text></g></svg>`;
 }
  function bookArt(item){
  const id=item.id;
@@ -46,7 +46,7 @@ const DenkiVisual=(function visualFactory(){
   g4:{title:"同じ豆電球で乾電池のつなぎ方を比べる",choices:["1個","2個・直列","2個・並列"],lesson:"4-1",note:"同じ種類・状態の1.5V電池、豆電球10Ω、電池の内部抵抗を含むモデル。"},
   g5:{title:"巻き数だけを変えて磁力の目安を調べる",choices:["40回","120回","200回"],lesson:"5-1",note:"電流0.5A一定の相対モデル。実物では鉄心、形、距離などにも左右されるよ。"},
   g6:{title:"発電機を回す速さと電圧を比べる",choices:["60回/分","120回/分","180回/分"],lesson:"6-1",note:"同じ発電機の無負荷電圧の簡易モデル（60回/分で1Vと仮定）。"},
-  code:{title:"明るさによってLEDの表示を変える",choices:["暗い 20","境界 80","明るい 200"],lesson:"p-1",note:"仮想明るさの値。80以下で点灯する例（発明工房の条件）。実際の照度（lx）ではないよ。"},
+  code:{title:"明るさによってLEDの表示を変える",choices:["暗い 20","境界 100","明るい 200"],lesson:"p-1",note:"仮想明るさの値。100より小さいときに点灯する例。100ちょうどでは消灯するよ。実際の照度（lx）ではないよ。"},
   mid:{title:"オームの法則：抵抗10Ωで電圧を変える",choices:["1 V","3 V","6 V"],lesson:"m-1",note:"抵抗器の両端の電圧を指定する理想的なモデル。I=V÷R。"},
   high:{title:"交流：1秒間の波の数を変える",choices:["1 Hz","2 Hz","3 Hz"],lesson:"m-9",note:"最大電圧5Vの正弦波の例。周波数は1秒あたりの周期の回数。"},
   free:{title:"回路の通り道がつながるとどうなる？",choices:["開いた回路","閉じた回路"],lesson:"3-1",note:"回路の途中を開閉する例。実物の短絡や家庭用電源で実験しないこと。"}
@@ -64,17 +64,22 @@ const DenkiVisual=(function visualFactory(){
   const d=demos[id];if(!d)return null;const i=Number.isInteger(selection)&&selection>=0&&selection<d.choices.length?selection:0;
   if(id==="g3"||id==="free"||id==="g4"){
    const scene=id==="g4"?(i===2?"cell-connection":"cell-count"):"switch",choice=id==="g4"?(i===2?1:i):i,z=ComparisonLab.measure(scene,choice);
-   return {i,art:ComparisonLab.diagram(scene,choice,true,z),metrics:metric("電流",fmt(z.current,3)," A")+metric("豆電球の電力",fmt(z.power,3)," W"),observation:z.current<1e-6?"電気の通り道が切れているよ。":id==="g4"?"同じ豆電球の電流・電力を比べよう。2個同士ならつなぎ方だけを変えられるよ。":"閉じた回路になって電流が流れるよ。"};
+   return {i,art:ComparisonLab.diagram(scene,choice,true,z),metrics:metric("電流",fmt(z.current,3)," A")+metric("豆電球の電力",fmt(z.power,3)," W"),observation:z.current<1e-6?"電気の通り道が切れているよ。":id==="g4"?["電池1個のときの値を基準に、2個の直列・並列とくらべよう。","同じ電池2個を直列につなぐと起電力が加わるよ。並列ともくらべよう。","同じ電池2個を並列につなぐと起電力は1個分。直列と電流・電力をくらべよう。"][i]:"閉じた回路になって電流が流れるよ。"};
   }
   if(id==="mid"){const v=[1,3,6][i];return {i,art:chart("mid",i),metrics:metric("抵抗",10," Ω")+metric("電圧",v," V")+metric("電流",fmt(v/10)," A"),observation:"電圧を増やすと電流も同じ割合で増えるよ。"}}
   if(id==="high"){const f=[1,2,3][i],z=Experiments.ac.calc({f,v:5});return {i,art:chart("high",i),metrics:metric("周波数",f," Hz")+metric("最大電圧",5," V")+metric("実効値",fmt(z.value)," V"),observation:"1秒の範囲で山と谷を数えてみよう。"}}
   if(id==="g5"||id==="g6"){const x=id==="g5"?[40,120,200][i]:[60,120,180][i],z=id==="g5"?Experiments.coil.calc({n:x}):Experiments.generator.calc({rpm:x}),max=id==="g5"?100:3;return {i,art:`<div class="dv-real-demo"><div>${photo(id==="g5"?"g5":"generator",courseNames[id])}<p class="tiny">器具の外観イメージ（固定画像）</p></div><div class="dv-real-measure"><span>${esc(z.label)}</span><strong>${fmt(z.value)} <small>${esc(z.unit)}</small></strong><div class="dv-scale" role="img" aria-label="${esc(z.label)} ${fmt(z.value)} ${esc(z.unit)}"><span style="width:${100*z.value/max}%"></span></div><div class="dv-scale-label"><span>0</span><span>${max} ${esc(z.unit)}</span></div></div></div>`,metrics:metric(id==="g5"?"巻き数":"回す速さ",x,id==="g5"?" 回":" 回/分")+metric(z.label,fmt(z.value)," "+z.unit),observation:id==="g5"?"巻き数が多いほど、磁力の目安が大きくなるよ。":"回す速さが2倍になると、このモデルの電圧も2倍になるよ。"}}
-  const value=[20,80,200][i],on=value<=80;
-  return {i,art:`<div class="dv-control-demo"><div>${photo("microbit","micro:bit")}<p>器具イメージ</p></div><div class="dv-led-display"><span>仮想LED表示</span><span class="dv-led-grid">${Array.from({length:25},()=>`<i class="${on?"lit":""}"></i>`).join("")}</span><strong>${on?"点灯":"消灯"}</strong></div></div>`,metrics:metric("明るさ",value)+metric("条件","80以下")+metric("結果",on?"点灯":"消灯"),observation:on?"暗さの条件が成り立つので点灯。":"暗さの条件が成り立たないので消灯。"};
+  const value=[20,100,200][i],on=value<100;
+  return {i,art:`<div class="dv-control-demo"><div>${photo("microbit","micro:bit")}<p>器具イメージ</p></div><div class="dv-led-display"><span>仮想LED表示</span><span class="dv-led-grid">${Array.from({length:25},()=>`<i class="${on?"lit":""}"></i>`).join("")}</span><strong>${on?"点灯":"消灯"}</strong></div></div>`,metrics:metric("明るさ",value)+metric("条件","100より小さい")+metric("結果",on?"点灯":"消灯"),observation:on?"暗さの条件が成り立つので点灯。":"暗さの条件が成り立たないので消灯。"};
+ }
+ function demoLinks(id,i){
+  if(id==="g4")return [{id:["3-1","4-1","4-2"][i],label:["小3の復習：豆電球を光らせる","乾電池の直列つなぎを作る","乾電池の並列つなぎを作る"][i]}];
+  if(id==="high")return [{id:"m-9",label:"中学の復習：交流の波形を調べる"},{id:"h-5",label:"高校の発展：RLC交流回路を調べる"}];
+  return [{id:demos[id].lesson,label:"自分で実験する"}];
  }
  function demo(id,selection=0){
   const d=demos[id],m=model(id,selection);if(!d||!m)return "";
-  return `<section class="dv-demo lab-demo" id="visual-demo" data-demo-id="${id}" aria-labelledby="lab-demo-title"><div class="dv-demo-head"><p class="eyebrow">さわってわかる / MINI LAB</p><h2 id="lab-demo-title">${d.title}</h2><p>条件を選んで、結果がどう変わるか確かめよう。</p></div><div class="dv-demo-options" role="group" aria-label="実験条件">${d.choices.map((v,i)=>`<button data-action="visual-demo-step" data-target="${id}:${i}" aria-pressed="${m.i===i}">${esc(v)}</button>`).join("")}</div><div class="dv-demo-content"><div class="dv-demo-visual">${m.art}</div><div class="dv-demo-info"><div class="dv-metrics">${m.metrics}</div><p class="dv-observation" role="status">${esc(m.observation)}</p><p class="tiny">${esc(d.note)}</p><button class="secondary" data-lesson="${d.lesson}">自分で実験する →</button></div></div></section>`;
+  return `<section class="dv-demo lab-demo" id="visual-demo" data-demo-id="${id}" aria-labelledby="lab-demo-title"><div class="dv-demo-head"><p class="eyebrow">さわってわかる / MINI LAB</p><h2 id="lab-demo-title">${d.title}</h2><p>条件を選んで、結果がどう変わるか確かめよう。</p></div><div class="dv-demo-options" role="group" aria-label="実験条件">${d.choices.map((v,i)=>`<button data-action="visual-demo-step" data-target="${id}:${i}" aria-pressed="${m.i===i}">${esc(v)}</button>`).join("")}</div><div class="dv-demo-content"><div class="dv-demo-visual">${m.art}</div><div class="dv-demo-info"><div class="dv-metrics">${m.metrics}</div><p class="dv-observation" role="status">${esc(m.observation)}</p><p class="tiny">${esc(d.note)}</p>${demoLinks(id,m.i).map(link=>`<button class="secondary" data-lesson="${esc(link.id)}">${esc(link.label)} →</button>`).join("")}</div></div></section>`;
  }
  function labVisual(id,s,z,legacy){
  const n=v=>Number(v.toFixed(3)),ratio=Math.max(0,Math.min(1,z.ratio??0));
