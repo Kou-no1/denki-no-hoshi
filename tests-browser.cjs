@@ -70,6 +70,30 @@ async function main(){
   }
   console.log("OK: mini-lab navigation and threshold boundary in real Chromium");
 
+  // All eight inquiry cards at a narrow phone width, with a real prediction/reveal/reset flow.
+  const inquiryAnswers={g3:"more",g4:"less",g5:"more",g6:"more",code:"off",mid:"more",high:"more",free:"more"};
+  for(const [id,answer] of Object.entries(inquiryAnswers)){
+   await openHome();
+   if(id==="free")await click(page,"free");else await page.locator('.grade-entry[data-course="'+id+'"]').click();
+   await waitVisible(page,"#mini-inquiry");
+   const result=page.locator("#mini-inquiry-result-title"),prediction=page.locator('[data-action="mini-inquiry-predict"][data-target="'+id+':'+answer+'"]');
+   const recordsBefore=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith("denki-v1:"))));
+   assert.equal(await result.count(),0,id+" hidden before reveal");
+   await prediction.click();assert.equal(await prediction.getAttribute("aria-pressed"),"true",id);
+   assert.equal(await result.count(),0,id+" hidden after prediction");
+   await click(page,"mini-inquiry-reveal",id);await result.waitFor({state:"visible"});
+   assert((await page.locator(".dv-inquiry-feedback").textContent()).includes("予想と結果が一致"),id);
+   assert.equal(await page.locator(".dv-inquiry-results>div").count(),2);
+   await noOverflow(page,"inquiry result "+id);
+   await click(page,"mini-inquiry-reset",id);assert.equal(await result.count(),0,id+" reset");
+   await click(page,"mini-inquiry-reveal",id);await result.waitFor({state:"visible"});
+   assert((await page.locator(".dv-inquiry-feedback").textContent()).includes("結果を確認"),id);
+   await click(page,"mini-inquiry-reset",id);
+   assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith("denki-v1:")))),recordsBefore,id+" no persistent storage change");
+  }
+  console.log("OK: all eight inquiry cards, mobile layout, prediction/reveal/skip/reset and storage safety");
+
+
   await page.setViewportSize({width:1024,height:800});
   await openHome();await page.locator('.grade-entry[data-course="g3"]').click();await page.locator('[data-lesson="3-1"]').first().click();await waitVisible(page,"#circuit");
   for(const terminal of ["b:a","l:a","b:b","l:b"]){await page.locator('[data-terminal="'+terminal+'"]').click()}
