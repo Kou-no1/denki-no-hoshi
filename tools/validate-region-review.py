@@ -9,7 +9,8 @@ import math
 from pathlib import Path
 import zipfile
 
-PART_COUNTS = {f"appliance-{k}": 5 for k in ("dryer", "fridge", "rice-cooker", "fan", "vacuum", "washer")}
+PART_COUNTS = {f"appliance-{k}": 5 for k in ("dryer", "fridge", "rice-cooker", "fan", "vacuum", "washer",
+                                             "microwave", "aircon", "tv", "kettle", "led-lamp", "ev")}
 
 
 def require(ok, message):
