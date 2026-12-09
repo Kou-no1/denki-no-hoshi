@@ -408,3 +408,15 @@ for(const l of D.lessons.filter(l=>l.kind==="lab")){const ex=E[l.experiment],s=O
 console.log("OK: all 17 lab visual panels");
 
 A.begin(D.lessons.find(l=>l.id==="m-7"));assert(fake.innerHTML.includes("電流：手前向き（⊙）"));assert(fake.innerHTML.includes("92l-5 8m5-8 5 8"));console.log("OK: magnetic field illustration follows right-hand rule for current toward viewer");
+
+
+// Mini-lab choices and lesson links must agree, including exact boundary values.
+for(const id of DV.courseIds)for(let i=0;i<DV.demos[id].choices.length;i++){
+ const html=DV.demo(id,i),links=[...html.matchAll(/data-lesson="([^"]+)"/g)].map(m=>m[1]);
+ assert(links.length>0,id);for(const lessonId of links)assert(D.lessons.some(l=>l.id===lessonId),lessonId);
+}
+for(const [i,id] of ["3-1","4-1","4-2"].entries())assert(DV.demo("g4",i).includes('data-lesson="'+id+'"'));
+assert(DV.demo("high",0).includes('data-lesson="m-9"'));assert(DV.demo("high",0).includes('data-lesson="h-5"'));
+assert(DV.model("code",0).observation.includes("点灯"));assert(DV.model("code",1).observation.includes("消灯"));assert(DV.model("code",2).observation.includes("消灯"));assert(DV.demo("code",1).includes("境界 100"));
+for(const id of ["ammeter","voltmeter"]){const h=DV.bookArt(EB.items.find(x=>x.id===id));const pos=Number(h.match(/data-meter-polarity="positive" x="(\d+)"/)[1]),neg=Number(h.match(/data-meter-polarity="negative" x="(\d+)"/)[1]);assert(pos<neg,id);assert(h.includes('data-battery-polarity="positive" x="124"'));assert(h.includes('data-battery-polarity="negative" x="176"'))}
+console.log("OK: mini-lab curriculum links, strict light threshold and meter polarity");
