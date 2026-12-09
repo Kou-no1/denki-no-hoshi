@@ -161,6 +161,37 @@ async function main(){
   assert.deepEqual(applianceAfter,applianceBefore,"appliance supplement does not modify learner records");
   console.log("OK: appliance atlas all six topics, parts, quizzes, links and offline");
 
+
+  // Real viewer interactions with a synthetic canvas fixture, not a published science image.
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});await openHome();
+   await page.evaluate(()=>{
+    const fixture={id:"appliance-rice-cooker",kind:"cutaway",revision:1,path:"./assets/book/appliance-rice-cooker-cutaway-r1.webp",width:1600,height:1200,bytes:10000,sha256:"a".repeat(64),creator:"GPT Images",review:"approved",alt:"Synthetic QA image",scope:"QA only",reference:"https://example.invalid/qa",reviewedAt:"2026-12-09",regions:[{part:0,x:.8,y:.8,zoom:3}]};
+    const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=1200;const ctx=canvas.getContext("2d");ctx.fillStyle="#e4eef4";ctx.fillRect(0,0,1600,1200);ctx.fillStyle="#27566a";ctx.fillRect(1000,800,400,300);
+    const wrapper=document.createElement("div");wrapper.id="viewer-qa";wrapper.innerHTML=DenkiVisual.bookGallery(ElectricityBook.getAppliance(fixture.id),[fixture]);
+    wrapper.querySelector("img").src=canvas.toDataURL("image/png");document.querySelector("#app").appendChild(wrapper);DenkiVisual.hydrate(wrapper);
+   });
+   const viewer=page.locator("#viewer-qa"),viewport=viewer.locator(".eb-image-viewport"),frame=viewer.locator(".dv-dedicated");
+   await viewer.locator(".eb-viewer-controls").waitFor({state:"visible"});assert.equal(await viewport.getAttribute("data-zoom"),"1");
+   assert(await viewer.locator('[data-book-pan="right"]').isDisabled());
+   await viewer.locator('[data-book-zoom="2"]').click();assert.equal(await viewport.getAttribute("data-zoom"),"2");
+   const geometry=await viewport.evaluate(el=>({w:el.clientWidth,h:el.clientHeight,sw:el.scrollWidth,sh:el.scrollHeight,x:el.scrollLeft,y:el.scrollTop}));
+   assert(geometry.sw>geometry.w*1.8&&geometry.sh>geometry.h*1.8&&geometry.x>0&&geometry.y>0,width+" zoom geometry");
+   await viewer.locator('[data-book-pan="right"]').click();assert(await viewport.evaluate(el=>el.scrollLeft)>geometry.x);
+   await viewer.locator("[data-book-focus-x]").click();assert.equal(await viewport.getAttribute("data-zoom"),"3");
+   const focused=await viewport.evaluate(el=>({x:el.scrollLeft,y:el.scrollTop,w:el.scrollWidth,h:el.scrollHeight,cw:el.clientWidth,ch:el.clientHeight}));
+   assert(Math.abs((focused.x+focused.cw/2)/focused.w-.8)<.04&&Math.abs((focused.y+focused.ch/2)/focused.h-.8)<.04,"reviewed region center");
+   await noOverflow(page,"image viewer zoom "+width);
+   await viewer.locator('[data-book-zoom="1"]').click();assert.equal(await viewport.getAttribute("data-zoom"),"1");
+   assert(await viewer.locator('[data-book-pan="right"]').isDisabled());
+   assert.equal(await viewport.evaluate(el=>el.scrollLeft+el.scrollTop),0);
+   await viewer.locator("img").evaluate(el=>el.src="data:image/png;base64,AA==");
+   await frame.evaluate(el=>new Promise(resolve=>{if(el.classList.contains("dv-missing"))return resolve();const observer=new MutationObserver(()=>{if(el.classList.contains("dv-missing")){observer.disconnect();resolve()}});observer.observe(el,{attributes:true})}));
+   assert(!(await viewer.locator(".eb-viewer-controls").isVisible()));assert(await viewer.locator(".dv-book-fallback").isVisible());
+   await noOverflow(page,"image viewer fallback "+width);await openHome();
+  }
+  console.log("OK: image zoom, pan, region focus, reset and failed-image fallback in Chromium (synthetic fixture)");
+
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
