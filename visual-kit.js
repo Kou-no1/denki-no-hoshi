@@ -21,7 +21,54 @@ const DenkiVisual=(function visualFactory(){
   if(!Number.isInteger(a.width)||!Number.isInteger(a.height)||Math.min(a.width,a.height)<600||Math.max(a.width,a.height)<1200||Math.max(a.width,a.height)>4096)return false;
   if(!Number.isInteger(a.bytes)||a.bytes<1||a.bytes>1500000||typeof a.sha256!=="string"||!/^[a-f0-9]{64}$/.test(a.sha256))return false;
   if(!["alt","scope","reference","reviewedAt"].every(k=>typeof a[k]==="string"&&a[k].trim()&&a[k].length<=1200))return false;
-  return /^https:\/\//.test(a.reference)&&/^\d{4}-\d{2}-\d{2}$/.test(a.reviewedAt);
+  return /^https:\/\//.test(a.reference)&&/^\d{4}-\d{2}-\d{2}$/.test(a.reviewedAt)&&validBookRegions(a);
+ }
+
+ // Optional component focus regions are authored only after reviewing the exact image revision.
+ const bookZoomLevels=[1,1.5,2,3];
+ function validBookRegions(a){
+  if(a.regions===undefined)return true;
+  if(!Array.isArray(a.regions)||a.regions.length>20||!["cutaway","detail"].includes(a.kind))return false;
+  const seen=new Set();
+  for(const r of a.regions){
+   if(!r||!Number.isInteger(r.part)||r.part<0||r.part>99||seen.has(r.part)||![r.x,r.y].every(n=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<=1)||!bookZoomLevels.slice(1).includes(r.zoom))return false;
+   seen.add(r.part);
+  }return true;
+ }
+ function normalizeBookZoom(value){return bookZoomLevels.includes(value)?value:1}
+ function bookViewer(a,item){
+  if(!validBookAsset(a))return "";
+  const regions=(a.regions||[]).filter(r=>Array.isArray(item?.parts?.[r.part])&&typeof item.parts[r.part][0]==="string");
+  return `<div class="eb-image-viewer" data-book-viewer><div class="eb-image-viewport" tabindex="0" role="region" aria-label="画像の観察範囲。拡大後はスクロールして移動できます" data-zoom="1" style="--book-view-ratio:${a.width}/${a.height}">${bookImage(a)}</div><div class="eb-viewer-controls"><div class="eb-zoom-options" role="group" aria-label="画像の拡大率">${bookZoomLevels.map(z=>`<button type="button" class="secondary" data-book-zoom="${z}" aria-pressed="${z===1}">${z===1?"全体":z===1.5?"1.5倍":z+"倍"}</button>`).join("")}</div><p class="eb-zoom-status" role="status">全体表示</p><div class="eb-pan-options" role="group" aria-label="画像の観察位置">${[["left","← 左"],["up","↑ 上"],["down","↓ 下"],["right","右 →"]].map(([k,label])=>`<button type="button" class="secondary" data-book-pan="${k}" disabled>${label}</button>`).join("")}</div>${regions.length?`<p><strong>部分を選んで拡大</strong></p><div class="eb-focus-options">${regions.map(r=>`<button type="button" class="secondary" data-book-focus-x="${r.x}" data-book-focus-y="${r.y}" data-book-focus-zoom="${r.zoom}">${esc(item.parts[r.part][0])}</button>`).join("")}</div>`:""}<p class="tiny">拡大して移動し、細部を観察しよう。全体を選ぶと元に戻ります。拡大は表示倍率で、原本の解像度は変わりません。</p></div></div>`;
+ }
+ function hydrateBookViewers(root){
+  for(const viewer of root.querySelectorAll("[data-book-viewer]")){
+   if(viewer.dataset.viewerBound)continue;
+   const viewport=viewer.querySelector(".eb-image-viewport"),frame=viewport?.querySelector(".dv-dedicated"),status=viewer.querySelector(".eb-zoom-status");
+   if(!viewport||!frame||!status)continue;viewer.dataset.viewerBound="1";
+   let zoom=1;
+   const clamp=n=>Math.max(0,Math.min(1,n));
+   function show(next,focusX,focusY){
+    if(!frame.classList.contains("dv-ready"))return;
+    const cx=Number.isFinite(focusX)?clamp(focusX):zoom===1?.5:clamp((viewport.scrollLeft+viewport.clientWidth/2)/Math.max(1,frame.offsetWidth));
+    const cy=Number.isFinite(focusY)?clamp(focusY):zoom===1?.5:clamp((viewport.scrollTop+viewport.clientHeight/2)/Math.max(1,frame.offsetHeight));
+    zoom=normalizeBookZoom(next);viewport.dataset.zoom=String(zoom);frame.style.width=(zoom*100)+"%";
+    viewport.scrollLeft=zoom===1?0:cx*frame.offsetWidth-viewport.clientWidth/2;
+    viewport.scrollTop=zoom===1?0:cy*frame.offsetHeight-viewport.clientHeight/2;
+    for(const button of viewer.querySelectorAll("[data-book-zoom]"))button.setAttribute("aria-pressed",String(Number(button.dataset.bookZoom)===zoom));
+    for(const button of viewer.querySelectorAll("[data-book-pan]"))button.disabled=zoom===1;
+    status.textContent=zoom===1?"全体表示":zoom+"倍で表示中";
+   }
+   viewer.addEventListener("click",e=>{
+    const button=e.target.closest("button");if(!button||!viewer.contains(button)||button.disabled||!frame.classList.contains("dv-ready"))return;
+    if(button.hasAttribute("data-book-zoom"))show(Number(button.dataset.bookZoom));
+    else if(button.hasAttribute("data-book-focus-x"))show(Number(button.dataset.bookFocusZoom),Number(button.dataset.bookFocusX),Number(button.dataset.bookFocusY));
+    else if(button.hasAttribute("data-book-pan")&&zoom>1){
+     const dx=viewport.clientWidth*.4,dy=viewport.clientHeight*.4,direction=button.dataset.bookPan;
+     if(direction==="left")viewport.scrollLeft-=dx;else if(direction==="right")viewport.scrollLeft+=dx;else if(direction==="up")viewport.scrollTop-=dy;else if(direction==="down")viewport.scrollTop+=dy;
+    }
+   });
+  }
  }
  function bookAssetsFor(id,entries=reviewedBookAssets){
   if(!Array.isArray(entries))return [];
@@ -40,7 +87,7 @@ const DenkiVisual=(function visualFactory(){
  function bookGallery(item,entries=reviewedBookAssets){
   const assets=bookAssetsFor(item.id,entries);
   if(!assets.length)return "";
-  return `<section class="eb-panel eb-image-gallery" aria-label="器具の専用画像"><h2>外観・内部をじっくり観察</h2><p>生成イラストです。配線指示や実物分解の手順ではありません。</p><div class="eb-image-grid">${assets.map(a=>`<figure class="eb-image-figure">${bookImage(a)}<figcaption><strong>${bookAssetKinds[a.kind]}</strong><p>${esc(a.scope)}</p><a href="${esc(a.path)}" target="_blank" rel="noopener noreferrer" class="eb-open-image">画像を大きく見る（別タブ）</a><small>生成：GPT Images ・ 内容確認：${esc(a.reviewedAt)} ・ <a href="${esc(a.reference)}" target="_blank" rel="noopener noreferrer">参照資料</a></small></figcaption></figure>`).join("")}</div></section>`;
+  return `<section class="eb-panel eb-image-gallery" aria-label="器具の専用画像"><h2>外観・内部をじっくり観察</h2><p>生成イラストです。配線指示や実物分解の手順ではありません。</p><div class="eb-image-grid">${assets.map(a=>`<figure class="eb-image-figure">${bookViewer(a,item)}<figcaption><strong>${bookAssetKinds[a.kind]}</strong><p>${esc(a.scope)}</p><a href="${esc(a.path)}" target="_blank" rel="noopener noreferrer" class="eb-open-image">画像を大きく見る（別タブ）</a><small>生成：GPT Images ・ 内容確認：${esc(a.reviewedAt)} ・ <a href="${esc(a.reference)}" target="_blank" rel="noopener noreferrer">参照資料</a></small></figcaption></figure>`).join("")}</div></section>`;
  }
  function hydrateDedicated(root){
   for(const img of root.querySelectorAll("img[data-book-image]")){
@@ -60,7 +107,7 @@ const DenkiVisual=(function visualFactory(){
   return `<span class="dv-art ${extra}" data-visual-kind="raster" data-visual-id="${esc(id)}" style="--dv-ratio:${w}/${h};--dv-aspect:${w/h};--dv-w:${pc(W,w)};--dv-h:${pc(H,h)};--dv-x:${pc(-x,w)};--dv-y:${pc(-y,h)}"><span class="dv-fallback">${esc(label||courseNames[id]||id)}<small>器具イメージ</small></span><img src="${source}" width="${W}" height="${H}" alt="" decoding="async" draggable="false" data-dv-image data-crop="${c.join(",")}"></span>`;
  }
  function hydrate(root){
-  hydrateDedicated(root);
+  hydrateDedicated(root);hydrateBookViewers(root);
   for(const img of root.querySelectorAll("img[data-dv-image]")){
    if(img.dataset.dvBound)continue;img.dataset.dvBound="1";
    const update=()=>{const loaded=img.complete&&img.naturalWidth>0;img.classList.toggle("dv-loaded",loaded);const parent=img.closest(".dv-art");parent?.classList.toggle("dv-missing",img.complete&&!img.naturalWidth);parent?.classList.toggle("dv-ready",loaded)};
@@ -188,6 +235,6 @@ const DenkiVisual=(function visualFactory(){
  if(!content&&!art)return `<div class="dv-lab-caption"><strong>${esc(captions[id]||"条件を変えて調べる")}</strong><p>次のグラフの変化に注目しよう。</p></div>`;
  return `<section class="dv-lab-panel"><h3>${esc(captions[id]||"条件を変えて調べる")}</h3><div class="dv-lab-media ${art&&content?"has-photo":""}">${art?`<div class="dv-lab-photo">${photo(art,courseNames[art]||"実験器具")}<p class="tiny">器具の外観イメージ・配線図ではありません</p></div>`:""}${content?`<div class="dv-lab-model">${content}<p class="tiny">画面内のモデル・模式図</p></div>`:""}</div></section>`;
 }
- return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,bookAssetsFor,bookImage,bookCardArt,bookGallery,hydrateDedicated,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
+ return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,validBookRegions,bookZoomLevels,normalizeBookZoom,bookAssetsFor,bookImage,bookViewer,bookCardArt,bookGallery,hydrateDedicated,hydrateBookViewers,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
 })();
 if(typeof module!=="undefined")module.exports=DenkiVisual;
