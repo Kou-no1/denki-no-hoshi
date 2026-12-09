@@ -294,6 +294,7 @@ function inventChange(key,value,name,target){
 function inventText(key,value){
  if(!inventState)return;inventState=InventionLab.change(inventState,key,value);inventSessions[inventState.id]=inventState;
  const status=$("#iv-save-state");if(status)status.textContent="編集途中・未保存";
+ const printText=$("#iv-print-"+key);if(printText)printText.textContent=inventState.design[key];
 }
 function inventRange(sid,value){
  if(!inventState)return;

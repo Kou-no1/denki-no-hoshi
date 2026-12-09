@@ -399,3 +399,6 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .iv-shell button:focus-visible,.iv-entry:focus-visible,.iv-report:focus-visible{outline:3px solid #b16b00;outline-offset:3px}
 @media(max-width:480px){.iv-art{width:56px}.iv-preview-inner{grid-template-columns:1fr}.iv-device{max-width:230px;width:100%;margin:auto}.iv-options button{flex-basis:calc(50% - 8px);font-size:15px}.iv-task strong{font-size:18px}.iv-report th,.iv-report td{padding:5px;font-size:12px}}
 @media print{.iv-shell button:not([aria-pressed=true]),.iv-shell input[type=range],.iv-shell details,.iv-actions,.iv-task-grid{display:none!important}.iv-panel{break-inside:avoid}.iv-shell textarea{border:0;resize:none}.iv-led.lit{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+.iv-print-text{display:none;white-space:pre-wrap;overflow-wrap:anywhere}
+@media print{.iv-shell textarea{display:none!important}.iv-print-text{display:block}}

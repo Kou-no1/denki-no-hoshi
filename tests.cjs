@@ -290,3 +290,25 @@ A.inventList();assert(fake.innerHTML.includes('data-target="eco-light"'));
 A.home();assert(fake.innerHTML.includes('data-action="invent-list"'));
 A.coursePage("g6");assert(fake.innerHTML.includes('data-action="invent-list"'));
 console.log("OK: five invention challenges, boundary cases, AND/OR, MakeCode generation, storage isolation and failed-save recovery");
+
+function simulateExport(id,design,values){
+ let output=null,pause=null,cycles=0;
+ const input={lightLevel:()=>values.light,temperature:()=>values.temp,soundLevel:()=>values.sound,buttonIsPressed:()=>!!values.button};
+ const basic={forever:fn=>{cycles++;fn()},showLeds:s=>{output=s.trim().split(/\s+/).join("")},clearScreen:()=>{output=""},pause:ms=>{pause=ms}};
+ new Function("input","basic","Button",IL.code(id,design))(input,basic,{A:0});
+ assert.equal(cycles,1);assert.equal(pause,100);
+ const expected=IL.evaluate(id,design,values)?IL.patterns[design.pattern].rows.join(""):"";
+ assert.equal(output,expected,id+" generated program and model agree");
+}
+for(const t of IL.tasks){
+ const design=expectedDesigns[t.id],persisted=IL.normalizeStore(JSON.parse(stored.get("denki-v1:inventions"))).designs[t.id];
+ const restored=IL.start(t.id,persisted);
+ assert.equal(restored.design.note,"気づいたこと");
+ assert(IL.report(t.id,restored.design).passed,t.id+" restored design");
+ assert(!restored.dirty);
+ for(const s of t.tests)simulateExport(t.id,design,s.inputs);
+ if(t.sensorIds.length===2)for(const s of t.tests)simulateExport(t.id,{...design,join:"or"},s.inputs);
+}
+const printable=IL.render({...IL.start("streetlight"),design:IL.normalizeDesign("streetlight",{note:"<example>\nsecond line",prediction:"prediction"})});
+assert(printable.includes('id="iv-print-note"'));assert(printable.includes("&lt;example&gt;"));assert(printable.includes('id="iv-print-prediction"'));
+console.log("OK: saved invention restoration, generated JS/model agreement using mocked micro:bit APIs, print note escaping");
