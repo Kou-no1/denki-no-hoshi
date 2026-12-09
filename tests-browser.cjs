@@ -6,7 +6,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http");
 const {chromium}=require("playwright");
 const ROOT=__dirname,SCOPE="/denki-no-hoshi/";
-const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".png":"image/png"};
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp"};
 const server=http.createServer((req,res)=>{
  let pathname;
  try{pathname=new URL(req.url,"http://127.0.0.1").pathname;if(!pathname.startsWith(SCOPE))throw Error("outside test scope");pathname=decodeURIComponent(pathname.slice(SCOPE.length))||"index.html";}
@@ -133,7 +133,10 @@ async function main(){
     return {id:frame.dataset.visualId,w:r.width,h:r.height,ok:r.width>=24&&r.height>=24&&i.left<=r.left+2&&i.top<=r.top+2&&i.right>=r.right-2&&i.bottom>=r.bottom-2&&Number(cs.opacity)===1&&getComputedStyle(frame).overflow==="hidden"}
    }));
    assert(result.every(x=>x.ok),label+" failed image bounds "+JSON.stringify(result.filter(x=>!x.ok)));
-   return result.length;
+   await page.waitForFunction(()=>Array.from(document.querySelectorAll("img[data-book-image]")).every(img=>img.complete&&img.naturalWidth===Number(img.getAttribute("width"))&&img.naturalHeight===Number(img.getAttribute("height"))&&img.closest(".dv-dedicated").classList.contains("dv-ready")),{},{timeout:10000});
+   const bookImages=await page.locator("img[data-book-image]").evaluateAll(nodes=>nodes.map(img=>{const r=img.closest(".dv-dedicated").getBoundingClientRect();return r.width>=24&&r.height>=24&&Number(getComputedStyle(img).opacity)===1}));
+   assert(bookImages.every(Boolean),label+" reviewed image bounds");
+   return result.length+bookImages.length;
   }
   async function painted(locator,label){
    const shot=await locator.screenshot({type:"png",animations:"disabled"});
@@ -169,7 +172,7 @@ async function main(){
    await openHome();await click(page,"book-open","all");await waitVisible(page,".eb-grid");counts.images+=await checkArt("book list "+width);await noOverflow(page,"book list "+width);
    const topics=await page.locator(".eb-card").evaluateAll(nodes=>nodes.map(x=>x.dataset.target));assert.equal(topics.length,27);
    await capture("book-list-"+width);
-   for(const id of topics){await click(page,"book-topic",id);await waitVisible(page,"#book-quiz");await noOverflow(page,"book "+id+" "+width);counts.images+=await checkArt("book "+id);assert.equal(await page.locator(".eb-feature-visual [data-visual-kind]").count(),1);if(width===1280)await capture("book-"+id,".eb-feature");counts.topics++;await click(page,"book-back")}
+   for(const id of topics){await click(page,"book-topic",id);await waitVisible(page,"#book-quiz");await noOverflow(page,"book "+id+" "+width);counts.images+=await checkArt("book "+id);assert.equal(await page.locator(".eb-feature-visual [data-visual-kind]").count(),1);const observation=page.locator(".eb-observation-card");assert.equal(await observation.count(),3,id+" observation cards");for(let i=0;i<3;i++){const card=observation.nth(i);assert.equal(await card.getAttribute("open"),null);await card.locator("summary").click();assert(await card.locator("p").isVisible(),id+" observation "+i);await card.locator("summary").click();assert.equal(await card.getAttribute("open"),null)}await noOverflow(page,"observation "+id+" "+width);if(width===1280)await capture("book-"+id,".eb-feature");counts.topics++;await click(page,"book-back")}
    await openHome();await click(page,"compare-open");
    const comparisons=await page.locator(".cl-topics [data-target]").evaluateAll(nodes=>nodes.map(x=>x.dataset.target));assert.equal(comparisons.length,5);
    for(const id of comparisons){await click(page,"compare-open",id);await click(page,"compare-predict","skip");await click(page,"compare-measure");await waitVisible(page,"#compare-result");await noOverflow(page,"compare "+id+" "+width);if(width===1280)await capture("compare-"+id,".cl-pair");counts.comparisons++}
