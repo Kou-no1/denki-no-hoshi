@@ -800,3 +800,19 @@ for(const [id,other] of [["motor","electromagnet"],["electromagnet","motor"]]){
 }
 assert.equal(EB.magnetBridge("battery"),"");assert.equal(EB.magnetBridge("unknown"),"");assert.equal(EB.items.length,27);
 console.log("OK: motor cutaway draft and reciprocal magnetic principles without storage writes");
+
+ // v2.7: learner figures show only input settings; model result graphics are teacher-only.
+ for(const id of worksheetIDs){
+  const s=EB.worksheetData(id),student=EB.worksheetPage(id),key=EB.worksheetPage(id,true);
+  assert(student.includes('data-sheet-visual="inputs"'));assert(student.includes('ws-pic'));
+  assert(!student.includes('data-sheet-visual="outputs"'));assert(!student.includes('data-action="worksheet-key-print"'));
+  assert(key.includes('data-sheet-visual="outputs"')&&key.includes('data-action="worksheet-key-print"'));
+  assert(EB.worksheetInputVisual(s).includes("結果は実験してから記録"));
+  const visual=EB.worksheetAnswerVisual(s);
+  if(["kettle","lamp","ev","home"].includes(id)){
+   const max=Math.max(Number(s.rows[0][1]),Number(s.rows[0][2]));
+   const widths=Array.from(visual.matchAll(/width:([0-9.]+)%/g),m=>Number(m[1]));
+   assert.equal(widths.length,2);assert(Math.abs(widths[0]-Number(s.rows[0][1])/max*100)<1e-8);assert(Math.abs(widths[1]-Number(s.rows[0][2])/max*100)<1e-8);
+  }
+ }
+ console.log("OK: six visual worksheet pairs and correct answer-only chart proportions");
