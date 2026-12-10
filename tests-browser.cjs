@@ -269,9 +269,9 @@ async function main(){
   // Worksheets: separate learner/teacher views, linked experiments, responsive and print-only checks.
   for(const width of [320,1280]){
    await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"worksheet-list");
-   assert.equal(await page.locator(".ea-sheet-card").count(),18);
+   assert.equal(await page.locator(".ea-sheet-card").count(),23);
    const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
-   for(const [id,topic,labSelector] of [["kettle","appliance-kettle","#ea-kettle-lab"],["lamp","appliance-led-lamp","#ea-lamp-lab"],["ev","appliance-ev","#ea-ev-lab"],["heat-pump","appliance-aircon","#ea-heat-pump"],["rgb","appliance-tv","#ea-rgb-lab"],["home",null,"#ea-home-energy"],["circuit-switch","switch","#comparison-workspace"],["circuit-cell-count","cell-count","#comparison-workspace"],["circuit-cell-connection","cell-connection","#comparison-workspace"],["lab-coil","5-1","#lab-result"],["lab-coil-current","5-2","#lab-result"],["lab-generator","6-1","#lab-result"],["lab-solar","6-2","#lab-result"],["lab-charge","6-3","#lab-result"],["lab-energy","6-4","#lab-result"],["board-material","3-4","#circuit"],["board-motor","4-4","#circuit"],["board-poles","5-3","#circuit"]]){
+   for(const [id,topic,labSelector] of [["kettle","appliance-kettle","#ea-kettle-lab"],["lamp","appliance-led-lamp","#ea-lamp-lab"],["ev","appliance-ev","#ea-ev-lab"],["heat-pump","appliance-aircon","#ea-heat-pump"],["rgb","appliance-tv","#ea-rgb-lab"],["home",null,"#ea-home-energy"],["circuit-switch","switch","#comparison-workspace"],["circuit-cell-count","cell-count","#comparison-workspace"],["circuit-cell-connection","cell-connection","#comparison-workspace"],["lab-coil","5-1","#lab-result"],["lab-coil-current","5-2","#lab-result"],["lab-generator","6-1","#lab-result"],["lab-solar","6-2","#lab-result"],["lab-charge","6-3","#lab-result"],["lab-energy","6-4","#lab-result"],["board-material","3-4","#circuit"],["board-motor","4-4","#circuit"],["board-poles","5-3","#circuit"],["program-light","p-1","#microbit"],["program-temperature","p-2","#microbit"],["program-sound","p-3","#microbit"],["program-button","p-4","#microbit"],["program-blink","p-5","#microbit"]]){
     await click(page,"worksheet-open",id);const sheet=page.locator("#ea-worksheet");await sheet.waitFor({state:"visible"});
     assert.equal(await sheet.getAttribute("data-worksheet-id"),id);
     assert.equal(await sheet.locator("#ea-worksheet-key").count(),0);
@@ -284,6 +284,7 @@ async function main(){
     if(id.startsWith("circuit-")){assert.equal(await sheet.locator(".ea-sheet-paper svg.cl-diagram").count(),2);assert.equal(await sheet.locator("#ea-worksheet-key svg.cl-diagram").count(),2);assert.equal(await sheet.locator("svg ruby").count(),0);}
     if(id.startsWith("lab-")){assert.equal(await sheet.locator(".ea-sheet-paper svg.ea-lab-setting").count(),2);assert.equal(await sheet.locator("#ea-worksheet-key .ea-sheet-bar-track span").count(),2);}
     if(id.startsWith("board-")){assert.equal(await sheet.locator(".ea-sheet-paper svg.ea-lab-setting").count(),2);assert.equal(await sheet.locator("#ea-worksheet-key svg.ea-lab-setting").count(),2);}
+    if(id.startsWith("program-")){assert.equal(await sheet.locator(".ea-sheet-paper svg.ea-program-setting").count(),2);assert.equal(await sheet.locator("#ea-worksheet-key svg.ea-program-setting").count(),2);assert.equal(await sheet.locator(".ea-sheet-paper [data-led-state],.ea-sheet-paper [data-cycle-ms]").count(),0);}
     if(metricCount){
      const chartWidths=await sheet.locator("#ea-worksheet-key .ea-sheet-bar-track span").evaluateAll(els=>els.map(el=>parseFloat(el.style.width)));
      assert.equal(chartWidths.length,4);assert(chartWidths.every(v=>v>=0&&v<=100));
@@ -312,13 +313,19 @@ async function main(){
     await page.evaluate(()=>{window.print=window.__worksheetPrintOriginal;delete window.__worksheetPrintOriginal;delete window.__worksheetPrintSeen;});
     await click(page,"worksheet-key");assert.equal(await sheet.locator("#ea-worksheet-key").count(),0);
     await noOverflow(page,"worksheet "+id+" "+width);
-    if(id.startsWith("lab-")||id.startsWith("board-"))await sheet.locator('.ea-sheet-toolbar [data-action="worksheet-lab"]').click();else if(id.startsWith("circuit-"))await sheet.locator('.ea-sheet-toolbar [data-action="compare-open"]').click();else if(topic)await sheet.locator('.ea-sheet-toolbar [data-action="appliance-topic"]').click();else await sheet.locator('.ea-sheet-toolbar [data-action="home-energy-open"]').click();
-    await waitVisible(page,labSelector);await click(page,"worksheet-open",id);await waitVisible(page,"#ea-worksheet");
+    if(id.startsWith("lab-")||id.startsWith("board-")||id.startsWith("program-"))await sheet.locator('.ea-sheet-toolbar [data-action="worksheet-lab"]').click();else if(id.startsWith("circuit-"))await sheet.locator('.ea-sheet-toolbar [data-action="compare-open"]').click();else if(topic)await sheet.locator('.ea-sheet-toolbar [data-action="appliance-topic"]').click();else await sheet.locator('.ea-sheet-toolbar [data-action="home-energy-open"]').click();
+    await waitVisible(page,labSelector);
+    if(id.startsWith("program-")){
+     const checks={"program-light":["lt",100,[99,100],[true,false]],"program-temperature":["gt",28,[28,29],[false,true]],"program-sound":["gt",100,[100,101],[false,true]],"program-button":["gt",null,[0,1],[false,true]]};
+     if(checks[id]){const [op,threshold,values,outputs]=checks[id];await click(page,"program-operator",op);if(threshold!==null)await setRange(page,"#threshold",threshold);for(let i=0;i<values.length;i++){await setRange(page,"#sensor",values[i]);assert.equal(await page.locator(".micro-led").first().getAttribute("fill"),outputs[i]?"#f75c5c":"#4c5358");}}
+     else {for(const delay of [200,800]){await setRange(page,"#delay",delay);assert.equal(await page.locator("#delay-out").textContent(),delay+"ms");}}
+    }
+    await click(page,"worksheet-open",id);await waitVisible(page,"#ea-worksheet");
     await click(page,"worksheet-list");await waitVisible(page,".ea-sheet-list");
    }
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
-  console.log("OK: eighteen worksheets, answer isolation in print media, lab links and no storage writes");
+  console.log("OK: twenty-three worksheets, answer isolation in print media, lab links and no storage writes");
 
 
 

@@ -801,6 +801,28 @@ console.log("OK: home electricity 12288 model schedules, zero load, tariff indep
  assert.equal(EB.worksheetBoardModel("missing",0),null);
  assert.equal(EB.worksheetBoardModel("board-motor",2),null);
  assert(EB.worksheetLessonLink("6-4").includes('data-target="lab-energy"'));
+ const programSheetTests=[["program-light","p-1","light",{"op":"<","threshold":100},[99,100]],["program-temperature","p-2","temp",{"op":">","threshold":28},[28,29]],["program-sound","p-3","sound",{"op":">","threshold":100},[100,101]],["program-button","p-4","button",{"op":">","threshold":100},[0,1]],["program-blink","p-5","blink",{"enabled":true},[200,800]]];
+ for(const [id,lesson,program,state,values] of programSheetTests){
+  const s=EB.worksheetData(id),student=EB.worksheetPage(id),teacher=EB.worksheetPage(id,true);
+  assert.equal(s.lesson,lesson);assert.equal(s.program,program);assert.equal(s.rows.length,2);
+  assert.equal((student.match(/class="ea-lab-setting ea-program-setting"/g)||[]).length,2);
+  assert(!student.includes('data-led-state=')&&!student.includes('data-cycle-ms=')&&!student.includes(s.answer));
+  assert(teacher.includes('data-action="worksheet-lab" data-target="'+lesson+'"'));
+  assert(EB.worksheetLessonLink(lesson).includes('data-target="'+id+'"'));
+  if(program==="blink"){
+   assert.deepEqual(Array.from(s.rows[1].slice(1)),["400","1600"]);
+   for(const delay of values){const st={enabled:true,delay};assert(EB.programLEDOn(program,st,0,0));assert(EB.programLEDOn(program,st,0,delay-1));assert(!EB.programLEDOn(program,st,0,delay));assert(EB.programLEDOn(program,st,0,delay*2));assert(!EB.programLEDOn(program,{...st,enabled:false},0,0));}
+   assert.equal(EB.programCycleMs(0),0);
+   assert(teacher.includes('data-cycle-ms="400"')&&teacher.includes('data-cycle-ms="1600"'));
+  }else{
+   const expected=program==="light"?["点灯","消灯"]:["消灯","点灯"];
+   assert.deepEqual(Array.from(s.rows[1].slice(1)),expected);
+   for(const v of values){const expectedOn=program==="button"?v===1:state.op==="<"?v<state.threshold:v>state.threshold;assert.equal(EB.programLEDOn(program,state,v),expectedOn);}
+   assert(teacher.includes('data-led-state="on"')&&teacher.includes('data-led-state="off"'));
+  }
+ }
+ for(const program of ["light","temp","sound"])for(const op of ["<",">"])for(let value=0;value<=255;value++)assert.equal(EB.programLEDOn(program,{op,threshold:100},value),op==="<"?value<100:value>100);
+ assert.equal(EB.programLEDOn("unknown",{},0),false);
  const sheetStorageBefore=JSON.stringify([...stored.entries()]);
  A.action("worksheet-list");assert(fake.innerHTML.includes("ea-sheet-list"));
  A.action("worksheet-open","kettle");assert(fake.innerHTML.includes('id="ea-worksheet"'));
@@ -808,6 +830,7 @@ console.log("OK: home electricity 12288 model schedules, zero load, tariff indep
  for(const [id,lesson] of elementarySheetTests){A.action("worksheet-open",id);A.action("worksheet-lab",lesson);assert(fake.innerHTML.includes('id="lab-result"'));assert(fake.innerHTML.includes('data-target="'+id+'"'));}
  for(const [id,lesson] of extraBoardSheetTests){A.action("worksheet-open",id);A.action("worksheet-lab",lesson);assert(fake.innerHTML.includes('id="circuit"'));assert(fake.innerHTML.includes('data-target="'+id+'"'));}
  A.action("worksheet-open","lab-energy");A.action("worksheet-lab","6-4");assert(fake.innerHTML.includes('id="lab-result"'));
+ for(const [id,lesson] of programSheetTests){A.action("worksheet-open",id);A.action("worksheet-lab",lesson);assert(fake.innerHTML.includes('id="microbit"'));assert(fake.innerHTML.includes('data-target="'+id+'"'));}
  A.action("worksheet-open","invalid");assert(fake.innerHTML.includes("ea-sheet-list"));
  assert.equal(JSON.stringify([...stored.entries()]),sheetStorageBefore);
  console.log("OK: six printable worksheets, learner blanks, teacher keys, model results and navigation isolation");

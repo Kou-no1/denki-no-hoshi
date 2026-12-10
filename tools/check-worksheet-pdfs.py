@@ -5,7 +5,7 @@ import re
 import subprocess
 
 ROOT = Path("visual-qa")
-TOPICS = ("kettle", "lamp", "ev", "heat-pump", "rgb", "home", "circuit-switch", "circuit-cell-count", "circuit-cell-connection", "lab-coil", "lab-coil-current", "lab-generator", "lab-solar", "lab-charge", "lab-energy", "board-material", "board-motor", "board-poles")
+TOPICS = ("kettle", "lamp", "ev", "heat-pump", "rgb", "home", "circuit-switch", "circuit-cell-count", "circuit-cell-connection", "lab-coil", "lab-coil-current", "lab-generator", "lab-solar", "lab-charge", "lab-energy", "board-material", "board-motor", "board-poles", "program-light", "program-temperature", "program-sound", "program-button", "program-blink")
 failures = []
 count = 0
 
@@ -49,6 +49,8 @@ for topic in TOPICS:
                     assert "同じ0始まりの目盛り" in body and "実験モデルの値" in body, "missing lab chart or caveat"
                 elif topic.startswith("board-"):
                     assert "実験モデルの値と観察結果" in body, "missing board observation caveat"
+                elif topic.startswith("program-"):
+                    assert "仮想micro:bit" in body and "実機の動作は別途確認" in body, "missing programming model caveat"
             count += 1
             print(f"OK {path.name}: single A4, content isolation, color/grayscale rasterization")
         except (AssertionError, OSError, subprocess.CalledProcessError, TypeError, ValueError) as exc:
