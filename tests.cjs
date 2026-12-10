@@ -629,3 +629,13 @@ assert.equal(EB.rgbPreset("unknown"),null);
 assert(EB.applianceDetail("appliance-tv",()=>null).includes('id="ea-rgb-lab"'));
 assert(!EB.applianceDetail("appliance-led-lamp",()=>null).includes('id="ea-rgb-lab"'));
 console.log("OK: RGB model 27 combinations, eight presets, invalid values and topic isolation");
+
+ // Two disjoint six-image packs may be inspected together, but neither pack's limits are weakened.
+ const firstWaveDraft={...draftPack,entries:EB.appliances.slice(0,6).map(x=>({...draftEntry,id:x.id}))};
+ const bothWaves=DV.parseDraftPacks([firstWaveDraft,secondWaveDraft],draftLookup);
+ assert.equal(bothWaves.length,12);assert.equal(new Set(bothWaves.map(x=>x.id)).size,12);
+ assert(bothWaves.every(x=>x.review==="draft"&&!DV.validBookAsset(x)));
+ assert.equal(DV.parseDraftPacks([firstWaveDraft],draftLookup).length,6);
+ for(const packs of [[],[firstWaveDraft,firstWaveDraft],[firstWaveDraft,secondWaveDraft,draftPack],[firstWaveDraft,{...secondWaveDraft,entries:[...secondWaveDraft.entries,draftEntry]}],[firstWaveDraft,{...secondWaveDraft,review:"approved"}]])assert.throws(()=>DV.parseDraftPacks(packs,draftLookup));
+ assert(DV.draftPreviewPanel().includes("multiple data-draft-file"));
+ console.log("OK: two disjoint six-image draft packs, duplicate rejection and per-pack bounds");
