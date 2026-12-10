@@ -280,6 +280,27 @@ function worksheetListPage(){
  resetNav();course=null;bookTopic=null;applianceTopic=null;
  setPage(homeLink()+ElectricityBook.worksheetList());
 }
+let worksheetBatchSelection=[];
+function worksheetBatchPage(){
+ resetNav();course=null;bookTopic=null;applianceTopic=null;
+ setPage('<button class="back" data-action="worksheet-list">← ワークシート一覧へ</button>'+ElectricityBook.worksheetBatchSelect(worksheetBatchSelection),false);
+}
+function worksheetBatchChange(action,target){
+ if(!$("#ea-batch-select"))return;
+ worksheetBatchSelection=ElectricityBook.worksheetBatchChange(worksheetBatchSelection,action,target);
+ const focusAction="worksheet-batch-"+action;
+ const node=$("#ea-batch-select");
+ node.outerHTML=ElectricityBook.worksheetBatchSelect(worksheetBatchSelection);
+ const next=$("#ea-batch-select");
+ const focused=[...next.querySelectorAll("[data-action]")].find(el=>el.dataset.action===focusAction&&(!target||el.dataset.target===target)&&!el.disabled);
+ (focused||next.querySelector('[data-action="worksheet-batch-all"]'))?.focus({preventScroll:true});
+}
+function worksheetBatchPreview(mode){
+ if(!$("#ea-batch-select"))return;
+ const html=ElectricityBook.worksheetBatchPreview(worksheetBatchSelection,mode);
+ if(!html)return;
+ setPage(html,false);
+}
 function worksheetOpen(id){
  if(!ElectricityBook.worksheetSpec(id))return worksheetListPage();
  resetNav();course=null;bookTopic=null;applianceTopic=null;
@@ -956,6 +977,13 @@ function backupCancel(){
     case "appliance-open":applianceList();break;
     case "home-energy-open":homeEnergyPage();break;
     case "worksheet-list":worksheetListPage();break;
+    case "worksheet-batch-open":worksheetBatchPage();break;
+    case "worksheet-batch-all":worksheetBatchChange("all");break;
+    case "worksheet-batch-clear":worksheetBatchChange("clear");break;
+    case "worksheet-batch-group":worksheetBatchChange("group",target);break;
+    case "worksheet-batch-item":worksheetBatchChange("item",target);break;
+    case "worksheet-batch-preview":worksheetBatchPreview(target);break;
+    case "worksheet-batch-print":if($("#ea-batch-preview")?.querySelector(".ea-batch-sheet"))window.print();break;
     case "worksheet-open":worksheetOpen(target);break;
     case "worksheet-lab":{const l=lessons.find(x=>x.id===target&&["lab","board","program"].includes(x.kind));if(l&&ElectricityBook.worksheetLessonLink(target))begin(l,false);break}
     case "worksheet-key":worksheetKey();break;
@@ -1031,7 +1059,7 @@ function backupCancel(){
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","worksheet-batch-open","worksheet-batch-preview","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}else notify("削除できません。別の画面で記録が変更されたか、保存領域を確認してください。")}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}

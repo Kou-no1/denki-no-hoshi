@@ -912,3 +912,31 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
   assert(!key.includes("<ruby>"));assert(key.includes("つまずきのヒント"));
  }
  console.log("OK: worksheet checked full-term ruby, teacher explanations and input isolation");
+
+ // Batch print: curriculum order, safe selection normalization, distinct DOM modes and no duplicate IDs.
+ const packetOrder=["circuit-switch","board-material","circuit-cell-count","circuit-cell-connection","board-motor","lab-coil","lab-coil-current","board-poles","lab-generator","lab-solar","lab-charge","lab-energy","program-light","program-temperature","program-sound","program-button","program-blink","kettle","lamp","ev","heat-pump","rgb","home"];
+ assert.deepEqual(Array.from(EB.worksheetBatchChange([],"all")),packetOrder);
+ assert.deepEqual(Array.from(EB.worksheetBatchIds(["program-blink","kettle","board-material","kettle","unknown"])),["board-material","program-blink","kettle"]);
+ assert.deepEqual(Array.from(EB.worksheetBatchChange([],"group","g4")),["circuit-cell-count","circuit-cell-connection","board-motor"]);
+ assert.deepEqual(Array.from(EB.worksheetBatchChange(["board-material"],"group","g3")),["circuit-switch","board-material"]);
+ assert.deepEqual(Array.from(EB.worksheetBatchChange(["circuit-switch","board-material","kettle"],"group","g3")),["kettle"]);
+ assert.deepEqual(Array.from(EB.worksheetBatchChange(["board-material"],"item","board-material")),[]);
+ assert.deepEqual(Array.from(EB.worksheetBatchChange(packetOrder,"clear")),[]);
+ assert.deepEqual(Array.from(EB.worksheetBatchIds(null)),[]);
+ assert.equal(EB.worksheetBatchPreview([],"student"),"");
+ assert.equal(EB.worksheetBatchPreview(packetOrder,"unknown"),"");
+ assert(EB.worksheetBatchSelect([]).includes('data-target="student" disabled'));
+ assert(EB.worksheetList().includes('data-action="worksheet-batch-open"'));
+ for(const mode of ["student","teacher"]){
+  const preview=EB.worksheetBatchPreview(packetOrder,mode);
+  assert.deepEqual(Array.from(preview.matchAll(/data-worksheet-id="([^"]+)"/g),m=>m[1]),packetOrder);
+  assert.equal((preview.match(/class="eb-shell ea-worksheet ea-batch-sheet"/g)||[]).length,23);
+  assert.equal((preview.match(/class="ea-sheet-paper"/g)||[]).length,mode==="student"?23:0);
+  assert.equal((preview.match(/data-sheet-visual="outputs"/g)||[]).length,mode==="teacher"?23:0);
+  assert(!preview.includes('id="ea-worksheet"')&&!preview.includes('id="ea-worksheet-key"'));
+  if(mode==="student"){assert(!preview.includes("考察の例"));for(const id of packetOrder)assert(!preview.includes(EB.worksheetData(id).answer));}
+ }
+ const packetStorage=JSON.stringify([...stored.entries()]);
+ A.action("worksheet-batch-open");assert(fake.innerHTML.includes('id="ea-batch-select"'));
+ assert.equal(JSON.stringify([...stored.entries()]),packetStorage);
+ console.log("OK: all 23 packet sheets, group selection, order, distinct print modes and no duplicate IDs");

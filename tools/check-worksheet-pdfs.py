@@ -60,3 +60,20 @@ for failure in failures:
 expected = len(TOPICS) * 2
 assert not failures and count == expected, f"{len(failures)} failed, {count}/{expected} passed"
 print(f"{expected} PDFs and {expected * 2} raster previews checked; human visual inspection and physical printing remain separate.")
+
+
+# Packet pages must match the existing single-sheet proofs in order and content.
+PACKET_ORDER = ("circuit-switch", "board-material", "circuit-cell-count", "circuit-cell-connection", "board-motor", "lab-coil", "lab-coil-current", "board-poles", "lab-generator", "lab-solar", "lab-charge", "lab-energy", "program-light", "program-temperature", "program-sound", "program-button", "program-blink", "kettle", "lamp", "ev", "heat-pump", "rgb", "home")
+for mode in ("student", "teacher"):
+    path = ROOT / f"worksheet-packet-{mode}.pdf"
+    info = command("pdfinfo", str(path))
+    pages = int(re.search(r"^Pages:\s+(\d+)", info, re.M)[1])
+    assert pages == len(PACKET_ORDER), f"{path.name}: expected {len(PACKET_ORDER)} pages, got {pages}"
+    for i, topic in enumerate(PACKET_ORDER, 1):
+        page = command("pdftotext", "-f", str(i), "-l", str(i), "-layout", str(path), "-")
+        single = command("pdftotext", "-layout", str(ROOT / f"worksheet-{topic}-{mode}.pdf"), "-")
+        assert re.sub(r"\s+", "", page) == re.sub(r"\s+", "", single), f"{path.name} page {i}: wrong content or order ({topic})"
+        page_info = command("pdfinfo", "-f", str(i), "-l", str(i), str(path))
+        size = re.search(r"^Page\s+\d+\s+size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts", page_info, re.M) or re.search(r"^Page size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts", page_info, re.M)
+        assert size and abs(float(size[1])-595.28)<2 and abs(float(size[2])-841.89)<2, f"{path.name} page {i}: not A4"
+    print(f"OK {path.name}: {pages} A4 pages, exact single-sheet content and curriculum order")

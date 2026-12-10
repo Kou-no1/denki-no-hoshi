@@ -326,6 +326,44 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: twenty-three worksheets, answer isolation in print media, lab links and no storage writes");
+  // Classroom packet: choose individual and whole-grade sheets; preview/print modes must never mix.
+  const packetOrder=["circuit-switch","board-material","circuit-cell-count","circuit-cell-connection","board-motor","lab-coil","lab-coil-current","board-poles","lab-generator","lab-solar","lab-charge","lab-energy","program-light","program-temperature","program-sound","program-button","program-blink","kettle","lamp","ev","heat-pump","rgb","home"];
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"worksheet-list");
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"worksheet-batch-open");await waitVisible(page,"#ea-batch-select");
+   assert(await action(page,"worksheet-batch-preview","student").isDisabled());
+   await click(page,"worksheet-batch-group","g4");assert((await page.locator("#ea-batch-count").textContent()).includes("3 / 23"));
+   await click(page,"worksheet-batch-item","circuit-cell-count");
+   await click(page,"worksheet-batch-item","program-light");
+   await click(page,"worksheet-batch-preview","student");await waitVisible(page,"#ea-batch-preview");
+   assert.deepEqual(await page.locator(".ea-batch-sheet").evaluateAll(els=>els.map(el=>el.dataset.worksheetId)),["circuit-cell-connection","board-motor","program-light"]);
+   assert.equal(await page.locator(".ea-batch-key").count(),0);
+   await noOverflow(page,"packet student "+width);
+   await click(page,"worksheet-batch-open");assert((await page.locator("#ea-batch-count").textContent()).includes("3 / 23"));
+   await click(page,"worksheet-batch-preview","teacher");assert.equal(await page.locator(".ea-batch-key").count(),3);assert.equal(await page.locator(".ea-sheet-paper").count(),0);
+   await noOverflow(page,"packet teacher "+width);
+   await page.evaluate(()=>{window.__packetPrinted="";window.__packetPrintOriginal=window.print;window.print=()=>{window.__packetPrinted=document.querySelector("#ea-batch-preview").dataset.batchMode};});
+   await click(page,"worksheet-batch-print");assert.equal(await page.evaluate(()=>window.__packetPrinted),"teacher");
+   await page.evaluate(()=>{window.print=window.__packetPrintOriginal;delete window.__packetPrinted;delete window.__packetPrintOriginal;});
+   await click(page,"worksheet-batch-open");await click(page,"worksheet-batch-clear");assert(await action(page,"worksheet-batch-preview","teacher").isDisabled());
+   if(width===1280){
+    await click(page,"worksheet-batch-all");assert((await page.locator("#ea-batch-count").textContent()).includes("23 / 23"));
+    for(const mode of ["student","teacher"]){
+     await click(page,"worksheet-batch-preview",mode);
+     assert.deepEqual(await page.locator(".ea-batch-sheet").evaluateAll(els=>els.map(el=>el.dataset.worksheetId)),packetOrder);
+     assert.equal(await page.locator(".ea-sheet-paper").count(),mode==="student"?23:0);
+     assert.equal(await page.locator(".ea-batch-key").count(),mode==="teacher"?23:0);
+     assert.equal(await page.locator('[id="ea-worksheet"],[id="ea-worksheet-key"]').count(),0);
+     await page.emulateMedia({media:"print"});assert(!(await page.locator(".ea-batch-preview-controls").isVisible()));
+     await page.pdf({path:"visual-qa/worksheet-packet-"+mode+".pdf",preferCSSPageSize:true,printBackground:true});
+     await page.emulateMedia({media:"screen"});await click(page,"worksheet-batch-open");
+    }
+    await click(page,"worksheet-batch-clear");
+   }
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: packet selection, separate previews, 23-page student and teacher PDF generation, no storage writes");
 
 
 
