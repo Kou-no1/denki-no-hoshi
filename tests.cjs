@@ -769,10 +769,25 @@ console.log("OK: home electricity 12288 model schedules, zero load, tariff indep
   assert(CL.render(CL.start(id)).includes('data-action="worksheet-open" data-target="'+sid+'"'));
   assert(EB.worksheetList().includes('data-target="'+sid+'"'));
  }
+ const elementarySheetTests=[["lab-coil","5-1","coil",[{"n":40},{"n":120}]],["lab-coil-current","5-2","coilCurrent",[{"i":0.2},{"i":0.8}]],["lab-generator","6-1","generator",[{"rpm":60},{"rpm":120}]],["lab-solar","6-2","solar",[{"sun":25},{"sun":75}]],["lab-charge","6-3","charge",[{"t":2,"mode":0},{"t":6,"mode":0}]]];
+ for(const [id,lesson,ex,states] of elementarySheetTests){
+  const s=EB.worksheetData(id),student=EB.worksheetPage(id),teacher=EB.worksheetPage(id,true);
+  assert.equal(s.lesson,lesson);assert.equal(s.rows.length,1);
+  const expected=states.map(st=>Number(E[ex].calc(st).value.toFixed(4)).toString());
+  assert.deepEqual(Array.from(s.rows[0].slice(1)),expected);
+  assert(Number(expected[1])>Number(expected[0]));
+  assert.equal((student.match(/class="ea-lab-setting"/g)||[]).length,2);
+  assert(!student.includes('data-sheet-visual="outputs"'));assert(!student.includes(s.answer));
+  assert(teacher.includes('data-action="worksheet-lab" data-target="'+lesson+'"'));
+  assert(EB.worksheetLessonLink(lesson).includes('data-target="'+id+'"'));
+  const widths=Array.from(EB.worksheetAnswerVisual(s).matchAll(/width:([0-9.]+)%/g),m=>Number(m[1]));
+  assert.equal(widths.length,2);assert(Math.abs(widths[0]-Number(expected[0])/Number(expected[1])*100)<1e-8);assert.equal(widths[1],100);
+ }
  const sheetStorageBefore=JSON.stringify([...stored.entries()]);
  A.action("worksheet-list");assert(fake.innerHTML.includes("ea-sheet-list"));
  A.action("worksheet-open","kettle");assert(fake.innerHTML.includes('id="ea-worksheet"'));
  for(const id of circuitSheetIDs){A.action("worksheet-open","circuit-"+id);assert(fake.innerHTML.includes('data-sheet-kind="circuit"'));A.action("compare-open",id);assert(fake.innerHTML.includes('data-target="circuit-'+id+'"'));}
+ for(const [id,lesson] of elementarySheetTests){A.action("worksheet-open",id);A.action("worksheet-lab",lesson);assert(fake.innerHTML.includes('id="lab-result"'));assert(fake.innerHTML.includes('data-target="'+id+'"'));}
  A.action("worksheet-open","invalid");assert(fake.innerHTML.includes("ea-sheet-list"));
  assert.equal(JSON.stringify([...stored.entries()]),sheetStorageBefore);
  console.log("OK: six printable worksheets, learner blanks, teacher keys, model results and navigation isolation");

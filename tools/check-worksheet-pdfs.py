@@ -5,7 +5,7 @@ import re
 import subprocess
 
 ROOT = Path("visual-qa")
-TOPICS = ("kettle", "lamp", "ev", "heat-pump", "rgb", "home", "circuit-switch", "circuit-cell-count", "circuit-cell-connection")
+TOPICS = ("kettle", "lamp", "ev", "heat-pump", "rgb", "home", "circuit-switch", "circuit-cell-count", "circuit-cell-connection", "lab-coil", "lab-coil-current", "lab-generator", "lab-solar", "lab-charge")
 failures = []
 count = 0
 
@@ -45,6 +45,8 @@ for topic in TOPICS:
                     assert "熱を集める場所" in body, "ambiguous heat source label"
                 elif topic.startswith("circuit-"):
                     assert "明るさの目安" in body and "同じ0始まりの目盛り" in body, "missing circuit model explanation"
+                elif topic.startswith("lab-"):
+                    assert "同じ0始まりの目盛り" in body and "実験モデルの値" in body, "missing lab chart or caveat"
             count += 1
             print(f"OK {path.name}: single A4, content isolation, color/grayscale rasterization")
         except (AssertionError, OSError, subprocess.CalledProcessError, TypeError, ValueError) as exc:

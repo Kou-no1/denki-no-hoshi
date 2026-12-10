@@ -890,3 +890,15 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
  #ea-worksheet[data-sheet-kind="circuit"] .ea-sheet-paper section{margin-top:2mm}
  #ea-worksheet[data-sheet-kind="circuit"] .ea-sheet-paper .ea-sheet-foot{font-size:9pt}
 }
+
+/* Compact A4 settings diagrams; retain 8mm handwriting lines and 10mm table cells. */
+.ea-lab-setting{display:block;width:100%;height:auto;max-height:95px}
+@media print{
+ #ea-worksheet[data-sheet-kind="circuit"] .ea-sheet-paper .ea-sheet-circuit .cl-diagram{height:23mm}
+ #ea-worksheet[data-sheet-kind="circuit"] .ea-sheet-paper .ea-sheet-circuit .cl-diagram text{font-size:19px}
+ #ea-worksheet[data-sheet-kind="circuit"] .ea-sheet-paper .ea-sheet-circuits{padding:1mm 1.5mm;margin:1mm 0}
+ #ea-worksheet[data-sheet-kind="circuit"] .ea-sheet-paper .ea-sheet-circuit{gap:0.5mm;padding:0.6mm}
+ #ea-worksheet[data-sheet-kind="circuit"] .ea-sheet-paper section,#ea-worksheet[data-sheet-kind="lab"] .ea-sheet-paper section{margin-top:1.8mm}
+ #ea-worksheet .ea-lab-setting{height:19mm;max-height:none}
+ #ea-worksheet[data-sheet-kind="lab"] .ea-sheet-paper .ea-sheet-circuit{gap:0.5mm;padding:1mm}
+}
