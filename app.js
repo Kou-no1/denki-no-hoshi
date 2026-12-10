@@ -270,7 +270,7 @@ function bookDetail(id){
  resetNav();course=null;bookTopic=id;
  setPage('<button class="back" data-action="book-back">← 図鑑にもどる</button>'+ElectricityBook.detail(id,bookAnswers[id],bookProgress,k=>learning.lesson(k),paletteArt,bookSaveFailed));
 }
-const applianceAnswers={},applianceFlowSteps={};let applianceTopic=null,evState={speed:40,rate:50},hpState={mode:"cool",absorbed:3};
+const applianceAnswers={},applianceFlowSteps={};let applianceTopic=null,evState={speed:40,rate:50},hpState={mode:"cool",absorbed:3},rgbState={r:255,g:0,b:0};
 function applianceList(){
  resetNav();course=null;bookTopic=null;applianceTopic=null;
  setPage('<button class="back" data-action="book-back">← 電気のしくみ図鑑へ</button>'+ElectricityBook.applianceList());
@@ -278,7 +278,7 @@ function applianceList(){
 function applianceDetail(id){
  const x=ElectricityBook.getAppliance(id);if(!x)return applianceList();
  resetNav();course=null;bookTopic=null;applianceTopic=id;
- setPage('<button class="back" data-action="appliance-open">← 電化製品の図鑑へ</button>'+ElectricityBook.applianceDetail(id,k=>learning.lesson(k),applianceAnswers[id],applianceFlowSteps[id]??0,evState,hpState));
+ setPage('<button class="back" data-action="appliance-open">← 電化製品の図鑑へ</button>'+ElectricityBook.applianceDetail(id,k=>learning.lesson(k),applianceAnswers[id],applianceFlowSteps[id]??0,evState,hpState,rgbState));
 }
 function applianceFlowAction(target){
  const [id,value,extra]=String(target??"").split(":"),x=ElectricityBook.getAppliance(id),n=Number(value),node=$("#appliance-flow");
@@ -306,6 +306,22 @@ function heatPumpAction(kind,value){
  if(!ElectricityBook.heatPumpEnergy(next.mode,next.absorbed))return;
  hpState=next;node.outerHTML=annotate(ElectricityBook.heatPumpLab(hpState.mode,hpState.absorbed));
  $("#ea-heat-pump")?.querySelector('[data-action="hp-'+kind+'"][aria-pressed="true"]')?.focus({preventScroll:true});
+}
+function rgbLabAction(kind,target){
+ const node=$("#ea-rgb-lab");if(applianceTopic!=="appliance-tv"||!node)return;
+ let next;
+ if(kind==="preset")next=ElectricityBook.rgbPreset(target);
+ else{
+  const [key,value,extra]=String(target??"").split(":");
+  if(extra!==undefined||!["r","g","b"].includes(key)||!["0","128","255"].includes(value))return;
+  const candidate={...rgbState,[key]:Number(value)};
+  next=ElectricityBook.rgbModel(candidate.r,candidate.g,candidate.b);
+ }
+ if(!next)return;
+ rgbState={r:next.r,g:next.g,b:next.b};
+ node.outerHTML=annotate(ElectricityBook.rgbLab(rgbState.r,rgbState.g,rgbState.b));
+ const buttons=Array.from($("#ea-rgb-lab")?.querySelectorAll("[data-action]")||[]);
+ buttons.find(b=>b.dataset.action==="rgb-"+kind&&b.dataset.target===String(target))?.focus({preventScroll:true});
 }
 function applianceAnswer(value){
  const x=ElectricityBook.getAppliance(applianceTopic),n=Number(value),node=$("#appliance-quiz");
@@ -901,6 +917,8 @@ function backupCancel(){
     case "ev-rate":evLabAction("rate",target);break;
     case "hp-mode":heatPumpAction("mode",target);break;
     case "hp-absorbed":heatPumpAction("absorbed",target);break;
+    case "rgb-channel":rgbLabAction("channel",target);break;
+    case "rgb-preset":rgbLabAction("preset",target);break;
     case "compare-open":comparePage(target);break;
     case "compare-choice":{if(compareState){const [side,n]=String(target).split(":");updateCompare(ComparisonLab.choose(compareState,side,+n),name,target)}break}
     case "compare-predict":if(compareState)updateCompare(ComparisonLab.predict(compareState,target),name,target);break;
