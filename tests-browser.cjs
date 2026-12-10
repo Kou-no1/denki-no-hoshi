@@ -159,6 +159,15 @@ async function main(){
   const applianceAfter=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith("denki-v1:")&&k!=="denki-v1:learning-nav")));
   delete applianceBefore["denki-v1:learning-nav"];
   assert.deepEqual(applianceAfter,applianceBefore,"appliance supplement does not modify learner records");
+  // Cross-appliance comparisons use real navigation and preserve the normal quiz page.
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"appliance-topic","appliance-kettle");await waitVisible(page,".ea-related-grid");
+   const links=page.locator('.ea-related [data-action="appliance-topic"]');assert.equal(await links.count(),3);
+   await page.locator('.ea-related [data-target="appliance-microwave"]').click();await waitVisible(page,'[data-appliance-id="appliance-microwave"]');await noOverflow(page,"related microwave "+width);
+   await page.locator('.ea-related [data-target="appliance-kettle"]').click();await waitVisible(page,'[data-appliance-id="appliance-kettle"]');await noOverflow(page,"related kettle "+width);
+   await click(page,"appliance-open");await click(page,"appliance-topic","appliance-fridge");await page.locator('.ea-related [data-target="appliance-aircon"]').click();await waitVisible(page,'[data-appliance-id="appliance-aircon"]');await noOverflow(page,"related aircon "+width);
+  }
+  console.log("OK: reciprocal appliance comparison navigation at 390/1280px");
   console.log("OK: appliance atlas all twelve topics, parts, quizzes, links and offline");
 
 
