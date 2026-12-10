@@ -727,3 +727,36 @@ const homeStorageBefore=JSON.stringify([...stored.entries()]);
 A.action("home-energy-open");assert(fake.innerHTML.includes('id="ea-home-energy"'));
 assert.equal(JSON.stringify([...stored.entries()]),homeStorageBefore);
 console.log("OK: home electricity 12288 model schedules, zero load, tariff independence, immutable choices and storage isolation");
+
+ // Worksheets: blank learner records, model-derived answer data, valid links and no storage writes.
+ const worksheetIDs=["kettle","lamp","ev","heat-pump","rgb","home"];
+ const expectedWorksheetRows={
+  kettle:[["349","174"],["0.0581","0.0581"]],
+  lamp:[["4.860","0.657"],["151","20"]],
+  ev:[["23.1","92.6"],["11.6","46.3"]],
+  "heat-pump":[["室内","室外"],["室外","室内"],["4","4"]],
+  rgb:[["赤","黄"],["#FF0000","#FFFF00"]],
+  home:[["6.000","3.000"],["97.428","94.428"]]
+ };
+ assert.equal(EB.worksheetSpec("unknown"),null);assert.equal(EB.worksheetData("unknown"),null);assert.equal(EB.worksheetPage("unknown"),"");
+ for(const id of worksheetIDs){
+  const s=EB.worksheetData(id),student=EB.worksheetPage(id),teacher=EB.worksheetPage(id,true);
+  assert(s&&s.steps.length===3&&s.fixed&&s.variable&&s.prompt&&s.answer);
+  assert.deepEqual(Array.from(s.rows,r=>Array.from(r.slice(1))),expectedWorksheetRows[id]);
+  assert(student.includes('data-worksheet-id="'+id+'"')&&student.includes('data-action="print"'));
+  assert(!student.includes('id="ea-worksheet-key"')&&!student.includes(s.answer));
+  assert.equal((student.match(/<td aria-label="紙に条件[AB]の結果を記録"><\/td>/g)||[]).length,s.rows.length*2);
+  assert(teacher.includes('id="ea-worksheet-key"')&&teacher.includes(s.answer)&&teacher.includes('ea-sheet-screen-only'));
+  const topic=s.topic;
+  assert(EB.worksheetLink(topic).includes('data-target="'+id+'"'));
+  assert(EB.worksheetList().includes('data-target="'+id+'"'));
+  assert((topic?EB.applianceDetail(topic,()=>null):EB.homeEnergyLab()).includes('data-action="worksheet-open" data-target="'+id+'"'));
+  if(topic)assert(teacher.includes('data-action="appliance-topic" data-target="'+topic+'"'));else assert(teacher.includes('data-action="home-energy-open"'));
+ }
+ assert(!EB.worksheetLink("appliance-fridge"));assert(EB.applianceList().includes('data-action="worksheet-list"'));
+ const sheetStorageBefore=JSON.stringify([...stored.entries()]);
+ A.action("worksheet-list");assert(fake.innerHTML.includes("ea-sheet-list"));
+ A.action("worksheet-open","kettle");assert(fake.innerHTML.includes('id="ea-worksheet"'));
+ A.action("worksheet-open","invalid");assert(fake.innerHTML.includes("ea-sheet-list"));
+ assert.equal(JSON.stringify([...stored.entries()]),sheetStorageBefore);
+ console.log("OK: six printable worksheets, learner blanks, teacher keys, model results and navigation isolation");
