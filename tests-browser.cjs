@@ -278,6 +278,14 @@ async function main(){
     const blank=await sheet.locator(".ea-sheet-table tbody td").allTextContents();assert(blank.length>=4&&blank.every(t=>t.trim()===""));
     await click(page,"worksheet-key");assert(await sheet.locator("#ea-worksheet-key").isVisible());
     assert.equal(await sheet.locator("#ea-worksheet-key ruby").count(),0);
+    const metricCount=["kettle","lamp","ev","home"].includes(id)?2:0;
+    assert.equal(await sheet.locator("#ea-worksheet-key [data-sheet-metric]").count(),metricCount);
+    assert.equal(await sheet.locator(".ea-sheet-paper [data-sheet-metric]").count(),0);
+    if(metricCount){
+     const chartWidths=await sheet.locator("#ea-worksheet-key .ea-sheet-bar-track span").evaluateAll(els=>els.map(el=>parseFloat(el.style.width)));
+     assert.equal(chartWidths.length,4);assert(chartWidths.every(v=>v>=0&&v<=100));
+     if(id==="kettle")assert.equal(chartWidths[2],chartWidths[3]);
+    }
     assert(await sheet.locator(".ea-sheet-paper ruby").count()>0);
     assert(!(await sheet.locator(".ea-sheet-paper rt").allTextContents()).some(v=>["はず","いり","ふん"].includes(v)));
     await page.emulateMedia({media:"print"});
