@@ -617,3 +617,15 @@ for(const [mode,q] of [["invalid",3],["cool",0],["heat",5],["heat","3"]])assert.
 assert(EB.applianceDetail("appliance-aircon",()=>null).includes('id="ea-heat-pump"'));
 assert(!EB.applianceDetail("appliance-fridge",()=>null).includes('id="ea-heat-pump"'));
 console.log("OK: reversible heat pump locations, useful heat and energy balance");
+
+// RGB additive color mixing: all 27 permitted combinations and eight presets.
+for(const r of [0,128,255])for(const g of [0,128,255])for(const b of [0,128,255]){
+ const x=EB.rgbModel(r,g,b);assert.equal(x.hex,"#"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("").toUpperCase());
+ const html=EB.rgbLab(r,g,b);assert(html.includes(x.hex));assert(html.includes('data-target="r:'+r+'" aria-pressed="true"'));assert(html.includes('data-target="g:'+g+'" aria-pressed="true"'));assert(html.includes('data-target="b:'+b+'" aria-pressed="true"'));
+}
+for(const [id,hex] of [["black","#000000"],["red","#FF0000"],["green","#00FF00"],["blue","#0000FF"],["yellow","#FFFF00"],["cyan","#00FFFF"],["magenta","#FF00FF"],["white","#FFFFFF"]])assert.equal(EB.rgbPreset(id).hex,hex);
+for(const bad of [-1,1,256,NaN,"255",null])assert.equal(EB.rgbModel(bad,0,0),null);
+assert.equal(EB.rgbPreset("unknown"),null);
+assert(EB.applianceDetail("appliance-tv",()=>null).includes('id="ea-rgb-lab"'));
+assert(!EB.applianceDetail("appliance-led-lamp",()=>null).includes('id="ea-rgb-lab"'));
+console.log("OK: RGB model 27 combinations, eight presets, invalid values and topic isolation");
