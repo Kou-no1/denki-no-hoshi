@@ -656,3 +656,34 @@ assert(DV.draftRegionLabel({...reviewEV,revision:2},EB.getAppliance(reviewEV.id)
 assert(DV.draftReviewHTML(reviewEV,EB.getAppliance(reviewEV.id)).includes("インバーター"));
 assert(DV.draftReviewHTML({...reviewEV,sha256:"0".repeat(64)},EB.getAppliance(reviewEV.id)).includes("一致する個別の目視確認メモはありません"));
 console.log("OK: twelve exact-image triage notes, qualified region labels, missing parts, stale metadata rejection");
+
+// Kettle: all nine conditions, energy balance, quantity and power proportionality.
+for(const ml of [250,500,1000])for(const w of [600,900,1200]){
+ const x=EB.kettleModel(ml,w);assert(Math.abs(x.heatJ-ml/1000*4186*80)<1e-8);
+ assert(Math.abs(x.inputJ*.8-x.heatJ)<1e-8);assert(Math.abs(x.seconds*w-x.inputJ)<1e-8);
+ assert(Math.abs(x.kwh*3600000-x.inputJ)<1e-8);
+ const h=EB.kettleLab(ml,w);assert(h.includes('data-action="kettle-water" data-target="'+ml+'" aria-pressed="true"'));assert(h.includes('data-action="kettle-power" data-target="'+w+'" aria-pressed="true"'));
+}
+assert.equal(EB.kettleModel(500,600).seconds/EB.kettleModel(500,1200).seconds,2);
+assert.equal(EB.kettleModel(1000,600).heatJ/EB.kettleModel(500,600).heatJ,2);
+assert.equal(EB.kettleModel(500,600).kwh,EB.kettleModel(500,1200).kwh);
+assert.equal(EB.kettleTime(174.4167),"2分54秒");assert.equal(EB.kettleTime(59.6),"1分00秒");
+for(const [ml,w] of [[0,600],[750,600],[500,0],[500,1500],["500",600],[500,NaN]])assert.equal(EB.kettleModel(ml,w),null);
+// Lighting: all 27 conditions, difference and tariff independence of energy.
+for(const h of [1,3,5])for(const n of [1,3,5])for(const r of [20,31,40]){
+ const x=EB.lampEnergy(h,n,r);
+ assert(Math.abs(x.ledKwh-7.3*h*n*30/1000)<1e-8);assert(Math.abs(x.bulbKwh-54*h*n*30/1000)<1e-8);
+ assert(Math.abs(x.savingKwh-(x.bulbKwh-x.ledKwh))<1e-8);assert(Math.abs(x.savingCost-x.savingKwh*r)<1e-8);
+ assert(Math.abs(x.savingCost-(x.bulbCost-x.ledCost))<1e-8);
+ const html=EB.lampLab(h,n,r);
+ for(const [action,value] of [["lamp-hours",h],["lamp-count",n],["lamp-rate",r]])assert(html.includes('data-action="'+action+'" data-target="'+value+'" aria-pressed="true"'));
+}
+assert.equal(EB.lampEnergy(3,1,20).ledKwh,EB.lampEnergy(3,1,40).ledKwh);
+assert(Math.abs(EB.lampEnergy(3,1,31).ledKwh-.657)<1e-8);
+for(const args of [[0,1,31],[3,0,31],[3,1,-1],["3",1,31],[3,1,NaN]])assert.equal(EB.lampEnergy(...args),null);
+for(const x of EB.appliances){
+ const h=EB.applianceDetail(x.id,()=>null);
+ assert.equal(h.includes('id="ea-kettle-lab"'),x.id==="appliance-kettle");
+ assert.equal(h.includes('id="ea-lamp-lab"'),x.id==="appliance-led-lamp");
+}
+console.log("OK: kettle nine conditions, lighting 27 conditions, energy and cost balance, model isolation");
