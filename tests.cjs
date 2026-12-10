@@ -785,3 +785,18 @@ assert(EB.list("all","all",EB.normalize(null),()=> "").includes('data-draft-prev
 assert(!EB.applianceList().includes('data-draft-preview="apparatus"'));
 assert.equal(EB.items.length,27);
 console.log("OK: apparatus preview, exterior candidates, exact-image notes, separate schemas and unchanged encyclopedia");
+
+// Motor draft matches exact image; comparison leaves all existing observation indices intact.
+const motorDraft={...draftEntry,id:"motor",kind:"cutaway",sha256:"45f5a2ba1b3ddfa9b5d1e62a215c2db20a251c54571c9af0be9783ba9b557e81",regions:[{part:0,x:.54,y:.22,zoom:2},{part:1,x:.43,y:.48,zoom:3},{part:2,x:.14,y:.56,zoom:2}]};
+const threeApparatus=DV.parseDraftPack({...apparatusPack,entries:[...apparatusPack.entries,motorDraft]},apparatusLookup,"apparatus");
+assert.equal(threeApparatus.length,3);assert(DV.draftReviewNote(threeApparatus[2]).note.includes("整流子"));
+assert(DV.draftRegionLabel(threeApparatus[2],EB.get("motor"),1).includes("巻線"));
+assert.equal(DV.draftReviewNote({...motorDraft,sha256:"0".repeat(64)}),null);
+assert.equal(DV.draftReviewNote({...motorDraft,revision:2}),null);assert(!DV.validBookAsset(threeApparatus[2]));
+for(const [id,other] of [["motor","electromagnet"],["electromagnet","motor"]]){
+ const html=EB.magnetBridge(id);assert(html.includes('data-action="book-topic" data-target="'+other+'"'));assert(html.includes("電流の向きだけ"));
+ assert(html.includes("回転方向が逆")&&html.includes("N極・S極が入れ替わる"));assert.equal(EB.get(id).parts.length,3);
+ const before=JSON.stringify([...stored.entries()]);A.action("book-topic",id);assert(fake.innerHTML.includes("ea-magnet-bridge"));assert.equal(JSON.stringify([...stored.entries()]),before);
+}
+assert.equal(EB.magnetBridge("battery"),"");assert.equal(EB.magnetBridge("unknown"),"");assert.equal(EB.items.length,27);
+console.log("OK: motor cutaway draft and reciprocal magnetic principles without storage writes");
