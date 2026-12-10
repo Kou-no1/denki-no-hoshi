@@ -301,6 +301,15 @@ function worksheetBatchPreview(mode){
  if(!html)return;
  setPage(html,false);
 }
+function worksheetGuidePage(group){
+ resetNav();course=null;bookTopic=null;applianceTopic=null;
+ setPage('<button class="back" data-action="worksheet-list">← ワークシート一覧へ</button>'+ElectricityBook.worksheetGuideHTML(group),false);
+}
+function worksheetGuideAdd(group){
+ if(!ElectricityBook.worksheetGuideData(group))return;
+ worksheetBatchSelection=ElectricityBook.worksheetBatchChange(worksheetBatchSelection,"add-group",group);
+ worksheetBatchPage();
+}
 function worksheetOpen(id){
  if(!ElectricityBook.worksheetSpec(id))return worksheetListPage();
  resetNav();course=null;bookTopic=null;applianceTopic=null;
@@ -978,6 +987,8 @@ function backupCancel(){
     case "home-energy-open":homeEnergyPage();break;
     case "worksheet-list":worksheetListPage();break;
     case "worksheet-batch-open":worksheetBatchPage();break;
+    case "worksheet-guide":worksheetGuidePage(target);break;
+    case "worksheet-guide-add":worksheetGuideAdd(target);break;
     case "worksheet-batch-all":worksheetBatchChange("all");break;
     case "worksheet-batch-clear":worksheetBatchChange("clear");break;
     case "worksheet-batch-group":worksheetBatchChange("group",target);break;
@@ -1059,7 +1070,7 @@ function backupCancel(){
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","worksheet-batch-open","worksheet-batch-preview","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","worksheet-batch-open","worksheet-batch-preview","worksheet-guide","worksheet-guide-add","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}else notify("削除できません。別の画面で記録が変更されたか、保存領域を確認してください。")}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}

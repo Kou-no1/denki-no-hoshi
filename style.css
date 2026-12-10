@@ -929,3 +929,19 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
  .ea-batch-sheet+.ea-batch-sheet{break-before:page}
  .ea-batch-sheet[data-print-mode="teacher"] .ea-batch-key{border:0;padding:0}
 }
+
+/* Teacher lesson guides: clear unit buttons and a five-stage time plan. */
+.ea-guide-tabs,.ea-guide-related{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;margin:12px 0 16px}
+.ea-guide-tabs button{min-height:48px;border:1px solid #a0b8c0;background:#fff;color:#254859;border-radius:8px;padding:8px;text-align:left;font-weight:700;overflow-wrap:anywhere}
+.ea-guide-tabs button[aria-pressed="true"]{border:2px solid #286278;background:#dbecee}
+.ea-guide-panel{background:white;border:1px solid #b9cdd1;border-radius:12px;padding:clamp(12px,3vw,24px);min-width:0}
+.ea-guide-panel h3{margin:20px 0 6px;font-size:17px}
+.ea-guide-panel p{overflow-wrap:anywhere;margin:8px 0}
+.ea-guide-stages{display:grid;gap:8px}
+.ea-guide-stage{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;border:1px solid #c2d2d5;border-radius:8px;padding:10px}
+.ea-guide-stage-num{display:grid;place-items:center;min-height:28px;border-radius:6px;background:#e0eef1;color:#254859;font-weight:bold}
+.ea-guide-stage strong small{font-size:12px;margin-left:5px;font-weight:normal}
+.ea-guide-stage p{margin:4px 0 0}
+.ea-guide-focus,.ea-guide-related button{min-height:48px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.ea-guide-focus{width:100%}
+@media print{.ea-guide-tabs,.ea-guide-related,.ea-guide-focus{display:none!important}.ea-guide-stage{break-inside:avoid}}

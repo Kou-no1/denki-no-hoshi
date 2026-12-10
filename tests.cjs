@@ -940,3 +940,27 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.action("worksheet-batch-open");assert(fake.innerHTML.includes('id="ea-batch-select"'));
  assert.equal(JSON.stringify([...stored.entries()]),packetStorage);
  console.log("OK: all 23 packet sheets, group selection, order, distinct print modes and no duplicate IDs");
+
+ // Worksheet SVG fonts must never cascade to another worksheet in the packet.
+ const boardProof=EB.worksheetPage("board-poles",true);
+ assert(!boardProof.includes("<style>"));
+ assert(boardProof.includes('font-size="13" font-weight="bold" fill="#263d48" stroke="none"'));
+ assert(!EB.worksheetBatchPreview(packetOrder,"student").includes("<style>"));
+ // Six lesson examples; their focus and all related sheets are in the selected curriculum group.
+ const guideGroups=["g3","g4","g5","g6","code","advanced"];
+ const guideStorage=JSON.stringify([...stored.entries()]);
+ for(const group of guideGroups){
+  const guide=EB.worksheetGuideData(group),html=EB.worksheetGuideHTML(group),ids=EB.worksheetBatchChange([],"add-group",group);
+  assert(guide&&ids.includes(guide.focus));
+  assert.equal((html.match(/class="ea-guide-stage"/g)||[]).length,5);
+  assert(html.includes('data-guide-group="'+group+'"'));
+  assert(html.includes('data-target="'+guide.focus+'"'));
+  assert(html.includes("安全上の注意")&&html.includes("つまずきへの支援")&&html.includes("見取り・評価の観点"));
+  assert(ids.every(id=>html.includes('data-target="'+id+'"')));
+  assert.deepEqual(Array.from(EB.worksheetBatchChange(ids,"add-group",group)),Array.from(ids));
+  assert.deepEqual(Array.from(EB.worksheetBatchChange(["program-light"],"add-group",group)),Array.from(EB.worksheetBatchIds(["program-light",...ids])));
+  A.action("worksheet-guide",group);assert(fake.innerHTML.includes('data-guide-group="'+group+'"'));
+ }
+ assert.equal(EB.worksheetGuideData("invalid"),null);
+ assert.equal(JSON.stringify([...stored.entries()]),guideStorage);
+ console.log("OK: isolated SVG font properties, six teacher guides, 45-minute examples and idempotent packet add");

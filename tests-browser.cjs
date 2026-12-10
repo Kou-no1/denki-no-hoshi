@@ -364,6 +364,33 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: packet selection, separate previews, 23-page student and teacher PDF generation, no storage writes");
+  // Compare SVG text styles in a single sheet and a mixed packet. A foreign SVG may not override them.
+  await openHome();await click(page,"worksheet-list");await click(page,"worksheet-open","program-light");
+  const programFonts=()=>page.locator('[data-worksheet-id="program-light"] .ea-program-setting text').evaluateAll(els=>els.map(e=>[e.textContent,getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight,getComputedStyle(e).textAnchor]));
+  const singleFonts=await programFonts();assert(singleFonts.length>0);
+  await click(page,"worksheet-list");await click(page,"worksheet-batch-open");
+  await click(page,"worksheet-batch-clear");await click(page,"worksheet-batch-item","board-poles");await click(page,"worksheet-batch-item","program-light");
+  await click(page,"worksheet-batch-preview","student");assert.deepEqual(await programFonts(),singleFonts);
+  await click(page,"worksheet-batch-open");await click(page,"worksheet-batch-clear");
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"worksheet-list");
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"worksheet-guide","g3");await waitVisible(page,"#ea-teacher-guide");
+   for(const group of ["g3","g4","g5","g6","code","advanced"]){
+    await click(page,"worksheet-guide",group);assert.equal(await page.locator("#ea-teacher-guide").getAttribute("data-guide-group"),group);
+    assert.equal(await page.locator(".ea-guide-stage").count(),5);await noOverflow(page,"teacher guide "+group+" "+width);
+   }
+   await click(page,"worksheet-guide","g5");await page.locator(".ea-guide-related [data-target='lab-coil']").click();await waitVisible(page,"#ea-worksheet");
+   await click(page,"worksheet-list");await click(page,"worksheet-batch-open");await click(page,"worksheet-batch-item","program-light");
+   await click(page,"worksheet-list");await click(page,"worksheet-guide","g3");await click(page,"worksheet-guide","g5");await click(page,"worksheet-guide-add","g5");
+   await waitVisible(page,"#ea-batch-select");assert((await page.locator("#ea-batch-count").textContent()).includes("4 / 23"));
+   assert.equal(await action(page,"worksheet-batch-item","program-light").getAttribute("aria-pressed"),"true");
+   await click(page,"worksheet-list");await click(page,"worksheet-guide","g3");await click(page,"worksheet-guide","g5");await click(page,"worksheet-guide-add","g5");
+   assert((await page.locator("#ea-batch-count").textContent()).includes("4 / 23"));
+   await click(page,"worksheet-batch-clear");
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: mixed packet font isolation, six responsive teacher guides and non-destructive print selection");
 
 
 
