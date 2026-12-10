@@ -437,6 +437,9 @@ async function main(){
   assert.deepEqual(await page.locator(".ea-observation-batch-sheet").evaluateAll(els=>els.map(el=>el.dataset.observationId)),packetOrder);
   assert.equal(await page.locator(".ea-sheet-paper,.ea-batch-key").count(),0);assert.equal(await page.locator("#ea-observation-guide").count(),0);
   await noOverflow(page,"observation guide packet");
+  await page.evaluate(()=>{window.__obsPrintSeen="";window.__obsPrintOriginal=window.print;window.print=()=>{window.__obsPrintSeen=document.querySelector("#ea-batch-preview").dataset.batchMode};});
+  await click(page,"worksheet-batch-print");assert.equal(await page.evaluate(()=>window.__obsPrintSeen),"observation");
+  await page.evaluate(()=>{window.print=window.__obsPrintOriginal;delete window.__obsPrintOriginal;delete window.__obsPrintSeen;});
   await page.emulateMedia({media:"print"});await page.pdf({path:"visual-qa/observation-guide-packet.pdf",preferCSSPageSize:true,printBackground:true});await page.emulateMedia({media:"screen"});
   await click(page,"worksheet-batch-open");await click(page,"worksheet-batch-clear");
   console.log("OK: all 23 individual observation guide PDFs and separate 23-page teacher packet");

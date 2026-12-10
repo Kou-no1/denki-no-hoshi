@@ -1000,7 +1000,7 @@ function backupCancel(){
     case "worksheet-batch-group":worksheetBatchChange("group",target);break;
     case "worksheet-batch-item":worksheetBatchChange("item",target);break;
     case "worksheet-batch-preview":worksheetBatchPreview(target);break;
-    case "worksheet-batch-print":if($("#ea-batch-preview")?.querySelector(".ea-batch-sheet"))window.print();break;
+    case "worksheet-batch-print":if($("#ea-batch-preview")?.querySelector(".ea-batch-sheet,.ea-observation-batch-sheet"))window.print();break;
     case "worksheet-open":worksheetOpen(target);break;
     case "worksheet-lab":{const l=lessons.find(x=>x.id===target&&["lab","board","program"].includes(x.kind));if(l&&ElectricityBook.worksheetLessonLink(target))begin(l,false);break}
     case "worksheet-key":worksheetKey();break;
