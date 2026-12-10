@@ -276,6 +276,22 @@ function applianceList(){
  resetNav();course=null;bookTopic=null;applianceTopic=null;
  setPage('<button class="back" data-action="book-back">← 電気のしくみ図鑑へ</button>'+ElectricityBook.applianceList());
 }
+function worksheetListPage(){
+ resetNav();course=null;bookTopic=null;applianceTopic=null;
+ setPage('<button class="back" data-action="appliance-open">← 電化製品の図鑑へ</button>'+ElectricityBook.worksheetList());
+}
+function worksheetOpen(id){
+ if(!ElectricityBook.worksheetSpec(id))return worksheetListPage();
+ resetNav();course=null;bookTopic=null;applianceTopic=null;
+ setPage('<button class="back" data-action="worksheet-list">← ワークシート一覧へ</button>'+ElectricityBook.worksheetPage(id));
+}
+function worksheetKey(){
+ const node=$("#ea-worksheet");if(!node)return;
+ const id=node.dataset.worksheetId;if(!ElectricityBook.worksheetSpec(id))return;
+ const show=!node.querySelector("#ea-worksheet-key");
+ node.outerHTML=annotate(ElectricityBook.worksheetPage(id,show));
+ $("#ea-worksheet")?.querySelector('[data-action="worksheet-key"]')?.focus({preventScroll:true});
+}
 function homeEnergyPage(){
  resetNav();course=null;bookTopic=null;applianceTopic=null;
  setPage('<button class="back" data-action="appliance-open">← 電化製品の図鑑へ</button>'+ElectricityBook.homeEnergyLab(homeEnergyState));
@@ -934,6 +950,9 @@ function backupCancel(){
     case "book-answer":bookAnswer(target);break;
     case "appliance-open":applianceList();break;
     case "home-energy-open":homeEnergyPage();break;
+    case "worksheet-list":worksheetListPage();break;
+    case "worksheet-open":worksheetOpen(target);break;
+    case "worksheet-key":worksheetKey();break;
     case "home-energy-time":case "home-energy-rate":case "home-energy-reset":homeEnergyAction(name,target);break;
     case "appliance-topic":applianceDetail(target);break;
     case "appliance-answer":applianceAnswer(target);break;
@@ -1005,7 +1024,7 @@ function backupCancel(){
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}else notify("削除できません。別の画面で記録が変更されたか、保存領域を確認してください。")}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
