@@ -678,3 +678,29 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-draft-review-note h4{margin:0 0 8px;color:#254859;font-size:16px;line-height:1.6}
 .ea-draft-review-note p{margin:6px 0;line-height:1.7}
 .ea-draft-view .eb-focus-options button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+/* Quantitative household energy labs, numeric labels independent of color. */
+.ea-energy-lab{min-width:0}
+.ea-energy-lab h3{font-size:clamp(16px,2.2vw,20px);line-height:1.6;margin:16px 0 8px}
+.ea-energy-lab .ea-ev-options button{white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:48px}
+.ea-energy-result{margin:16px 0;padding:14px;background:#f3f7f8;border:1px solid #bfd1d6;border-radius:12px;min-width:0}
+.ea-energy-result h3{margin:12px 0 8px}
+.ea-energy-hero{display:grid;gap:5px;padding:12px;background:white;border-radius:9px;border:1px solid #cad9dc}
+.ea-energy-hero strong{font-size:clamp(26px,5vw,40px);font-variant-numeric:tabular-nums;color:#254859}
+.ea-energy-hero small,.ea-energy-metrics small{font-weight:700}
+.ea-energy-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.ea-energy-metrics>div{min-width:0;display:grid;gap:5px;padding:10px;background:white;border:1px solid #cad9dc;border-radius:9px;overflow-wrap:anywhere}
+.ea-energy-metrics strong{font-size:clamp(17px,2.8vw,24px);font-variant-numeric:tabular-nums}
+.ea-energy-metrics span{font-size:12px}
+.ea-energy-bars,.ea-lamp-compare{display:grid;gap:10px}
+.ea-energy-bar-row{display:grid;grid-template-columns:65px minmax(0,1fr) auto;gap:8px;align-items:center;min-width:0;font-size:13px}
+.ea-energy-bar-row strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ea-energy-track{height:16px;background:#d7e2e5;border-radius:4px;overflow:hidden;min-width:0}
+.ea-energy-track>span{display:block;height:100%;background:#3e7792}
+.ea-lamp-row{padding:10px;background:white;border:1px solid #cad9dc;border-radius:9px;min-width:0}
+.ea-lamp-row h4{margin:0 0 8px;font-size:16px;line-height:1.5;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
+.ea-lamp-row h4 span{font-size:13px}
+.ea-lamp-row .ea-lamp-bulb{background:#647983}
+.ea-lamp-row .ea-lamp-led{background:#317960}
+.ea-lamp-values{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-top:6px;font-size:14px;font-variant-numeric:tabular-nums}
+@media(max-width:380px){.ea-energy-result{padding:10px}.ea-energy-metrics{grid-template-columns:1fr}.ea-energy-bar-row{grid-template-columns:56px minmax(0,1fr) auto;gap:5px;font-size:12px}.ea-energy-lab .ea-ev-options button{font-size:12px;padding:6px 4px}}
