@@ -266,6 +266,31 @@ async function main(){
    await click(page,"appliance-open");await waitVisible(page,".ea-grid");
   }
   console.log("OK: home energy schedules, baseline, rate, zero-load and linked labs in Chromium");
+  // Worksheets: separate learner/teacher views, linked experiments, responsive and print-only checks.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"worksheet-list");
+   assert.equal(await page.locator(".ea-sheet-card").count(),6);
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   for(const [id,topic,labSelector] of [["kettle","appliance-kettle","#ea-kettle-lab"],["lamp","appliance-led-lamp","#ea-lamp-lab"],["ev","appliance-ev","#ea-ev-lab"],["heat-pump","appliance-aircon","#ea-heat-pump"],["rgb","appliance-tv","#ea-rgb-lab"],["home",null,"#ea-home-energy"]]){
+    await click(page,"worksheet-open",id);const sheet=page.locator("#ea-worksheet");await sheet.waitFor({state:"visible"});
+    assert.equal(await sheet.getAttribute("data-worksheet-id"),id);
+    assert.equal(await sheet.locator("#ea-worksheet-key").count(),0);
+    const blank=await sheet.locator(".ea-sheet-table tbody td").allTextContents();assert(blank.length>=4&&blank.every(t=>t.trim()===""));
+    await click(page,"worksheet-key");assert(await sheet.locator("#ea-worksheet-key").isVisible());
+    await page.emulateMedia({media:"print"});
+    assert(!(await sheet.locator("#ea-worksheet-key").isVisible()));assert(!(await sheet.locator(".ea-sheet-toolbar").isVisible()));
+    assert(await sheet.locator(".ea-sheet-paper").isVisible());
+    await page.emulateMedia({media:"screen"});
+    await click(page,"worksheet-key");assert.equal(await sheet.locator("#ea-worksheet-key").count(),0);
+    await noOverflow(page,"worksheet "+id+" "+width);
+    if(topic)await sheet.locator('.ea-sheet-toolbar [data-action="appliance-topic"]').click();else await sheet.locator('.ea-sheet-toolbar [data-action="home-energy-open"]').click();
+    await waitVisible(page,labSelector);await click(page,"worksheet-open",id);await waitVisible(page,"#ea-worksheet");
+    await click(page,"worksheet-list");await waitVisible(page,".ea-sheet-list");
+   }
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: six worksheets, answer isolation in print media, lab links and no storage writes");
+
 
 
 
