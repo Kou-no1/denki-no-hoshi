@@ -605,3 +605,13 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 /* Separate series without dropdowns; keep card sizes responsive. */
 .ea-wave{margin:24px 0 32px;min-width:0}
 .ea-wave h2{font-size:clamp(19px,2.6vw,25px);margin:0 0 14px;padding-left:12px;border-left:5px solid #286278;color:#254859;line-height:1.6}
+
+/* Compare related products without relying on color or imagery. */
+.ea-related-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;min-width:0}
+.ea-related-card{min-width:0;border:1px solid #bbd0d5;border-radius:12px;background:#f6f9f9;padding:14px;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
+.ea-related-card h3{margin:0;font-size:clamp(17px,2.3vw,21px);line-height:1.5;color:#254859}
+.ea-related-card p,.ea-related-card dl{margin:0;line-height:1.7}
+.ea-related-card dt{font-weight:800;color:#254859;margin-top:8px}
+.ea-related-card dd{margin:4px 0 12px}
+.ea-related-card button{margin-top:auto;min-height:48px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+@media print{.ea-related-card button{display:none!important}}
