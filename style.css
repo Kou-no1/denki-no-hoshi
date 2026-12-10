@@ -875,3 +875,18 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
  #ea-worksheet[data-print-mode="teacher"] .ea-sheet-bar-track{height:8mm}
  #ea-worksheet[data-print-mode="teacher"] .ea-sheet-swatch{min-height:14mm}
 }
+
+/* Circuit worksheet: verified circuit-model diagrams, no result indication in input artwork. */
+.ea-sheet-circuit{min-width:0;display:grid;gap:4px;padding:6px;border:1px solid #879aa3;border-radius:5px;text-align:center;align-content:start}
+.ea-sheet-circuit>strong,.ea-sheet-circuit>span{font-size:13px;overflow-wrap:anywhere}
+.ea-sheet-circuit .cl-diagram{height:auto;aspect-ratio:320/204;max-height:160px;border:0}
+.ea-sheet-circuit .cl-diagram text{font-size:14px}
+@media print{
+ #ea-worksheet .ea-sheet-circuit{padding:1mm;gap:1mm}
+ #ea-worksheet .ea-sheet-circuit .cl-diagram{height:34mm;max-height:none;width:100%;aspect-ratio:auto}
+ #ea-worksheet .ea-sheet-circuit .cl-diagram text{font-size:16px;fill:#111}
+ #ea-worksheet .ea-sheet-circuit .cl-wires,#ea-worksheet .ea-sheet-circuit .cl-symbol{stroke:#111}
+ #ea-worksheet .ea-sheet-circuit>strong,#ea-worksheet .ea-sheet-circuit>span{font-size:10pt}
+ #ea-worksheet[data-sheet-kind="circuit"] .ea-sheet-paper section{margin-top:2mm}
+ #ea-worksheet[data-sheet-kind="circuit"] .ea-sheet-paper .ea-sheet-foot{font-size:9pt}
+}

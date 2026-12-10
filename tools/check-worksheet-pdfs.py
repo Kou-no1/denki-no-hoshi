@@ -5,7 +5,7 @@ import re
 import subprocess
 
 ROOT = Path("visual-qa")
-TOPICS = ("kettle", "lamp", "ev", "heat-pump", "rgb", "home")
+TOPICS = ("kettle", "lamp", "ev", "heat-pump", "rgb", "home", "circuit-switch", "circuit-cell-count", "circuit-cell-connection")
 failures = []
 count = 0
 
@@ -43,11 +43,14 @@ for topic in TOPICS:
                     assert body.count(scale) == 2, "both chart scales must appear on teacher print"
                 elif topic == "heat-pump":
                     assert "熱を集める場所" in body, "ambiguous heat source label"
+                elif topic.startswith("circuit-"):
+                    assert "明るさの目安" in body and "同じ0始まりの目盛り" in body, "missing circuit model explanation"
             count += 1
             print(f"OK {path.name}: single A4, content isolation, color/grayscale rasterization")
         except (AssertionError, OSError, subprocess.CalledProcessError, TypeError, ValueError) as exc:
             failures.append(f"{path.name}: {exc}")
 for failure in failures:
     print("FAIL", failure)
-assert not failures and count == 12, f"{len(failures)} failed, {count}/12 passed"
-print("12 PDFs and 24 raster previews checked; human visual inspection and physical printing remain separate.")
+expected = len(TOPICS) * 2
+assert not failures and count == expected, f"{len(failures)} failed, {count}/{expected} passed"
+print(f"{expected} PDFs and {expected * 2} raster previews checked; human visual inspection and physical printing remain separate.")

@@ -754,9 +754,25 @@ console.log("OK: home electricity 12288 model schedules, zero load, tariff indep
   if(topic)assert(teacher.includes('data-action="appliance-topic" data-target="'+topic+'"'));else assert(teacher.includes('data-action="home-energy-open"'));
  }
  assert(!EB.worksheetLink("appliance-fridge"));assert(EB.applianceList().includes('data-action="worksheet-list"'));
+ const circuitSheetIDs=["switch","cell-count","cell-connection"];
+ for(const id of circuitSheetIDs){
+  const sid="circuit-"+id,s=EB.worksheetData(sid),student=EB.worksheetPage(sid),teacher=EB.worksheetPage(sid,true);
+  assert.equal(s.compare,id);assert.equal(s.rows.length,2);
+  assert.equal(s.rows[0][1],id==="switch"?"光らない":"光る");assert.equal(s.rows[0][2],"光る");
+  assert.deepEqual(Array.from(s.rows[1].slice(1)),[0,1].map(i=>CL.measure(id,i).power.toFixed(3)));
+  assert.equal((student.match(/<svg class="cl-diagram"/g)||[]).length,2);
+  assert.equal((teacher.match(/<svg class="cl-diagram"/g)||[]).length,4);
+  assert(!student.includes('data-sheet-visual="outputs"'));assert(!student.includes(s.answer));
+  assert.equal((student.match(/<td aria-label="紙に条件[AB]の結果を記録"><\/td>/g)||[]).length,4);
+  assert(!/<svg[\s\S]*?<ruby[\s\S]*?<\/svg>/.test(EB.worksheetInputVisual(s)));
+  assert(teacher.includes('data-action="compare-open" data-target="'+id+'"'));
+  assert(CL.render(CL.start(id)).includes('data-action="worksheet-open" data-target="'+sid+'"'));
+  assert(EB.worksheetList().includes('data-target="'+sid+'"'));
+ }
  const sheetStorageBefore=JSON.stringify([...stored.entries()]);
  A.action("worksheet-list");assert(fake.innerHTML.includes("ea-sheet-list"));
  A.action("worksheet-open","kettle");assert(fake.innerHTML.includes('id="ea-worksheet"'));
+ for(const id of circuitSheetIDs){A.action("worksheet-open","circuit-"+id);assert(fake.innerHTML.includes('data-sheet-kind="circuit"'));A.action("compare-open",id);assert(fake.innerHTML.includes('data-target="circuit-'+id+'"'));}
  A.action("worksheet-open","invalid");assert(fake.innerHTML.includes("ea-sheet-list"));
  assert.equal(JSON.stringify([...stored.entries()]),sheetStorageBefore);
  console.log("OK: six printable worksheets, learner blanks, teacher keys, model results and navigation isolation");
