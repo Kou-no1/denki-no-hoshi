@@ -390,6 +390,22 @@ async function main(){
   }
   console.log("OK: apparatus exterior preview, zoom, schema/hash rejection, clear and unchanged storage");
 
+
+  // Reciprocal conceptual comparison, native prediction reveal and unchanged learner records.
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","motor");
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const bridge=page.locator(".ea-magnet-bridge");await bridge.waitFor({state:"visible"});
+   const checks=bridge.locator(".ea-magnet-compare details");assert.equal(await checks.count(),2);
+   assert(!(await checks.nth(0).locator("p").isVisible()));await checks.nth(0).locator("summary").click();assert(await checks.nth(0).locator("p").isVisible());
+   await checks.nth(1).locator("summary").click();assert(await checks.nth(1).locator("p").isVisible());
+   await noOverflow(page,"motor principle bridge "+width);
+   await bridge.locator('[data-target="electromagnet"]').click();await bridge.locator('[data-target="motor"]').waitFor({state:"visible"});await noOverflow(page,"electromagnet principle bridge "+width);
+   await bridge.locator('[data-target="motor"]').click();await bridge.locator('[data-target="electromagnet"]').waitFor({state:"visible"});
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: reciprocal motor and electromagnet concept comparison at mobile and desktop widths");
+
   // Real viewer interactions with a synthetic canvas fixture, not a published science image.
   for(const width of [390,1280]){
    await page.setViewportSize({width,height:900});await openHome();
