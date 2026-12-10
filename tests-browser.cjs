@@ -562,6 +562,31 @@ async function main(){
    assert((await panel.locator(".ea-draft-view h3").textContent()).includes("乾電池"));
    assert((await panel.locator("figcaption").textContent()).includes("外観"));
    await panel.locator("[data-book-focus-x]").click();assert.equal(await panel.locator(".eb-image-viewport").getAttribute("data-zoom"),"2");
+   // Draft-only coordinate editor: click the actual image after zoom reset, then edit via accessible range controls.
+   const editor=panel.locator("[data-region-editor]");
+   await editor.waitFor({state:"visible"});
+   await panel.locator('[data-book-zoom="1"]').click();
+   const im=panel.locator("img[data-book-image]"),rect=await im.boundingBox();assert(rect&&rect.width>0);
+   await im.click({position:{x:rect.width*.25,y:rect.height*.65}});
+   assert(Math.abs(Number(await editor.locator('[data-region-coordinate="x"]').inputValue())-250)<=4);
+   assert(Math.abs(Number(await editor.locator('[data-region-coordinate="y"]').inputValue())-650)<=4);
+   await editor.locator('[data-region-part="2"]').click();
+   await setRange(page,'[data-region-coordinate="x"]',320);await setRange(page,'[data-region-coordinate="y"]',750);
+   await editor.locator('[data-region-zoom="3"]').click();await editor.locator('[data-region-action="set"]').click();
+   assert((await editor.locator("[data-region-status]").textContent()).includes("2 / 3"));
+   const [download]=await Promise.all([page.waitForEvent("download"),editor.locator('[data-region-action="export"]').click()]);
+   assert.equal(download.suggestedFilename(),"denki-battery-exterior-r1-region-candidates.json");
+   const json=JSON.parse(fs.readFileSync(await download.path(),"utf8"));
+   assert.equal(json.review,"draft");assert.equal(json.entry.sha256,pack.entries[1].sha256);assert.equal(json.entry.id,"battery");
+   assert.deepEqual(json.entry.regions.find(r=>r.part===2),{part:2,x:.32,y:.75,zoom:3});assert(!JSON.stringify(json).includes("webp"));
+   // Switch away and back; edits persist only in this loaded session.
+   await panel.locator('[data-draft-topic="bulb"]').click();await panel.locator('[data-draft-topic="battery"]').click();
+   assert((await editor.locator("[data-region-status]").textContent()).includes("2 / 3"));
+   await editor.locator('[data-region-part="2"]').click();await editor.locator('[data-region-action="remove"]').click();
+   assert((await editor.locator("[data-region-status]").textContent()).includes("1 / 3"));
+   await editor.locator('[data-region-action="reset"]').click();
+   assert((await editor.locator("[data-region-status]").textContent()).includes("1 / 3"));
+   assert.equal(await panel.locator("[data-book-focus-x]").count(),1); // imported image positions remain unchanged
    await noOverflow(page,"apparatus preview "+width);
    await load({...pack,kind:"denki-local-draft-preview"});await page.waitForFunction(()=>document.querySelector('[data-draft-preview="apparatus"] [data-draft-status]').textContent.includes("形式が違います"));
    assert.equal(await panel.locator("[data-draft-topic]").count(),2);

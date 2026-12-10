@@ -1027,3 +1027,17 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-prep-custom{border-top:1px solid #b9cdd1;margin-top:16px;padding-top:10px}
 @media(max-width:480px){.ea-prep-actions button{width:100%}}
 @media print{.ea-prep-course,.ea-teacher-prep button{display:none!important}}
+
+/* Unapproved, in-memory apparatus-region editing. Original preview labels are unchanged. */
+.ea-region-editor{margin:16px 0;padding:12px;min-width:0;border:1px solid #9db7c0;border-radius:12px;background:#f5f9fa}
+.ea-region-editor h4{margin:0 0 8px;font-size:16px;line-height:1.6}
+.ea-region-editor p{margin:6px 0;overflow-wrap:anywhere}
+.ea-region-parts,.ea-region-actions,.ea-region-zoom{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:10px 0}
+.ea-region-editor button{min-height:48px;white-space:normal;overflow-wrap:anywhere}
+.ea-region-editor button[aria-pressed="true"]{background:#286278;border-color:#286278;color:white}
+.ea-region-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.ea-region-controls label{display:grid;gap:4px;min-width:0;font-weight:700}
+.ea-region-controls input{width:100%;min-width:0}
+.ea-draft-preview[data-draft-preview="apparatus"] .dv-dedicated{position:relative}
+.ea-region-marker{position:absolute;z-index:3;display:grid;place-items:center;pointer-events:none;transform:translate(-50%,-50%);width:30px;height:30px;border:2px solid #fff;box-shadow:0 0 0 2px #263d48;border-radius:50%;background:#286278;color:#fff;font-size:14px;font-weight:bold}
+.ea-draft-preview[data-draft-preview="apparatus"] .dv-dedicated:not(.dv-ready) .ea-region-marker{display:none}

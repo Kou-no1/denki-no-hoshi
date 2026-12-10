@@ -298,19 +298,88 @@ const DenkiVisual=(function visualFactory(){
   if(scope==="apparatus")return '<details class="eb-panel ea-draft-preview" data-draft-preview="apparatus"><summary>先生・制作者用：器具の試作画像を端末から読み込む</summary><p><strong>レビュー専用・未確認の生成イラスト</strong>。外観・拡大・断面の試作を観察します。公開教材や配線・分解の指示ではありません。</p><label class="ea-draft-file-label">器具用プレビューパック（JSON・最大2ファイル）<input type="file" accept=".json,application/json" multiple data-draft-file></label><button type="button" class="secondary" data-draft-clear disabled>読み込んだ画像を消す</button><p data-draft-status role="status" aria-live="polite">最大12項目。家電用のJSONとは別形式です。</p><div data-draft-content></div><p class="tiny">このページ内のメモリだけに保持します。外部送信、学習記録への保存、正式登録は行いません。</p></details>';
   return '<details class="eb-panel ea-draft-preview" data-draft-preview><summary>先生・制作者用：試作画像を端末から読み込む</summary><p><strong>レビュー専用・未確認の生成イラスト</strong>。公開教材ではありません。実際の機種の断面・修理手順ではなく、部位の位置も候補です。</p><label class="ea-draft-file-label">試作プレビューパック（JSON・最大2ファイル）<input type="file" accept=".json,application/json" multiple data-draft-file></label><button type="button" class="secondary" data-draft-clear disabled>読み込んだ画像を消す</button><p data-draft-status role="status" aria-live="polite">第1弾と第2弾は2ファイルを同時に選ぶと、最大12製品をまとめて見られます。</p><div data-draft-content></div><p class="tiny">画像はこのページ内だけに保持します。外部送信、学習記録への保存、公開・承認への変更は行いません。</p></details>';
  }
+ // Review coordinates are an independent, unapproved session object.
+ // Never mutate the imported preview or attach edited positions to prior visual triage notes.
+ function draftRegionCandidate(item,part,x,y,zoom){
+  if(!Array.isArray(item?.parts)||!Number.isInteger(part)||part<0||part>=item.parts.length||![x,y].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=1)||![1.5,2,3].includes(zoom))return null;
+  return {part,x:Math.round(x*10000)/10000,y:Math.round(y*10000)/10000,zoom};
+ }
+ function draftRegionEdit(asset,item,regions,action,part,x,y,zoom){
+  if(!asset||asset.review!=="draft"||!Array.isArray(item?.parts)||asset.id!==item.id)return null;
+  const map=new Map();
+  for(const r of Array.isArray(regions)?regions:[]){const candidate=draftRegionCandidate(item,r?.part,r?.x,r?.y,r?.zoom);if(candidate)map.set(candidate.part,candidate)}
+  if(action==="reset"){map.clear();for(const r of asset.regions||[]){const candidate=draftRegionCandidate(item,r.part,r.x,r.y,r.zoom);if(candidate)map.set(candidate.part,candidate)}}
+  else if(action==="set"){const candidate=draftRegionCandidate(item,part,x,y,zoom);if(!candidate)return null;map.set(part,candidate)}
+  else if(action==="remove"){if(!Number.isInteger(part)||part<0||part>=item.parts.length)return null;map.delete(part)}
+  else if(action!=="read")return null;
+  return [...map.values()].sort((a,b)=>a.part-b.part);
+ }
+ function draftRegionExport(asset,item,regions){
+  if(!asset||asset.review!=="draft"||asset.id!==item?.id||!Number.isInteger(asset.revision)||asset.revision<1||asset.revision>999||!["exterior","detail","cutaway"].includes(asset.kind)||typeof asset.sha256!=="string"||!/^[a-f0-9]{64}$/.test(asset.sha256))return null;
+  if(!Array.isArray(regions)||regions.some(r=>!draftRegionCandidate(item,r?.part,r?.x,r?.y,r?.zoom))||new Set(regions.map(r=>r.part)).size!==regions.length)return null;
+  const clean=draftRegionEdit(asset,item,regions,"read");if(!clean)return null;
+  return {schemaVersion:1,kind:"denki-local-apparatus-region-candidates",review:"draft",entry:{id:asset.id,kind:asset.kind,revision:asset.revision,sha256:asset.sha256,regions:clean}};
+ }
+ function draftRegionEditorHTML(asset,item,regions,part=0){
+  const saved=regions.find(r=>r.part===part),x=saved?.x??.5,y=saved?.y??.5,zoom=saved?.zoom??2;
+  return `<section class="ea-region-editor" data-region-editor><h4>部位の位置候補を編集（承認ではありません）</h4><p>部位を選び、上の画像の位置をクリックするか、横・縦の位置を調整してください。見えない部位は無理に設定せず削除してください。</p><div class="ea-region-parts" role="group" aria-label="編集する部位">${item.parts.map(([name],i)=>`<button type="button" class="secondary" data-region-part="${i}" aria-pressed="${i===part}">${regions.some(r=>r.part===i)?"✓":"○"} ${esc(name)}</button>`).join("")}</div><p><strong>選択中：</strong>${esc(item.parts[part][0])}</p><div class="ea-region-controls"><label>横位置（左0・右100%） <output data-region-value="x">${Math.round(x*1000)/10}%</output><input type="range" data-region-coordinate="x" min="0" max="1000" step="1" value="${Math.round(x*1000)}"></label><label>縦位置（上0・下100%） <output data-region-value="y">${Math.round(y*1000)/10}%</output><input type="range" data-region-coordinate="y" min="0" max="1000" step="1" value="${Math.round(y*1000)}"></label></div><div class="ea-region-zoom" role="group" aria-label="候補の拡大率">${[1.5,2,3].map(z=>`<button type="button" class="secondary" data-region-zoom="${z}" aria-pressed="${z===zoom}">${z}倍</button>`).join("")}</div><div class="ea-region-actions"><button type="button" class="primary" data-region-action="set">この位置を候補にする</button><button type="button" class="secondary" data-region-action="remove" ${saved?"":"disabled"}>選択部位の候補を削除</button><button type="button" class="secondary" data-region-action="reset">読み込み時の候補に戻す</button><button type="button" class="secondary" data-region-action="export">この画像の候補JSONを保存</button></div><p data-region-status role="status">${regions.length} / ${item.parts.length} 部位に候補あり（未承認）</p><p class="tiny">保存するJSONは画像ID・種類・版・SHA-256と候補座標だけです。画像本体・学習記録は含めず、元の画像パックを上書きしません。別の画像への流用・正式承認はできません。</p></section>`;
+ }
+ function bindDraftRegionEditor(content,asset,item,regions,onChange){
+  const slot=content.querySelector("[data-region-slot]"),frame=content.querySelector(".eb-image-viewport .dv-dedicated"),image=frame?.querySelector("img[data-book-image]");
+  if(!slot||!frame||!image)return;
+  const marker=document.createElement("span");marker.className="ea-region-marker";marker.setAttribute("aria-hidden","true");frame.append(marker);
+  let current=regions,part=0,x=.5,y=.5,zoom=2;
+  function paint(){
+   marker.style.left=(x*100)+"%";marker.style.top=(y*100)+"%";marker.textContent=String(part+1);
+   for(const axis of ["x","y"]){const v=axis==="x"?x:y,range=slot.querySelector('[data-region-coordinate="'+axis+'"]'),out=slot.querySelector('[data-region-value="'+axis+'"]');if(range)range.value=String(Math.round(v*1000));if(out)out.textContent=(Math.round(v*1000)/10)+"%";}
+   for(const btn of slot.querySelectorAll("[data-region-zoom]"))btn.setAttribute("aria-pressed",String(Number(btn.dataset.regionZoom)===zoom));
+  }
+  function render(message){
+   const saved=current.find(r=>r.part===part);x=saved?.x??.5;y=saved?.y??.5;zoom=saved?.zoom??2;
+   slot.innerHTML=draftRegionEditorHTML(asset,item,current,part);
+   if(message)slot.querySelector("[data-region-status]").textContent=message+"・"+current.length+" / "+item.parts.length+" 部位（未承認）";
+   paint();
+  }
+  image.addEventListener("click",e=>{
+   if(!frame.classList.contains("dv-ready"))return;
+   const rect=image.getBoundingClientRect();if(!rect.width||!rect.height)return;
+   const pos=draftRegionCandidate(item,part,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,zoom);
+   if(!pos)return;x=pos.x;y=pos.y;paint();
+   slot.querySelector("[data-region-status]").textContent="位置を選びました。「この位置を候補にする」で記録します（未承認）。";
+  });
+  slot.addEventListener("input",e=>{const axis=e.target.dataset.regionCoordinate;if(!["x","y"].includes(axis))return;const v=Number(e.target.value)/1000;if(!Number.isFinite(v)||v<0||v>1)return;if(axis==="x")x=v;else y=v;paint();});
+  slot.addEventListener("click",e=>{
+   const button=e.target.closest("button");if(!button||button.disabled||!slot.contains(button))return;
+   if(button.hasAttribute("data-region-part")){const next=Number(button.dataset.regionPart);if(!Number.isInteger(next)||next<0||next>=item.parts.length)return;part=next;render();slot.querySelector('[data-region-part][aria-pressed="true"]')?.focus({preventScroll:true});return}
+   if(button.hasAttribute("data-region-zoom")){const z=Number(button.dataset.regionZoom);if([1.5,2,3].includes(z)){zoom=z;paint()}return}
+   const action=button.dataset.regionAction;
+   if(action==="export"){
+    const data=draftRegionExport(asset,item,current);if(!data)return;
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}));
+    const link=document.createElement("a");link.href=url;link.download="denki-"+asset.id+"-"+asset.kind+"-r"+asset.revision+"-region-candidates.json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    slot.querySelector("[data-region-status]").textContent="未承認の候補JSONをダウンロードしました。";return;
+   }
+   if(!["set","remove","reset"].includes(action))return;
+   const next=draftRegionEdit(asset,item,current,action,part,x,y,zoom);if(!next)return;
+   current=next;onChange(next);render(action==="set"?"位置候補を記録しました":action==="remove"?"位置候補を削除しました":"元の候補に戻しました");
+   const focused=slot.querySelector('[data-region-action="'+action+'"]');(focused&&!focused.disabled?focused:slot.querySelector('[data-region-part][aria-pressed="true"]'))?.focus({preventScroll:true});
+  });
+  render();
+ }
  function hydrateDraftPreview(root){
   for(const panel of root.querySelectorAll("[data-draft-preview]")){
    if(panel.dataset.draftBound)continue;
    const input=panel.querySelector("[data-draft-file]"),clear=panel.querySelector("[data-draft-clear]"),status=panel.querySelector("[data-draft-status]"),content=panel.querySelector("[data-draft-content]");
    if(!input||!clear||!status||!content)continue;
-   panel.dataset.draftBound="1";let ticket=0,rows=[],selected=null;
+   panel.dataset.draftBound="1";let ticket=0,rows=[],selected=null;const regionEdits=new Map();
    const scope=panel.dataset.draftPreview==="apparatus"?"apparatus":"appliance";
    const lookup=id=>scope==="apparatus"?ElectricityBook.get(id):ElectricityBook.getAppliance(id);
    function show(id){
     const a=rows.find(x=>x.id===id),item=lookup(id);if(!a||!item)return;
     selected=id;
-    content.innerHTML=`<div class="ea-draft-switch" role="group" aria-label="試作画像の製品選択">${rows.map(x=>`<button type="button" class="secondary" data-draft-topic="${esc(x.id)}" aria-pressed="${x.id===selected}">${esc(lookup(x.id).name)}</button>`).join("")}</div><section class="ea-draft-view"><h3>${esc(item.name)} <small>試作・未確認</small></h3><p>${esc(item.summary)}</p><figure class="eb-image-figure">${renderBookViewer(a,item,renderBookImage(a,"data:image/webp;base64,"+a.webp),true)}<figcaption>実寸 ${a.width} × ${a.height}px ・ 画像の版 r${a.revision} ・ ${bookAssetKinds[a.kind]} ・ 部位候補 ${a.regions.length}/${item.parts.length}</figcaption></figure>${draftReviewHTML(a,item)}<details><summary>部品の機能解説（画像位置とは別）</summary><dl>${item.parts.map(([name,desc])=>`<dt><strong>${esc(name)}</strong></dt><dd>${esc(desc)}</dd>`).join("")}</dl></details></section>`;
+    content.innerHTML=`<div class="ea-draft-switch" role="group" aria-label="試作画像の製品選択">${rows.map(x=>`<button type="button" class="secondary" data-draft-topic="${esc(x.id)}" aria-pressed="${x.id===selected}">${esc(lookup(x.id).name)}</button>`).join("")}</div><section class="ea-draft-view"><h3>${esc(item.name)} <small>試作・未確認</small></h3><p>${esc(item.summary)}</p><figure class="eb-image-figure">${renderBookViewer(a,item,renderBookImage(a,"data:image/webp;base64,"+a.webp),true)}<figcaption>実寸 ${a.width} × ${a.height}px ・ 画像の版 r${a.revision} ・ ${bookAssetKinds[a.kind]} ・ 部位候補 ${a.regions.length}/${item.parts.length}</figcaption></figure>${draftReviewHTML(a,item)}${scope==="apparatus"?'<div data-region-slot></div>':""}<details><summary>部品の機能解説（画像位置とは別）</summary><dl>${item.parts.map(([name,desc])=>`<dt><strong>${esc(name)}</strong></dt><dd>${esc(desc)}</dd>`).join("")}</dl></details></section>`;
     hydrateDedicated(content);hydrateBookViewers(content);
+    if(scope==="apparatus"){const candidates=regionEdits.get(id)||draftRegionEdit(a,item,a.regions,"read");bindDraftRegionEditor(content,a,item,candidates,next=>regionEdits.set(id,next));}
    }
    input.addEventListener("change",async()=>{
     const files=Array.from(input.files||[]);if(!files.length)return;
@@ -325,11 +394,11 @@ const DenkiVisual=(function visualFactory(){
      }
      const result=await verifyDraftPacks(rawPacks,lookup,scope);
      if(current!==ticket||!panel.isConnected)return;
-     rows=result;clear.disabled=false;show(rows[0].id);status.textContent=rows.length+(scope==="apparatus"?"項目":"製品")+"の試作画像を読み込みました（未確認）。";
+     rows=result;regionEdits.clear();clear.disabled=false;show(rows[0].id);status.textContent=rows.length+(scope==="apparatus"?"項目":"製品")+"の試作画像を読み込みました（未確認）。";
     }catch(e){if(current===ticket&&panel.isConnected)status.textContent="読み込みできませんでした。 "+(e instanceof SyntaxError?"JSONの形式を確認してください。":e.message);}
     finally{if(current===ticket)panel.removeAttribute("aria-busy");}
    });
-   clear.addEventListener("click",()=>{ticket++;rows=[];selected=null;content.replaceChildren();clear.disabled=true;input.value="";panel.removeAttribute("aria-busy");status.textContent="試作画像を消しました。";input.focus();});
+   clear.addEventListener("click",()=>{ticket++;rows=[];selected=null;regionEdits.clear();content.replaceChildren();clear.disabled=true;input.value="";panel.removeAttribute("aria-busy");status.textContent="試作画像を消しました。";input.focus();});
    content.addEventListener("click",e=>{const b=e.target.closest("[data-draft-topic]");if(b&&content.contains(b)){show(b.dataset.draftTopic);content.querySelector('[data-draft-topic][aria-pressed="true"]')?.focus({preventScroll:true});}});
   }
  }
@@ -466,6 +535,6 @@ const DenkiVisual=(function visualFactory(){
  if(!content&&!art)return `<div class="dv-lab-caption"><strong>${esc(captions[id]||"条件を変えて調べる")}</strong><p>次のグラフの変化に注目しよう。</p></div>`;
  return `<section class="dv-lab-panel"><h3>${esc(captions[id]||"条件を変えて調べる")}</h3><div class="dv-lab-media ${art&&content?"has-photo":""}">${art?`<div class="dv-lab-photo">${photo(art,courseNames[art]||"実験器具")}<p class="tiny">器具の外観イメージ・配線図ではありません</p></div>`:""}${content?`<div class="dv-lab-model">${content}<p class="tiny">画面内のモデル・模式図</p></div>`:""}</div></section>`;
 }
- return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,validBookRegions,bookZoomLevels,normalizeBookZoom,bookAssetsFor,bookImage,bookViewer,bookCardArt,bookGallery,hydrateDedicated,hydrateBookViewers,draftPreviewPanel,draftReviewNote,draftRegionLabel,draftReviewHTML,parseDraftPack,parseDraftPacks,verifyDraftPack,verifyDraftPacks,hydrateDraftPreview,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
+ return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,validBookRegions,bookZoomLevels,normalizeBookZoom,bookAssetsFor,bookImage,bookViewer,bookCardArt,bookGallery,hydrateDedicated,hydrateBookViewers,draftPreviewPanel,draftReviewNote,draftRegionLabel,draftReviewHTML,draftRegionCandidate,draftRegionEdit,draftRegionExport,parseDraftPack,parseDraftPacks,verifyDraftPack,verifyDraftPacks,hydrateDraftPreview,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
 })();
 if(typeof module!=="undefined")module.exports=DenkiVisual;

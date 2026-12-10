@@ -1040,3 +1040,24 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.action("worksheet-prep","unknown");assert(fake.innerHTML.includes("ea-sheet-list"));
  assert.equal(JSON.stringify([...stored.entries()]),prepStorage);
  console.log("OK: six teacher preparation rooms, 18 isolated quick packet variants, and no storage writes");
+
+ // Apparatus coordinate editing is independent of the original pack and exact-image review notes.
+ const editAsset=parsedApparatus[0],editItem=EB.get("bulb"),editOriginal=JSON.stringify(editAsset);
+ const startRegions=DV.draftRegionEdit(editAsset,editItem,editAsset.regions,"read");
+ assert.equal(startRegions.length,2);
+ const replacedRegions=DV.draftRegionEdit(editAsset,editItem,startRegions,"set",0,.123456,.876543,3);
+ assert.deepEqual(JSON.parse(JSON.stringify(replacedRegions[0])),{part:0,x:.1235,y:.8765,zoom:3});
+ const removedRegions=DV.draftRegionEdit(editAsset,editItem,replacedRegions,"remove",2);
+ assert.equal(removedRegions.length,1);
+ const resetRegions=DV.draftRegionEdit(editAsset,editItem,removedRegions,"reset");
+ assert.equal(JSON.stringify(resetRegions),JSON.stringify(startRegions));
+ assert.equal(JSON.stringify(editAsset),editOriginal);
+ for(const args of [[-1,.5,.5,2],[3,.5,.5,2],[0,-.1,.5,2],[0,.5,1.01,2],[0,NaN,.5,2],[0,.5,.5,1],[0,.5,.5,4]])assert.equal(DV.draftRegionCandidate(editItem,...args),null);
+ const exportedRegions=DV.draftRegionExport(editAsset,editItem,removedRegions);
+ assert.equal(exportedRegions.review,"draft");assert.equal(exportedRegions.entry.sha256,editAsset.sha256);
+ assert.equal(exportedRegions.entry.id,"bulb");assert.equal(exportedRegions.entry.kind,"exterior");assert.equal(exportedRegions.entry.revision,1);
+ assert(!JSON.stringify(exportedRegions).includes("webp"));assert(!DV.validBookAsset(exportedRegions.entry));
+ assert.equal(DV.draftRegionExport({...editAsset,review:"approved"},editItem,removedRegions),null);
+ assert.equal(DV.draftRegionExport(editAsset,editItem,[removedRegions[0],removedRegions[0]]),null);
+ assert.equal(DV.draftRegionExport(editAsset,EB.get("battery"),removedRegions),null);
+ console.log("OK: apparatus-only region coordinates, nonmutating edits, exact revision/hash and draft-only export");
