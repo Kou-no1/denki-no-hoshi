@@ -810,9 +810,20 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
   assert(EB.worksheetInputVisual(s).includes("結果は実験してから記録"));
   const visual=EB.worksheetAnswerVisual(s);
   if(["kettle","lamp","ev","home"].includes(id)){
-   const max=Math.max(Number(s.rows[0][1]),Number(s.rows[0][2]));
+   const shared=["ev","home"].includes(id),maxAll=Math.max(...s.rows.flatMap(row=>row.slice(1).map(Number)));
    const widths=Array.from(visual.matchAll(/width:([0-9.]+)%/g),m=>Number(m[1]));
-   assert.equal(widths.length,2);assert(Math.abs(widths[0]-Number(s.rows[0][1])/max*100)<1e-8);assert(Math.abs(widths[1]-Number(s.rows[0][2])/max*100)<1e-8);
+   assert.equal(widths.length,4);
+   assert(visual.includes(shared?"共通の目盛り":"項目別の目盛り"));
+   for(let i=0;i<2;i++){
+    const row=s.rows[i],max=shared?maxAll:Math.max(Number(row[1]),Number(row[2]));
+    assert(visual.includes('data-sheet-metric="'+i+'"'));assert(visual.includes(row[0]));
+    for(let j=0;j<2;j++)assert(Math.abs(widths[i*2+j]-Number(row[j+1])/max*100)<1e-8);
+   }
+   assert(!student.includes("data-sheet-metric"));
+   if(id==="kettle")assert.equal(widths[2],widths[3]);
+  }else{
+   assert(!visual.includes("data-sheet-metric"));
+   if(id==="heat-pump")assert.equal(s.rows[0][0],"熱を集める場所");
   }
  }
  console.log("OK: six visual worksheet pairs and correct answer-only chart proportions");
