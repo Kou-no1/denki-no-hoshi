@@ -301,6 +301,17 @@ function worksheetBatchPreview(mode){
  if(!html)return;
  setPage(html,false);
 }
+function worksheetPrepPage(group){
+ const html=ElectricityBook.worksheetPrepHTML(group,worksheetBatchSelection);if(!html)return worksheetListPage();
+ resetNav();course=null;bookTopic=null;applianceTopic=null;
+ setPage('<button class="back" data-action="worksheet-list">← ワークシート一覧へ</button>'+html,false);
+}
+function worksheetPrepPreview(target){
+ const [group,mode,...rest]=String(target).split(":");
+ if(rest.length||$("#ea-teacher-prep")?.dataset.prepGroup!==group)return;
+ const html=ElectricityBook.worksheetPrepPreview(group,mode);if(!html)return;
+ setPage(html,false);
+}
 function worksheetGuidePage(group){
  resetNav();course=null;bookTopic=null;applianceTopic=null;
  setPage('<button class="back" data-action="worksheet-list">← ワークシート一覧へ</button>'+ElectricityBook.worksheetGuideHTML(group),false);
@@ -523,7 +534,7 @@ function backupCancel(){
   resetNav();course=id;saveNavigation({course:id});
   const ls=lessons.filter(l=>l.course===id),tones=["amber","sky","mint","peach","rose","lilac"],next=learning.recommend(id,completed);
   const mission=(l,i)=>`<button class="mission mission-card tone-${tones[i%tones.length]} ${completed[l.id]?"is-complete":""}" data-lesson="${l.id}"><div class="mission-card-top"><span class="number">${String(i+1).padStart(2,"0")}</span><span class="status" aria-label="${completed[l.id]?"完了":"未完了"}">${completed[l.id]?"✓ 完了":"→"}</span></div><div class="mission-card-copy"><strong>${l.title}</strong><small>${l.desc}</small></div><span class="mission-card-foot"><span>${l.kind==="board"?"回路を作る":l.kind==="lab"?"実験する":"プログラミング"}</span> <span aria-hidden="true">→</span></span></button>`;
-  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${esc(g.grade)} / SCIENCE LAB</p><h1>${esc(g.unit)}</h1><p>${esc(g.goal)}</p><p class="tiny">${ls.filter(l=>completed[l.id]).length} / ${ls.length} ミッション完了 ・ ${g.source?"学校の単元に関連":"独自の発展コース"}</p></header><section class="course-next">${next?recommendedHTML(next,"まずはここから","まだ完了していないミッション。ほかの実験から始めても大丈夫。"):"<p>全ミッション完了！ もう一度ためす実験をえらぼう。</p>"}</section><div class="extra-learning-entries">${ElectricityBook.entry(id)}${ComparisonLab.entry(id)}${InventionLab.entry(id)}${["g3","g4","g5","g6","code"].includes(id)?ElectricityBook.worksheetEntry():""}</div>${labDemo(id)}<h2>学ぶテーマをえらぶ</h2>${g.themes.map(u=>`<section class="learning-unit" id="${u[0]}"><h3>${esc(u[1])}</h3><p>${u[2].filter(k=>completed[k]).length}/${u[2].length} 完了</p><div class="mission-list">${u[2].map(k=>{const l=learning.lesson(k);return l?mission(l,ls.indexOf(l)):""}).join("")}</div></section>`).join("")}${g.source?`<p class="tiny">単元名の参照：<a href="${esc(g.source)}" target="_blank" rel="noopener noreferrer">文部科学省 学習指導要領解説 理科編</a>（平成29年告示、確認 ${LearningNav.checkedAt}）。実験順・発展内容は独自の学習案です。</p>`:"<p class='tiny'>独自の発展学習コースです。学校の履修範囲・順序を保証するものではありません。</p>"}`);
+  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${esc(g.grade)} / SCIENCE LAB</p><h1>${esc(g.unit)}</h1><p>${esc(g.goal)}</p><p class="tiny">${ls.filter(l=>completed[l.id]).length} / ${ls.length} ミッション完了 ・ ${g.source?"学校の単元に関連":"独自の発展コース"}</p></header><section class="course-next">${next?recommendedHTML(next,"まずはここから","まだ完了していないミッション。ほかの実験から始めても大丈夫。"):"<p>全ミッション完了！ もう一度ためす実験をえらぼう。</p>"}</section><div class="extra-learning-entries">${ElectricityBook.entry(id)}${ComparisonLab.entry(id)}${InventionLab.entry(id)}${["g3","g4","g5","g6","code"].includes(id)?ElectricityBook.worksheetEntry():""}</div>${ElectricityBook.worksheetPrepEntry(id,true)}${labDemo(id)}<h2>学ぶテーマをえらぶ</h2>${g.themes.map(u=>`<section class="learning-unit" id="${u[0]}"><h3>${esc(u[1])}</h3><p>${u[2].filter(k=>completed[k]).length}/${u[2].length} 完了</p><div class="mission-list">${u[2].map(k=>{const l=learning.lesson(k);return l?mission(l,ls.indexOf(l)):""}).join("")}</div></section>`).join("")}${g.source?`<p class="tiny">単元名の参照：<a href="${esc(g.source)}" target="_blank" rel="noopener noreferrer">文部科学省 学習指導要領解説 理科編</a>（平成29年告示、確認 ${LearningNav.checkedAt}）。実験順・発展内容は独自の学習案です。</p>`:"<p class='tiny'>独自の発展学習コースです。学校の履修範囲・順序を保証するものではありません。</p>"}`);
  }
  function begin(l,recordNavigation=true){
    if(!l)return home();
@@ -993,6 +1004,8 @@ function backupCancel(){
     case "worksheet-list":worksheetListPage();break;
     case "worksheet-batch-open":worksheetBatchPage();break;
     case "worksheet-guide":worksheetGuidePage(target);break;
+    case "worksheet-prep":worksheetPrepPage(target);break;
+    case "worksheet-prep-preview":worksheetPrepPreview(target);break;
     case "worksheet-bridge":worksheetBridgePage(target);break;
     case "worksheet-guide-add":worksheetGuideAdd(target);break;
     case "worksheet-batch-all":worksheetBatchChange("all");break;
@@ -1076,7 +1089,7 @@ function backupCancel(){
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","worksheet-batch-open","worksheet-batch-preview","worksheet-guide","worksheet-guide-add","worksheet-bridge","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","worksheet-batch-open","worksheet-batch-preview","worksheet-guide","worksheet-guide-add","worksheet-bridge","worksheet-prep","worksheet-prep-preview","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}else notify("削除できません。別の画面で記録が変更されたか、保存領域を確認してください。")}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}

@@ -1009,3 +1009,34 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  }
  assert.equal(EB.worksheetBatchPreview([],"observation"),"");
  console.log("OK: individual and batch teacher observation print modes, 23 cards, no mixed worksheet/answer HTML");
+
+ // Teacher prep room: exactly one group in every quick packet and no mutation of a custom selection.
+ const prepStorage=JSON.stringify([...stored.entries()]);
+ const prepGroups={g3:2,g4:3,g5:3,g6:4,code:5,advanced:6};
+ const prepSelection=["program-light","kettle"];
+ for(const [group,count] of Object.entries(prepGroups)){
+  const data=EB.worksheetPrepData(group),html=EB.worksheetPrepHTML(group,prepSelection);
+  const expected=Array.from(EB.worksheetBatchChange([],"add-group",group));
+  assert.equal(data.ids.length,count);
+  assert.deepEqual(Array.from(data.ids),expected);
+  assert(data.ids.includes(data.focus));
+  assert.equal((html.match(/class="ea-prep-theme"/g)||[]).length,count);
+  for(const id of expected){assert(html.includes('data-prep-id="'+id+'"'));assert(html.includes('data-action="worksheet-open" data-target="'+id+'"'));}
+  for(const mode of ["student","teacher","observation"]){
+   const packet=EB.worksheetPrepPreview(group,mode);
+   const attr=mode==="observation"?/data-observation-id="([^"]+)"/g:/data-worksheet-id="([^"]+)"/g;
+   assert.deepEqual(Array.from(packet.matchAll(attr),m=>m[1]),expected);
+   assert(packet.includes('data-batch-mode="'+mode+'"'));
+   assert(packet.includes('data-action="worksheet-prep" data-target="'+group+'"'));
+   assert(!packet.includes("授業準備室 →"));
+   if(mode==="student")assert(!packet.includes("ea-batch-key")&&!packet.includes("ea-observation-guide"));
+   else assert(!packet.includes('class="ea-sheet-paper"'));
+  }
+  A.action("worksheet-prep",group);assert(fake.innerHTML.includes('data-prep-group="'+group+'"'));
+ }
+ assert.deepEqual(prepSelection,["program-light","kettle"]);
+ assert.equal(EB.worksheetPrepData("unknown"),null);assert.equal(EB.worksheetPrepPreview("g3","invalid"),"");
+ assert.equal(EB.worksheetPrepHTML("unknown"),"");
+ A.action("worksheet-prep","unknown");assert(fake.innerHTML.includes("ea-sheet-list"));
+ assert.equal(JSON.stringify([...stored.entries()]),prepStorage);
+ console.log("OK: six teacher preparation rooms, 18 isolated quick packet variants, and no storage writes");

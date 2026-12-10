@@ -1011,3 +1011,19 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
  .ea-observation-guide .tiny{font-size:8.5pt!important}
  .ea-observation-batch-sheet+.ea-observation-batch-sheet{break-before:page}
 }
+
+/* Grade-specific preparation room: one place for all existing teaching resources. */
+.ea-prep-course{margin:0 0 16px;min-height:48px;white-space:normal}
+.ea-prep-panel{background:white;border:1px solid #b9cdd1;border-radius:12px;padding:clamp(12px,3vw,24px);margin:14px 0;min-width:0}
+.ea-prep-panel h2{margin:4px 0 10px}.ea-prep-panel p{overflow-wrap:anywhere}
+.ea-prep-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ea-prep-actions button{min-height:48px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.ea-prep-themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.ea-prep-theme{min-width:0;border:1px solid #b9cdd1;border-radius:10px;background:#f8fbfa;padding:12px}
+.ea-prep-theme h3{margin:4px 0 8px}.ea-prep-theme p{margin:6px 0}
+.ea-prep-print{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:14px 0}
+.ea-prep-print button{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:84px;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:12px}
+.ea-prep-print span{font-size:12px}
+.ea-prep-custom{border-top:1px solid #b9cdd1;margin-top:16px;padding-top:10px}
+@media(max-width:480px){.ea-prep-actions button{width:100%}}
+@media print{.ea-prep-course,.ea-teacher-prep button{display:none!important}}

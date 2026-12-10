@@ -443,6 +443,37 @@ async function main(){
   await page.emulateMedia({media:"print"});await page.pdf({path:"visual-qa/observation-guide-packet.pdf",preferCSSPageSize:true,printBackground:true});await page.emulateMedia({media:"screen"});
   await click(page,"worksheet-batch-open");await click(page,"worksheet-batch-clear");
   console.log("OK: all 23 individual observation guide PDFs and separate 23-page teacher packet");
+  // Grade shortcuts never overwrite the existing custom packet selection.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"worksheet-list");
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"worksheet-batch-open");if(!(await action(page,"worksheet-batch-clear").isDisabled()))await click(page,"worksheet-batch-clear");
+   await click(page,"worksheet-batch-item","program-light");
+   await click(page,"worksheet-list");await click(page,"worksheet-prep","g3");await waitVisible(page,"#ea-teacher-prep");
+   for(const [group,count] of Object.entries({g3:2,g4:3,g5:3,g6:4,code:5,advanced:6})){
+    await page.locator('.ea-guide-tabs [data-target="'+group+'"]').click();
+    assert.equal(await page.locator("#ea-teacher-prep").getAttribute("data-prep-group"),group);
+    assert.equal(await page.locator(".ea-prep-theme").count(),count);await noOverflow(page,"teacher prep "+group+" "+width);
+   }
+   await page.locator('.ea-guide-tabs [data-target="g5"]').click();
+   for(const mode of ["student","teacher","observation"]){
+    await click(page,"worksheet-prep-preview","g5:"+mode);await waitVisible(page,"#ea-batch-preview");
+    assert.equal(await page.locator("#ea-batch-preview").getAttribute("data-batch-mode"),mode);
+    const selector=mode==="observation"?".ea-observation-batch-sheet":".ea-batch-sheet";
+    assert.deepEqual(await page.locator(selector).evaluateAll(els=>els.map(el=>el.dataset.worksheetId||el.dataset.observationId)),["lab-coil","lab-coil-current","board-poles"]);
+    await page.evaluate(()=>{window.__quickMode="";window.__quickPrint=window.print;window.print=()=>{window.__quickMode=document.querySelector("#ea-batch-preview").dataset.batchMode};});
+    await click(page,"worksheet-batch-print");assert.equal(await page.evaluate(()=>window.__quickMode),mode);
+    await page.evaluate(()=>{window.print=window.__quickPrint;delete window.__quickPrint;delete window.__quickMode;});
+    await click(page,"worksheet-prep","g5");await waitVisible(page,"#ea-teacher-prep");
+    assert((await page.locator(".ea-prep-custom").textContent()).includes("全1テーマ選択中"));
+   }
+   await click(page,"worksheet-guide-add","g5");await waitVisible(page,"#ea-batch-select");
+   assert((await page.locator("#ea-batch-count").textContent()).includes("4 / 23"));
+   assert.equal(await action(page,"worksheet-batch-item","program-light").getAttribute("aria-pressed"),"true");
+   await click(page,"worksheet-batch-clear");
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: teacher preparation room, grade quick prints, return route and preserved custom selection");
 
 
 
