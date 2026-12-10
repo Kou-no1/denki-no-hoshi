@@ -220,6 +220,32 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: RGB color mixing, presets, controls and no storage writes");
+  // Kettle and light experiments: real controls, values, narrow layouts and no saved-state mutation.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"appliance-topic","appliance-kettle");
+   const kettle=page.locator("#ea-kettle-lab");await kettle.waitFor({state:"visible"});
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const value=async (lab,selector)=>parseFloat(await lab.locator(selector).textContent());
+   await click(page,"kettle-water","500");await click(page,"kettle-power","600");
+   const slow=await value(kettle,"[data-kettle-seconds]"),energy=await value(kettle,"[data-kettle-kwh]");
+   await click(page,"kettle-power","1200");assert(Math.abs(slow-2*await value(kettle,"[data-kettle-seconds]"))<=1);
+   assert.equal(await value(kettle,"[data-kettle-kwh]"),energy);
+   await click(page,"kettle-water","1000");assert(Math.abs(await value(kettle,"[data-kettle-heat]")-334.9)<.1);
+   await noOverflow(page,"kettle heating lab "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await click(page,"appliance-open");await click(page,"appliance-topic","appliance-led-lamp");
+   const lamp=page.locator("#ea-lamp-lab");await lamp.waitFor({state:"visible"});
+   const beforeLamp=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"lamp-hours","3");await click(page,"lamp-count","1");await click(page,"lamp-rate","31");
+   assert.equal(await value(lamp,"[data-lamp-led-kwh]"),.657);assert.equal(await value(lamp,"[data-lamp-bulb-kwh]"),4.86);
+   await click(page,"lamp-count","3");assert.equal(await value(lamp,"[data-lamp-led-kwh]"),1.971);
+   await click(page,"lamp-rate","40");assert.equal(await value(lamp,"[data-lamp-led-kwh]"),1.971);
+   assert.equal(await lamp.locator('[data-action="lamp-rate"][data-target="40"]').getAttribute("aria-pressed"),"true");
+   await noOverflow(page,"lighting energy lab "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),beforeLamp);
+  }
+  console.log("OK: kettle and lighting real controls, numeric comparisons and no storage writes");
+
 
 
 
