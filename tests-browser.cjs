@@ -277,6 +277,9 @@ async function main(){
     assert.equal(await sheet.locator("#ea-worksheet-key").count(),0);
     const blank=await sheet.locator(".ea-sheet-table tbody td").allTextContents();assert(blank.length>=4&&blank.every(t=>t.trim()===""));
     await click(page,"worksheet-key");assert(await sheet.locator("#ea-worksheet-key").isVisible());
+    assert.equal(await sheet.locator("#ea-worksheet-key ruby").count(),0);
+    assert(await sheet.locator(".ea-sheet-paper ruby").count()>0);
+    assert(!(await sheet.locator(".ea-sheet-paper rt").allTextContents()).some(v=>["はず","いり","ふん"].includes(v)));
     await page.emulateMedia({media:"print"});
     assert(!(await sheet.locator("#ea-worksheet-key").isVisible()));assert(!(await sheet.locator(".ea-sheet-toolbar").isVisible()));
     assert(await sheet.locator(".ea-sheet-paper").isVisible());
