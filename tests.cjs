@@ -564,3 +564,22 @@ assert.throws(()=>DV.parseDraftPack({...secondWaveDraft,entries:[...secondWaveDr
 assert(EB.applianceList().includes("第2弾：熱・光・移動の技術"));
 assert(EB.applianceFlow("appliance-aircon",3).includes("循環をもう一度"));
 console.log("OK: second appliance series and six-image per-pack limit");
+
+// Every appliance has a meaningful, reciprocal comparison and a valid route.
+assert.equal(EB.applianceConnections.length,8);
+const relationKeys=new Set();
+for(const [a,b,title,common,difference] of EB.applianceConnections){
+ assert(a!==b&&EB.getAppliance(a)&&EB.getAppliance(b)&&title&&common&&difference);
+ const key=[a,b].sort().join(":");assert(!relationKeys.has(key));relationKeys.add(key);
+}
+for(const x of EB.appliances){
+ const links=EB.applianceRelated(x.id);assert(links.length>0,x.id);
+ for(const r of links){
+  assert(EB.applianceRelated(r.id).some(y=>y.id===x.id&&y.title===r.title),x.id+" reciprocal");
+  assert(EB.applianceRelatedHTML(x.id).includes('data-action="appliance-topic" data-target="'+r.id+'"'),r.id);
+ }
+ A.action("appliance-topic",x.id);assert(fake.innerHTML.includes("ea-related-grid"));
+}
+assert.equal(EB.applianceRelated("unknown").length,0);
+assert.equal(EB.applianceRelatedHTML("unknown"),"");
+console.log("OK: eight reciprocal appliance comparisons cover all twelve products");
