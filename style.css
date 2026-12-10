@@ -672,3 +672,9 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-rgb-presets button[aria-pressed=true]{background:#286278;border-color:#286278;color:white}
 .ea-rgb-status{background:#edf5f5;border:1px solid #b8cdd1;padding:12px;border-radius:8px;line-height:1.6}
 @media(max-width:480px){.ea-rgb-visual{grid-template-columns:1fr;gap:10px}.ea-rgb-presets{grid-template-columns:repeat(2,minmax(0,1fr))}.ea-rgb-channel .ea-ev-options button{font-size:12px}}
+
+/* Draft-only visual triage notes: separate from the confirmed function explanations. */
+.ea-draft-review-note{padding:12px;margin:12px 0;background:#f4f7f8;border:1px solid #c3d1d6;border-radius:10px;overflow-wrap:anywhere}
+.ea-draft-review-note h4{margin:0 0 8px;color:#254859;font-size:16px;line-height:1.6}
+.ea-draft-review-note p{margin:6px 0;line-height:1.7}
+.ea-draft-view .eb-focus-options button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
