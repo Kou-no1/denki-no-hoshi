@@ -194,7 +194,7 @@
  const courseInfo=()=>courses.find(c=>c[0]===course);
  const homeLink=()=>'<button class="back" data-action="home">← コース一覧</button>';
  const icon={battery:"🔋",bulb:"💡",motor:"⚙",switch:"⌁",resistor:"▤",led:"◈",ammeter:"Ⓐ",voltmeter:"Ⓥ",conductor:"▣",coil:"🧲"};
- function setPage(html){app.innerHTML=annotate(html);DenkiVisual.hydrate(app);window.scrollTo(0,0)}
+ function setPage(html,autoRuby=true){app.innerHTML=autoRuby?annotate(html):html;DenkiVisual.hydrate(app);window.scrollTo(0,0)}
  function focusPageTitle(){const h=app.querySelector("h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
  function resetNav(){stopBlink();closeSerial();movePreview=null;partDrag=null;confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
@@ -283,7 +283,7 @@ function worksheetListPage(){
 function worksheetOpen(id){
  if(!ElectricityBook.worksheetSpec(id))return worksheetListPage();
  resetNav();course=null;bookTopic=null;applianceTopic=null;
- setPage('<button class="back" data-action="worksheet-list">← ワークシート一覧へ</button>'+ElectricityBook.worksheetPage(id));
+ setPage('<button class="back" data-action="worksheet-list">← ワークシート一覧へ</button>'+ElectricityBook.worksheetPage(id),false);
 }
 function worksheetPrintKey(){
  const node=$("#ea-worksheet");if(!node||!node.querySelector("#ea-worksheet-key"))return;
@@ -294,7 +294,7 @@ function worksheetKey(){
  const node=$("#ea-worksheet");if(!node)return;
  const id=node.dataset.worksheetId;if(!ElectricityBook.worksheetSpec(id))return;
  const show=!node.querySelector("#ea-worksheet-key");
- node.outerHTML=annotate(ElectricityBook.worksheetPage(id,show));
+ node.outerHTML=ElectricityBook.worksheetPage(id,show);
  $("#ea-worksheet")?.querySelector('[data-action="worksheet-key"]')?.focus({preventScroll:true});
 }
 function homeEnergyPage(){
