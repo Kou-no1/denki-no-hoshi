@@ -266,6 +266,9 @@ async function main(){
    assert.equal(await panel.locator("[data-draft-topic]").count(),12);
    await panel.locator('[data-draft-topic="appliance-microwave"]').click();await panel.locator(".eb-viewer-controls").waitFor({state:"visible"});
    assert((await panel.locator(".ea-draft-view h3").textContent()).includes("電子レンジ"));
+   assert((await panel.locator("[data-draft-review-note]").textContent()).includes("一致する個別の目視確認メモはありません"));
+   assert((await panel.locator("[data-draft-review-note]").textContent()).includes("位置候補を設定していない部品"));
+   assert((await panel.locator("[data-book-focus-x]").textContent()).includes("候補"));
    await panel.locator("[data-book-focus-x]").click();assert.equal(await panel.locator(".eb-image-viewport").getAttribute("data-zoom"),"2");
    await noOverflow(page,"two draft packs "+width);
    await load([first,first]);await page.waitForFunction(()=>document.querySelector("[data-draft-status]").textContent.includes("複数のファイル"));
