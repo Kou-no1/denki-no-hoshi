@@ -178,7 +178,8 @@ async function main(){
    await click(page,"ev-speed","40");const big=await number("[data-ev-kinetic]");
    assert(Math.abs(big/small-4)<.02);
    await click(page,"ev-rate","75");assert.equal(await lab.locator('[data-action="ev-rate"][data-target="75"]').getAttribute("aria-pressed"),"true");
-   assert(Math.abs(await number("[data-ev-kinetic]")-(await number("[data-ev-recovered]")+await number("[data-ev-other]"))<.01);
+   const total=await number("[data-ev-kinetic]"),recovered=await number("[data-ev-recovered]"),other=await number("[data-ev-other]");
+   assert(Math.abs(total-recovered-other)<.01);
    await click(page,"ev-rate","0");assert.equal(await number("[data-ev-recovered]"),0);
    await noOverflow(page,"EV energy lab "+width);
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
