@@ -96,3 +96,26 @@ for group in ("g3", "g4", "g5", "g6", "code", "advanced"):
         subprocess.run(["pdftoppm", "-r", "150", "-png", "-singlefile", *flags, str(path), str(prefix)], check=True)
         assert prefix.with_suffix(".png").stat().st_size > 0, prefix
     print(f"OK {path.name}: single A4 teacher guide, teaching stages, safety, print-only content")
+
+
+# Teacher observation guides: each is one A4 page; packet text and order must match.
+observation_packet = ROOT / "observation-guide-packet.pdf"
+packet_info = command("pdfinfo", str(observation_packet))
+assert int(re.search(r"^Pages:\s+(\d+)", packet_info, re.M)[1]) == len(PACKET_ORDER), "wrong observation packet page count"
+for i, topic in enumerate(PACKET_ORDER, 1):
+    path = ROOT / f"observation-guide-{topic}.pdf"
+    info = command("pdfinfo", str(path))
+    assert int(re.search(r"^Pages:\s+(\d+)", info, re.M)[1]) == 1, f"{path.name}: not one page"
+    for pdf, extra in ((path, []), (observation_packet, ["-f", str(i), "-l", str(i)])):
+        size_info = command("pdfinfo", *extra, str(pdf))
+        size = re.search(r"^Page(?:\s+\d+)?\s+size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts", size_info, re.M)
+        assert size and abs(float(size[1])-595.28)<2 and abs(float(size[2])-841.89)<2, f"{pdf.name}: not A4"
+    individual = re.sub(r"\s+", "", command("pdftotext", "-layout", str(path), "-"))
+    page = re.sub(r"\s+", "", command("pdftotext", "-f", str(i), "-l", str(i), "-layout", str(observation_packet), "-"))
+    assert page == individual, f"observation packet page {i}: content mismatch ({topic})"
+    for word in ("実物とデジタルをつなぐ観察ガイド", "準備・観察の条件", "同じにする条件", "変える条件", "デジタルで比較", "結果を比べて考察", "見取り・評価", "安全・配慮", "実物の指定条件や実測値ではありません"):
+        assert word in individual, f"{path.name}: missing {word}"
+    for word in ("この観察ガイドをA4印刷", "対応するデジタル実験", "ワークシートを開く", "教師用解答・解説"):
+        assert word not in individual, f"{path.name}: mixed or screen-only content"
+    print(f"OK {path.name}: single A4, observation packet content and order")
+print("23 individual teacher observation PDFs and 23 packet pages verified")

@@ -411,6 +411,14 @@ async function main(){
     assert.equal(await page.locator("#ea-observation-guide").getAttribute("data-observation-id"),id);
     assert.equal(await page.locator(".ea-bridge-stage").count(),3);
     await noOverflow(page,"observation guide "+id+" "+width);
+    assert(await page.locator(".ea-bridge-print").isVisible());
+    if(width===1280){
+     await page.emulateMedia({media:"print"});
+     assert(!(await page.locator(".ea-bridge-print").isVisible()));
+     assert(!(await page.locator(".ea-bridge-themes").isVisible()));
+     await page.pdf({path:"visual-qa/observation-guide-"+id+".pdf",preferCSSPageSize:true,printBackground:true});
+     await page.emulateMedia({media:"screen"});
+    }
    }
    await click(page,"worksheet-open","home");await waitVisible(page,"#ea-worksheet");
    await click(page,"worksheet-bridge","home");await waitVisible(page,"#ea-observation-guide");
@@ -423,6 +431,15 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: 23 responsive observation guides and safe worksheet/lesson/experiment navigation");
+  await page.setViewportSize({width:1280,height:900});await openHome();await click(page,"worksheet-list");await click(page,"worksheet-batch-open");
+  assert(await action(page,"worksheet-batch-preview","observation").isDisabled());await click(page,"worksheet-batch-all");
+  await click(page,"worksheet-batch-preview","observation");await waitVisible(page,"#ea-batch-preview");
+  assert.deepEqual(await page.locator(".ea-observation-batch-sheet").evaluateAll(els=>els.map(el=>el.dataset.observationId)),packetOrder);
+  assert.equal(await page.locator(".ea-sheet-paper,.ea-batch-key").count(),0);assert.equal(await page.locator("#ea-observation-guide").count(),0);
+  await noOverflow(page,"observation guide packet");
+  await page.emulateMedia({media:"print"});await page.pdf({path:"visual-qa/observation-guide-packet.pdf",preferCSSPageSize:true,printBackground:true});await page.emulateMedia({media:"screen"});
+  await click(page,"worksheet-batch-open");await click(page,"worksheet-batch-clear");
+  console.log("OK: all 23 individual observation guide PDFs and separate 23-page teacher packet");
 
 
 

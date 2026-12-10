@@ -985,3 +985,29 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-bridge-stage p{margin:4px 0 8px}
 .ea-bridge-stage button{min-height:48px;max-width:100%;white-space:normal}
 @media(max-width:480px){.ea-bridge-stage{grid-template-columns:26px minmax(0,1fr);gap:8px;padding:10px}.ea-bridge-stage button{width:100%}}
+
+/* Individual and packet observation guides share the same single-page print layout. */
+.ea-bridge-print{min-height:48px;margin-top:8px}
+.ea-observation-batch-sheet{max-width:790px;margin:0 auto 24px}
+.ea-bridge-pack-button{border-style:solid}
+@media print{
+ main:has(.ea-observation-guide){page:denki-worksheet;max-width:none;width:100%;min-height:0;margin:0;padding:0!important}
+ .ea-observation-guide{font-family:"BIZ UDPGothic","Noto Sans CJK JP","Yu Gothic",sans-serif;color:#111;font-size:10.5pt;line-height:1.4;max-width:none;width:100%;margin:0;padding:0}
+ .ea-observation-guide .ea-bridge-print,.ea-observation-guide .ea-bridge-screen-only,.ea-observation-guide .ea-guide-tabs,.ea-observation-guide .ea-bridge-themes{display:none!important}
+ .ea-observation-guide .lesson-head{margin:0 0 3mm;padding:0 0 2mm;border-bottom:1px solid #555;background:white}
+ .ea-observation-guide .lesson-head h1{font-size:18pt;line-height:1.25;margin:0.5mm 0}
+ .ea-observation-guide .lesson-head p{font-size:9pt;margin:0.5mm 0}
+ .ea-observation-guide .ea-guide-panel{padding:0;border:0;background:white;border-radius:0}
+ .ea-observation-guide .ea-guide-panel h2{font-size:16pt;line-height:1.3;margin:1mm 0 2mm}
+ .ea-observation-guide .ea-guide-panel h3{font-size:11pt;margin:2mm 0 0.6mm;border-bottom:0.5pt solid #aaa;break-after:avoid}
+ .ea-observation-guide .ea-guide-panel p{font-size:10pt;line-height:1.4;margin:0.8mm 0}
+ .ea-observation-guide .ea-sheet-conditions{grid-template-columns:47mm 1fr;padding:2mm;margin:2mm 0;gap:1mm 2mm;border-color:#777;break-inside:avoid}
+ .ea-observation-guide .ea-sheet-conditions dt,.ea-observation-guide .ea-sheet-conditions dd{font-size:10pt}
+ .ea-observation-guide .ea-bridge-flow{display:block;margin:3mm 0}
+ .ea-observation-guide .ea-bridge-stage{display:grid;grid-template-columns:8mm 1fr;gap:2mm;padding:2mm;margin:1.5mm 0;background:white;border:0.6pt solid #888;border-radius:1mm;break-inside:avoid}
+ .ea-observation-guide .ea-bridge-stage h3{margin:0 0 1mm;border:0}
+ .ea-observation-guide .ea-bridge-index{min-height:6mm;color:#111;background:white;border:0.5pt solid #777}
+ .ea-observation-guide .notice{border:0.6pt solid #777;background:white;padding:1mm 2mm;color:#111;break-inside:avoid}
+ .ea-observation-guide .tiny{font-size:8.5pt!important}
+ .ea-observation-batch-sheet+.ea-observation-batch-sheet{break-before:page}
+}

@@ -989,3 +989,23 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.action("worksheet-bridge","unknown");assert(fake.innerHTML.includes("ea-sheet-list"));
  assert.equal(JSON.stringify([...stored.entries()]),bridgeStorage);
  console.log("OK: 23 observation guides, model/real distinctions, teacher links and no storage writes");
+
+ // Observation guides are teacher-only, and their individual and packet renderers share content.
+ const obsPack=EB.worksheetBatchPreview(packetOrder,"observation");
+ assert.equal((obsPack.match(/class="eb-shell ea-observation-guide ea-observation-batch-sheet"/g)||[]).length,23);
+ assert.deepEqual(Array.from(obsPack.matchAll(/data-observation-id="([^"]+)"/g),m=>m[1]),packetOrder);
+ assert(!obsPack.includes('id="ea-observation-guide"'));
+ assert(!obsPack.includes('class="ea-sheet-paper"')&&!obsPack.includes('ea-batch-key'));
+ assert(!obsPack.includes('data-action="worksheet-open"')&&!obsPack.includes('data-action="worksheet-lab"'));
+ assert(EB.worksheetBatchSelect([]).includes('data-target="observation" disabled'));
+ for(const id of packetOrder){
+  const standalone=EB.worksheetBridgeHTML(id),batch=EB.worksheetBridgeHTML(id,true);
+  assert(standalone.includes('class="secondary ea-bridge-print" data-action="print"'));
+  assert(!batch.includes('class="secondary ea-bridge-print"'));
+  assert(!batch.includes('class="ea-guide-tabs"')&&!batch.includes('class="ea-bridge-themes"'));
+  assert(batch.includes(EB.worksheetBridgeData(id).safety));
+  assert(!EB.worksheetBatchPreview([id],"student").includes('ea-observation-guide'));
+  assert(!EB.worksheetBatchPreview([id],"teacher").includes('ea-observation-guide'));
+ }
+ assert.equal(EB.worksheetBatchPreview([],"observation"),"");
+ console.log("OK: individual and batch teacher observation print modes, 23 cards, no mixed worksheet/answer HTML");
