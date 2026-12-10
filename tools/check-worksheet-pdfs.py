@@ -38,6 +38,11 @@ for topic in TOPICS:
             else:
                 assert "教師用解答" in body and "指導のポイント" in body and "考察の例" in body and "つまずきのヒント" in body, "missing teacher explanation"
                 assert "自分の予想" not in body, "learner page leaked"
+                if topic in ("kettle", "lamp", "ev", "home"):
+                    scale = "共通の目盛り" if topic in ("ev", "home") else "項目別の目盛り"
+                    assert body.count(scale) == 2, "both chart scales must appear on teacher print"
+                elif topic == "heat-pump":
+                    assert "熱を集める場所" in body, "ambiguous heat source label"
             count += 1
             print(f"OK {path.name}: single A4, content isolation, color/grayscale rasterization")
         except (AssertionError, OSError, subprocess.CalledProcessError, TypeError, ValueError) as exc:
