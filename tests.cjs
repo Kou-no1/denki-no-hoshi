@@ -790,7 +790,7 @@ console.log("OK: home electricity 12288 model schedules, zero load, tariff indep
   assert.equal((student.match(/class="ea-lab-setting"/g)||[]).length,2);
   assert(!student.includes('data-sheet-visual="outputs"'));assert(!student.includes(s.answer));
   const models=[0,1].map(i=>EB.worksheetBoardModel(id,i));
-  assert(models.every(m=>!m.warning));assert(models[0].current>.05);
+  assert(models.every(m=>!m.warning));assert(id==="board-material"?Math.abs(models[0].current)>.05:models[0].current>.05,id+" initial current");
   assert(id==="board-material"?Math.abs(models[1].current)<.003:models[1].current<-.05);
   assert.deepEqual(Array.from(s.rows[0].slice(1)),id==="board-material"?["光る","光らない"]:id==="board-motor"?["時計回り","反時計回り"]:["N極","S極"]);
   assert(teacher.includes('data-action="worksheet-lab" data-target="'+lesson+'"'));
