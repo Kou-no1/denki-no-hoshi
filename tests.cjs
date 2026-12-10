@@ -816,3 +816,14 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
   }
  }
  console.log("OK: six visual worksheet pairs and correct answer-only chart proportions");
+
+ // Worksheet-specific ruby: verified whole terms only; teacher keys remain plain and distinct.
+ assert(EB.worksheetStudentRuby("室外・投入電気・小学校・分解・考察").includes("<rt>しつがい</rt>"));
+ for(const [term,reading] of [["投入電気","とうにゅうでんき"],["小学校","しょうがっこう"],["分解","ぶんかい"],["考察","こうさつ"]])assert(EB.worksheetStudentRuby(term).includes("<rt>"+reading+"</rt>"));
+ assert.equal(EB.worksheetStudentRuby("未登録熟語"),"未登録熟語");
+ assert.equal(EB.worksheetStudentRuby('<span aria-label="室外">室外</span>').includes('aria-label="室外"'),true);
+ for(const id of worksheetIDs){
+  const h=EB.worksheetPage(id,true),key=h.slice(h.indexOf('id="ea-worksheet-key"'));
+  assert(!key.includes("<ruby>"));assert(key.includes("つまずきのヒント"));
+ }
+ console.log("OK: worksheet checked full-term ruby, teacher explanations and input isolation");
