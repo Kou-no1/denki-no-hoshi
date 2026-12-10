@@ -285,6 +285,11 @@ function worksheetOpen(id){
  resetNav();course=null;bookTopic=null;applianceTopic=null;
  setPage('<button class="back" data-action="worksheet-list">← ワークシート一覧へ</button>'+ElectricityBook.worksheetPage(id));
 }
+function worksheetPrintKey(){
+ const node=$("#ea-worksheet");if(!node||!node.querySelector("#ea-worksheet-key"))return;
+ node.dataset.printMode="teacher";
+ try{window.print()}finally{delete node.dataset.printMode}
+}
 function worksheetKey(){
  const node=$("#ea-worksheet");if(!node)return;
  const id=node.dataset.worksheetId;if(!ElectricityBook.worksheetSpec(id))return;
@@ -953,6 +958,7 @@ function backupCancel(){
     case "worksheet-list":worksheetListPage();break;
     case "worksheet-open":worksheetOpen(target);break;
     case "worksheet-key":worksheetKey();break;
+    case "worksheet-key-print":worksheetPrintKey();break;
     case "home-energy-time":case "home-energy-rate":case "home-energy-reset":homeEnergyAction(name,target);break;
     case "appliance-topic":applianceDetail(target);break;
     case "appliance-answer":applianceAnswer(target);break;
