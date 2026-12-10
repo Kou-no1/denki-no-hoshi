@@ -168,6 +168,23 @@ async function main(){
    await click(page,"appliance-open");await click(page,"appliance-topic","appliance-fridge");await page.locator('.ea-related [data-target="appliance-aircon"]').click();await waitVisible(page,'[data-appliance-id="appliance-aircon"]');await noOverflow(page,"related aircon "+width);
   }
   console.log("OK: reciprocal appliance comparison navigation at 390/1280px");
+  // EV model: real controls and conservation of the displayed rounded totals.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"appliance-topic","appliance-ev");
+   const lab=page.locator("#ea-ev-lab");await lab.waitFor({state:"visible"});
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const number=async selector=>parseFloat(await lab.locator(selector).textContent());
+   await click(page,"ev-speed","20");await click(page,"ev-rate","50");const small=await number("[data-ev-kinetic]");
+   await click(page,"ev-speed","40");const big=await number("[data-ev-kinetic]");
+   assert(Math.abs(big/small-4)<.02);
+   await click(page,"ev-rate","75");assert.equal(await lab.locator('[data-action="ev-rate"][data-target="75"]').getAttribute("aria-pressed"),"true");
+   assert(Math.abs(await number("[data-ev-kinetic]")-(await number("[data-ev-recovered]")+await number("[data-ev-other]"))<.01);
+   await click(page,"ev-rate","0");assert.equal(await number("[data-ev-recovered]"),0);
+   await noOverflow(page,"EV energy lab "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: EV energy lab real controls, energy balance and no storage writes");
+
   console.log("OK: appliance atlas all twelve topics, parts, quizzes, links and offline");
 
 
