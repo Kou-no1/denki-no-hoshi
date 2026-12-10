@@ -80,3 +80,14 @@
 - GPT Imagesによる単独の透明な小型白熱電球の外観試作。原本1536×1024px、実寸WebP quality 92 / method 6、132,162 bytes、SHA-256: a101605dee0c233aade1141d50dd049c9c098d107378cd0279fa24a8d55a46ba。登録候補 assets/book/bulb-exterior-r1.webp。
 - ガラス球・フィラメント・ねじ状口金・底部接点が観察できる。一般的な二つの接点とフィラメントの関係の参照：https://jyuku.pc-k.co.jp/elementary3_science_denki-toorimichi/ 。口金内部の導入線は画像から確認できないためラベルで断定しない。定格・寸法・特定機種の正確な構造を示さない。draft（正式な科学確認・登録は未了）。
 - 会話側で原本、WebP、manifest.json、review-notes.json、READMEを同梱した denki-bulb-exterior-review-r1.zip を作成。実デコード・寸法・SHA-256・ZIP整合を確認。家電用プレビューJSONとは別形式。器具専用新規画像試作1点、正式承認0点。既存の学習記録・画像公開レジストリ・main・PWAキャッシュは未変更。
+
+
+## 制作記録：乾電池 外観 r1（2026-12-10）
+- GPT Imagesによる円筒形乾電池の単独外観試作。原本1536×1024px、WebP quality 92 / method 6、180,860 bytes、SHA-256: 1bcb25bbabb1c426de9c834d7adac518a387dbf51092221ce849466900f1ed26。候補 assets/book/battery-exterior-r1.webp。
+- 突起のあるプラス端子を表現した面と外装の2候補。反対側の端子面、内部の電極・電解質は見えない。極性は実物の表示で確認することを明記。参考 https://panasonic.jp/battery/drycell/evolta.html 。寸法・定格・特定機種の正確な形状は保証しない。分解・短絡はしない。draft。
+- 豆電球3候補と合わせて2画像、5位置候補、WebP合計313,022 bytes、JSON418,094 bytes。原本・派生WebP・manifest・JSON・説明を別ZIPにまとめ、実画像デコード、寸法、ハッシュ、ZIP整合を検証した。器具画像試作2/27（法則・現象も含む図鑑項目数）、正式承認0点。
+
+## 器具画像のローカル試作プレビュー
+- 電気のしくみ図鑑に専用の読み込み欄を設けた。schemaVersion 1、kind denki-local-apparatus-preview、review draft。既存の家電用パックとは区別する。
+- 既存27項目のIDを照合し、exterior/detail/cutawayのいずれか1画像を各項目につき読み込む。各ファイル6点、同時2ファイル、最大12点、既存の容量制限を維持。画像のハッシュと実寸をブラウザで検証後に表示する。外観画像の位置候補は試作表示専用で、正式レジストリの外観メタデータ契約は変更しない。
+- 画像r1・kind・SHA-256が一致するときだけ目視メモを適用。拡大と位置候補、未特定の部位、既存の部品機能説明を表示する。合成画像テストにより別形式、無効部位、不一致ハッシュ、保存不変を検証する。実画像のGitHub登録・専門確認・main反映・学習記録変更は未実施。
