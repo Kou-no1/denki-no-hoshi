@@ -687,3 +687,43 @@ for(const x of EB.appliances){
  assert.equal(h.includes('id="ea-lamp-lab"'),x.id==="appliance-led-lamp");
 }
 console.log("OK: kettle nine conditions, lighting 27 conditions, energy and cost balance, model isolation");
+
+// Home electricity model: six loads, every schedule (4^6) at three tariff assumptions.
+const defaultHome=EB.homeEnergyDefault(),homeStart=EB.homeEnergy(defaultHome);
+assert.equal(homeStart.rows.length,6);assert(Math.abs(homeStart.monthKwh-97.428)<1e-8);assert.equal(homeStart.deltaMonthKwh,0);
+assert(Math.abs(homeStart.monthCost-3020.268)<1e-8);
+const householdIDs=homeStart.rows.map(r=>r.id);
+let homeCases=0;
+function eachHomeSchedule(i,state){
+ if(i<homeStart.rows.length){
+  const row=homeStart.rows[i];
+  for(const minutes of row.options)eachHomeSchedule(i+1,{...state,minutes:{...state.minutes,[row.id]:minutes}});
+  return;
+ }
+ for(const rate of [20,31,40]){
+  const x=EB.homeEnergy({...state,rate});assert(x);
+  const expected=x.rows.reduce((sum,row)=>sum+row.watts*state.minutes[row.id]/1000/60*30,0);
+  assert(Math.abs(x.monthKwh-expected)<1e-8);assert(Math.abs(x.dayKwh*30-x.monthKwh)<1e-8);
+  assert(Math.abs(x.monthCost-x.monthKwh*rate)<1e-8);assert(Math.abs(x.deltaMonthKwh-(expected-homeStart.monthKwh))<1e-8);
+  assert(Math.abs(x.rows.reduce((s,r)=>s+r.monthKwh,0)-x.monthKwh)<1e-8);
+  assert(Math.abs(x.deltaMonthCost-x.deltaMonthKwh*rate)<1e-8);homeCases++;
+ }
+}
+eachHomeSchedule(0,defaultHome);assert.equal(homeCases,12288);
+const offHome={rate:31,minutes:Object.fromEntries(householdIDs.map(id=>[id,0]))};
+assert.equal(EB.homeEnergy(offHome).monthKwh,0);assert.equal(EB.homeEnergy(offHome).monthCost,0);
+assert.equal(EB.homeEnergy(offHome).maxMonthKwh,0);assert(!EB.homeEnergyLab(offHome).includes("NaN"));
+const halfAC=EB.homeEnergyChoose(defaultHome,"home-energy-time","appliance-aircon:120");
+assert.equal(defaultHome.minutes["appliance-aircon"],240);assert.equal(EB.homeEnergy(halfAC).deltaMonthKwh,-36);
+const expensive=EB.homeEnergyChoose(halfAC,"home-energy-rate","40");
+assert.equal(EB.homeEnergy(expensive).monthKwh,EB.homeEnergy(halfAC).monthKwh);
+assert.equal(EB.homeEnergy(expensive).deltaMonthCost,-1440);
+assert.equal(EB.homeEnergy(EB.homeEnergyChoose(expensive,"home-energy-reset")).monthKwh,homeStart.monthKwh);
+for(const args of [[defaultHome,"home-energy-time","unknown:120"],[defaultHome,"home-energy-time","appliance-aircon:1"],[defaultHome,"home-energy-time","appliance-aircon:120:extra"],[defaultHome,"home-energy-rate","100"],[defaultHome,"unknown","20"]])assert.equal(EB.homeEnergyChoose(...args),null);
+for(const state of [null,{...defaultHome,rate:"31"},{...defaultHome,minutes:{}},{...defaultHome,minutes:{...defaultHome.minutes,extra:0}},{...defaultHome,minutes:{...defaultHome.minutes,"appliance-aircon":-1}}])assert.equal(EB.homeEnergy(state),null);
+assert(EB.applianceList().includes('data-action="home-energy-open"'));
+const homeHTML=EB.homeEnergyLab(halfAC);assert(homeHTML.includes('data-target="appliance-aircon:120" aria-pressed="true"'));assert(homeHTML.includes('data-home-total>61.428 kWh'));
+const homeStorageBefore=JSON.stringify([...stored.entries()]);
+A.action("home-energy-open");assert(fake.innerHTML.includes('id="ea-home-energy"'));
+assert.equal(JSON.stringify([...stored.entries()]),homeStorageBefore);
+console.log("OK: home electricity 12288 model schedules, zero load, tariff independence, immutable choices and storage isolation");
