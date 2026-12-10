@@ -369,7 +369,7 @@ async function main(){
   const programFonts=()=>page.locator('[data-worksheet-id="program-light"] .ea-program-setting text').evaluateAll(els=>els.map(e=>[e.textContent,getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight,getComputedStyle(e).textAnchor]));
   const singleFonts=await programFonts();assert(singleFonts.length>0);
   await click(page,"worksheet-list");await click(page,"worksheet-batch-open");
-  await click(page,"worksheet-batch-clear");await click(page,"worksheet-batch-item","board-poles");await click(page,"worksheet-batch-item","program-light");
+  assert(await action(page,"worksheet-batch-clear").isDisabled());await click(page,"worksheet-batch-item","board-poles");await click(page,"worksheet-batch-item","program-light");
   await click(page,"worksheet-batch-preview","student");assert.deepEqual(await programFonts(),singleFonts);
   await click(page,"worksheet-batch-open");await click(page,"worksheet-batch-clear");
   for(const width of [320,1280]){
@@ -379,7 +379,15 @@ async function main(){
    for(const group of ["g3","g4","g5","g6","code","advanced"]){
     await click(page,"worksheet-guide",group);assert.equal(await page.locator("#ea-teacher-guide").getAttribute("data-guide-group"),group);
     assert.equal(await page.locator(".ea-guide-stage").count(),5);await noOverflow(page,"teacher guide "+group+" "+width);
+     assert(await page.locator(".ea-guide-print").isVisible());assert(!(await page.locator(".ea-guide-paper-only").first().isVisible()));
+     if(width===1280){
+      await page.emulateMedia({media:"print"});assert(!(await page.locator(".ea-guide-print").isVisible()));assert(await page.locator(".ea-guide-paper-only").first().isVisible());assert(!(await page.locator(".ea-guide-tabs").isVisible()));
+      await page.pdf({path:"visual-qa/teacher-guide-"+group+".pdf",preferCSSPageSize:true,printBackground:true});await page.emulateMedia({media:"screen"});
+     }
    }
+   await page.evaluate(()=>{window.__guidePrinted="";window.__guidePrintOriginal=window.print;window.print=()=>{window.__guidePrinted=document.querySelector("#ea-teacher-guide").dataset.guideGroup};});
+   await page.locator(".ea-guide-print").click();assert.equal(await page.evaluate(()=>window.__guidePrinted),"advanced");
+   await page.evaluate(()=>{window.print=window.__guidePrintOriginal;delete window.__guidePrinted;delete window.__guidePrintOriginal;});
    await click(page,"worksheet-guide","g5");await page.locator(".ea-guide-related [data-target='lab-coil']").click();await waitVisible(page,"#ea-worksheet");
    await click(page,"worksheet-list");await click(page,"worksheet-batch-open");await click(page,"worksheet-batch-item","program-light");
    await click(page,"worksheet-list");await click(page,"worksheet-guide","g3");await click(page,"worksheet-guide","g5");await click(page,"worksheet-guide-add","g5");

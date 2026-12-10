@@ -956,6 +956,9 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
   assert(html.includes('data-guide-group="'+group+'"'));
   assert(html.includes('data-target="'+guide.focus+'"'));
   assert(html.includes("安全上の注意")&&html.includes("つまずきへの支援")&&html.includes("見取り・評価の観点"));
+  assert(html.includes('class="secondary ea-guide-print" data-action="print"'));
+  assert((html.match(/class="ea-guide-paper-only"/g)||[]).length===2);
+  assert(html.includes("45分の授業例"));
   assert(ids.every(id=>html.includes('data-target="'+id+'"')));
   assert.deepEqual(Array.from(EB.worksheetBatchChange(ids,"add-group",group)),Array.from(ids));
   assert.deepEqual(Array.from(EB.worksheetBatchChange(["program-light"],"add-group",group)),Array.from(EB.worksheetBatchIds(["program-light",...ids])));

@@ -77,3 +77,22 @@ for mode in ("student", "teacher"):
         size = re.search(r"^Page\s+\d+\s+size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts", page_info, re.M) or re.search(r"^Page size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts", page_info, re.M)
         assert size and abs(float(size[1])-595.28)<2 and abs(float(size[2])-841.89)<2, f"{path.name} page {i}: not A4"
     print(f"OK {path.name}: {pages} A4 pages, exact single-sheet content and curriculum order")
+
+# One A4 teacher guide per curriculum group; all teaching stages and safety notes must survive print.
+for group in ("g3", "g4", "g5", "g6", "code", "advanced"):
+    path = ROOT / f"teacher-guide-{group}.pdf"
+    info = command("pdfinfo", str(path))
+    pages = int(re.search(r"^Pages:\s+(\d+)", info, re.M)[1])
+    assert pages == 1, f"{path.name}: expected a single page, got {pages}"
+    size = re.search(r"^Page size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts", info, re.M)
+    assert size and abs(float(size[1])-595.28)<2 and abs(float(size[2])-841.89)<2, f"{path.name}: not A4"
+    body = re.sub(r"\s+", "", command("pdftotext", "-layout", str(path), "-"))
+    for word in ("45分の授業例", "ねらい", "準備するもの", "中心となる教材", "問題をつかむ", "予想する", "実験・観察", "結果を考察", "ふり返る", "見取り・評価の観点", "つまずきへの支援", "安全上の注意", "関連ワークシート", "全テーマを1時間で扱うものではありません"):
+        assert word in body, f"{path.name}: missing {word}"
+    for word in ("この授業ガイドをA4印刷", "この単元の教材を追加して一括印刷へ"):
+        assert word not in body, f"{path.name}: screen-only control leaked"
+    for suffix, flags in (("color", []), ("gray", ["-gray"])):
+        prefix = ROOT / f"teacher-guide-{group}-{suffix}"
+        subprocess.run(["pdftoppm", "-r", "150", "-png", "-singlefile", *flags, str(path), str(prefix)], check=True)
+        assert prefix.with_suffix(".png").stat().st_size > 0, prefix
+    print(f"OK {path.name}: single A4 teacher guide, teaching stages, safety, print-only content")
