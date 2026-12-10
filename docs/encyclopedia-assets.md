@@ -74,3 +74,9 @@
 ### 現在の教材UI
 
 全27項目の3つの観察ポイント（計81カード）を、外側・内部のしくみ・現象・量の意味・入力処理出力等の分類とともに開閉できる。記録の保存形式は変更しない。
+
+
+## 制作記録：豆電球 外観 r1（2026-12-10）
+- GPT Imagesによる単独の透明な小型白熱電球の外観試作。原本1536×1024px、実寸WebP quality 92 / method 6、132,162 bytes、SHA-256: a101605dee0c233aade1141d50dd049c9c098d107378cd0279fa24a8d55a46ba。登録候補 assets/book/bulb-exterior-r1.webp。
+- ガラス球・フィラメント・ねじ状口金・底部接点が観察できる。一般的な二つの接点とフィラメントの関係の参照：https://jyuku.pc-k.co.jp/elementary3_science_denki-toorimichi/ 。口金内部の導入線は画像から確認できないためラベルで断定しない。定格・寸法・特定機種の正確な構造を示さない。draft（正式な科学確認・登録は未了）。
+- 会話側で原本、WebP、manifest.json、review-notes.json、READMEを同梱した denki-bulb-exterior-review-r1.zip を作成。実デコード・寸法・SHA-256・ZIP整合を確認。家電用プレビューJSONとは別形式。器具専用新規画像試作1点、正式承認0点。既存の学習記録・画像公開レジストリ・main・PWAキャッシュは未変更。
