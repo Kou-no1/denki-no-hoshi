@@ -128,8 +128,21 @@ const DenkiVisual=(function visualFactory(){
    return {id:a.id,kind:a.kind,revision:a.revision,width:a.width,height:a.height,bytes:a.bytes,sha256:a.sha256,review:"draft",regions:a.regions.map(r=>({part:r.part,x:r.x,y:r.y,zoom:r.zoom})),webp:a.webp,alt:lookup(a.id).name+"の生成による内部構造の試作画像"};
   });
  }
- async function verifyDraftPack(raw,lookup){
-  const rows=parseDraftPack(raw,lookup);
+ // Each input file retains its six-image contract; two distinct packs can be viewed together.
+ function parseDraftPacks(rawPacks,lookup){
+  draftRequire(Array.isArray(rawPacks)&&rawPacks.length>=1&&rawPacks.length<=2,"JSONファイルは1〜2個選んでください。");
+  const seen=new Set(),rows=[];let total=0;
+  for(const raw of rawPacks)for(const a of parseDraftPack(raw,lookup)){
+   draftRequire(!seen.has(a.id),"同じ製品の試作画像が複数のファイルにあります。");
+   seen.add(a.id);total+=a.bytes;
+   draftRequire(rows.length<12&&total<=18_000_000,"試作画像全体の容量が大きすぎます。");
+   rows.push(a);
+  }
+  return rows;
+ }
+ async function verifyDraftPack(raw,lookup){return verifyDraftPacks([raw],lookup)}
+ async function verifyDraftPacks(rawPacks,lookup){
+  const rows=parseDraftPacks(rawPacks,lookup);
   draftRequire(typeof crypto!=="undefined"&&crypto.subtle,"安全な画像検証にはHTTPSまたはlocalhostが必要です。");
   for(const a of rows){
    const bytes=Uint8Array.from(atob(a.webp),c=>c.charCodeAt(0));
@@ -143,7 +156,7 @@ const DenkiVisual=(function visualFactory(){
   return rows;
  }
  function draftPreviewPanel(){
-  return '<details class="eb-panel ea-draft-preview" data-draft-preview><summary>先生・制作者用：試作画像を端末から読み込む</summary><p><strong>レビュー専用・未確認の生成イラスト</strong>。公開教材ではありません。実際の機種の断面・修理手順ではなく、部位の位置も候補です。</p><label class="ea-draft-file-label">試作プレビューパック（JSON）<input type="file" accept=".json,application/json" data-draft-file></label><button type="button" class="secondary" data-draft-clear disabled>読み込んだ画像を消す</button><p data-draft-status role="status" aria-live="polite">ファイルを選んでください。</p><div data-draft-content></div><p class="tiny">画像はこのページ内だけに保持します。外部送信、学習記録への保存、公開・承認への変更は行いません。</p></details>';
+  return '<details class="eb-panel ea-draft-preview" data-draft-preview><summary>先生・制作者用：試作画像を端末から読み込む</summary><p><strong>レビュー専用・未確認の生成イラスト</strong>。公開教材ではありません。実際の機種の断面・修理手順ではなく、部位の位置も候補です。</p><label class="ea-draft-file-label">試作プレビューパック（JSON・最大2ファイル）<input type="file" accept=".json,application/json" multiple data-draft-file></label><button type="button" class="secondary" data-draft-clear disabled>読み込んだ画像を消す</button><p data-draft-status role="status" aria-live="polite">第1弾と第2弾は2ファイルを同時に選ぶと、最大12製品をまとめて見られます。</p><div data-draft-content></div><p class="tiny">画像はこのページ内だけに保持します。外部送信、学習記録への保存、公開・承認への変更は行いません。</p></details>';
  }
  function hydrateDraftPreview(root){
   for(const panel of root.querySelectorAll("[data-draft-preview]")){
@@ -159,11 +172,17 @@ const DenkiVisual=(function visualFactory(){
     hydrateDedicated(content);hydrateBookViewers(content);
    }
    input.addEventListener("change",async()=>{
-    const file=input.files?.[0];if(!file)return;
+    const files=Array.from(input.files||[]);if(!files.length)return;
     const current=++ticket;input.value="";status.textContent="画像データを検証しています…";panel.setAttribute("aria-busy","true");
     try{
-     draftRequire(file.size>0&&file.size<=draftFileLimit,"ファイルが空か容量が大きすぎます。");
-     const result=await verifyDraftPack(JSON.parse(await file.text()),lookup);
+     draftRequire(files.length<=2,"JSONファイルは1〜2個選んでください。");
+     const rawPacks=[];
+     for(const file of files){
+      draftRequire(file.size>0&&file.size<=draftFileLimit,"ファイルが空か容量が大きすぎます。");
+      rawPacks.push(JSON.parse(await file.text()));
+      if(current!==ticket||!panel.isConnected)return;
+     }
+     const result=await verifyDraftPacks(rawPacks,lookup);
      if(current!==ticket||!panel.isConnected)return;
      rows=result;clear.disabled=false;show(rows[0].id);status.textContent=rows.length+"製品の試作画像を読み込みました（未確認）。";
     }catch(e){if(current===ticket&&panel.isConnected)status.textContent="読み込みできませんでした。 "+(e instanceof SyntaxError?"JSONの形式を確認してください。":e.message);}
@@ -306,6 +325,6 @@ const DenkiVisual=(function visualFactory(){
  if(!content&&!art)return `<div class="dv-lab-caption"><strong>${esc(captions[id]||"条件を変えて調べる")}</strong><p>次のグラフの変化に注目しよう。</p></div>`;
  return `<section class="dv-lab-panel"><h3>${esc(captions[id]||"条件を変えて調べる")}</h3><div class="dv-lab-media ${art&&content?"has-photo":""}">${art?`<div class="dv-lab-photo">${photo(art,courseNames[art]||"実験器具")}<p class="tiny">器具の外観イメージ・配線図ではありません</p></div>`:""}${content?`<div class="dv-lab-model">${content}<p class="tiny">画面内のモデル・模式図</p></div>`:""}</div></section>`;
 }
- return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,validBookRegions,bookZoomLevels,normalizeBookZoom,bookAssetsFor,bookImage,bookViewer,bookCardArt,bookGallery,hydrateDedicated,hydrateBookViewers,draftPreviewPanel,parseDraftPack,verifyDraftPack,hydrateDraftPreview,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
+ return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,validBookRegions,bookZoomLevels,normalizeBookZoom,bookAssetsFor,bookImage,bookViewer,bookCardArt,bookGallery,hydrateDedicated,hydrateBookViewers,draftPreviewPanel,parseDraftPack,parseDraftPacks,verifyDraftPack,verifyDraftPacks,hydrateDraftPreview,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
 })();
 if(typeof module!=="undefined")module.exports=DenkiVisual;
