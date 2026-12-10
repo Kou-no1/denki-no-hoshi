@@ -603,3 +603,17 @@ for(const [v,r] of [[0,50],[100,50],[40,100],["40",50],[40,-1]])assert.equal(EB.
 assert(EB.applianceDetail("appliance-ev",()=>null).includes('id="ea-ev-lab"'));
 assert(!EB.applianceDetail("appliance-kettle",()=>null).includes('id="ea-ev-lab"'));
 console.log("OK: EV kinetic energy, recovery balance, invalid controls and rounding");
+
+// Heat pump: heat delivered = heat absorbed + energy supplied. Modes swap locations.
+for(const mode of ["cool","heat"])for(const q of [2,3,4]){
+ const x=EB.heatPumpEnergy(mode,q);assert.equal(x.absorbed,q);assert.equal(x.delivered,x.absorbed+x.input);
+ assert.equal(x.from,mode==="cool"?"室内":"室外");assert.equal(x.to,mode==="cool"?"室外":"室内");
+ assert.equal(x.useful,mode==="cool"?q:q+1);
+ const html=EB.heatPumpLab(mode,q);
+ assert(html.includes('data-action="hp-mode" data-target="'+mode+'" aria-pressed="true"'));
+ assert(html.includes('data-action="hp-absorbed" data-target="'+q+'" aria-pressed="true"'));
+}
+for(const [mode,q] of [["invalid",3],["cool",0],["heat",5],["heat","3"]])assert.equal(EB.heatPumpEnergy(mode,q),null);
+assert(EB.applianceDetail("appliance-aircon",()=>null).includes('id="ea-heat-pump"'));
+assert(!EB.applianceDetail("appliance-fridge",()=>null).includes('id="ea-heat-pump"'));
+console.log("OK: reversible heat pump locations, useful heat and energy balance");
