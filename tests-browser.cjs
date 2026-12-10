@@ -399,6 +399,30 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: mixed packet font isolation, six responsive teacher guides and non-destructive print selection");
+  // Teacher observation guides are reachable from both the worksheet and its lesson guide.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"worksheet-list");
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"worksheet-bridge","circuit-switch");await waitVisible(page,"#ea-observation-guide");
+   for(const id of packetOrder){
+    const groupIds={"circuit-switch":"circuit-switch","board-material":"circuit-switch","circuit-cell-count":"circuit-cell-count","circuit-cell-connection":"circuit-cell-count","board-motor":"circuit-cell-count","lab-coil":"lab-coil","lab-coil-current":"lab-coil","board-poles":"lab-coil","lab-generator":"lab-generator","lab-solar":"lab-generator","lab-charge":"lab-generator","lab-energy":"lab-generator","program-light":"program-light","program-temperature":"program-light","program-sound":"program-light","program-button":"program-light","program-blink":"program-light","kettle":"kettle","lamp":"kettle","ev":"kettle","heat-pump":"kettle","rgb":"kettle","home":"kettle"};
+    await page.locator('.ea-guide-tabs [data-target="'+groupIds[id]+'"]').click();
+    await page.locator('.ea-bridge-themes [data-target="'+id+'"]').click();
+    assert.equal(await page.locator("#ea-observation-guide").getAttribute("data-observation-id"),id);
+    assert.equal(await page.locator(".ea-bridge-stage").count(),3);
+    await noOverflow(page,"observation guide "+id+" "+width);
+   }
+   await click(page,"worksheet-open","home");await waitVisible(page,"#ea-worksheet");
+   await click(page,"worksheet-bridge","home");await waitVisible(page,"#ea-observation-guide");
+   await click(page,"home-energy-open");await waitVisible(page,"#ea-home-energy");
+   await click(page,"worksheet-open","home");await click(page,"worksheet-bridge","home");
+   await click(page,"worksheet-guide","advanced");await waitVisible(page,"#ea-teacher-guide");
+   await page.locator(".ea-guide-screen-only [data-action='worksheet-bridge']").click();await waitVisible(page,"#ea-observation-guide");
+   assert.equal(await page.locator("#ea-observation-guide").getAttribute("data-observation-id"),"lamp");
+   await click(page,"appliance-topic","appliance-led-lamp");await waitVisible(page,"#ea-lamp-lab");
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: 23 responsive observation guides and safe worksheet/lesson/experiment navigation");
 
 
 

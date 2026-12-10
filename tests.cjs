@@ -967,3 +967,25 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(EB.worksheetGuideData("invalid"),null);
  assert.equal(JSON.stringify([...stored.entries()]),guideStorage);
  console.log("OK: isolated SVG font properties, six teacher guides, 45-minute examples and idempotent packet add");
+
+ // All packet themes have an explicit real-world observation bridge, not an alternate calculation.
+ const bridgeStorage=JSON.stringify([...stored.entries()]);
+ for(const id of packetOrder){
+  const card=EB.worksheetBridgeData(id),sheet=EB.worksheetSpec(id),html=EB.worksheetBridgeHTML(id);
+  assert(card&&card.id===id&&card.title===sheet.title);
+  assert(["preparation","digital","real","limit","assessment","safety"].every(k=>typeof card[k]==="string"&&card[k].length>10));
+  assert.equal((html.match(/class="ea-bridge-stage"/g)||[]).length,3);
+  assert(html.includes("学校の実験器具・説明書・指導計画を優先"));
+  assert(html.includes('data-observation-id="'+id+'"'));
+  assert(html.includes('data-action="worksheet-open" data-target="'+id+'"'));
+  assert(html.includes('data-action="worksheet-guide" data-target="'+card.group+'"'));
+  assert(EB.worksheetPage(id).includes('data-action="worksheet-bridge" data-target="'+id+'"'));
+  assert(!EB.worksheetBatchPreview([id],"student").includes('data-action="worksheet-bridge"'));
+  assert(!EB.worksheetBatchPreview([id],"teacher").includes('data-action="worksheet-bridge"'));
+  if(card.group==="advanced")assert.equal(card.mode,"資料・表示の観察");
+  A.action("worksheet-bridge",id);assert(fake.innerHTML.includes('data-observation-id="'+id+'"'));
+ }
+ assert.equal(EB.worksheetBridgeData("unknown"),null);assert.equal(EB.worksheetBridgeHTML("unknown"),"");
+ A.action("worksheet-bridge","unknown");assert(fake.innerHTML.includes("ea-sheet-list"));
+ assert.equal(JSON.stringify([...stored.entries()]),bridgeStorage);
+ console.log("OK: 23 observation guides, model/real distinctions, teacher links and no storage writes");
