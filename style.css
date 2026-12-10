@@ -633,3 +633,20 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-ev-metrics small{font-weight:700}
 .ea-ev-formula summary{cursor:pointer;font-weight:700;min-height:44px;line-height:1.7}
 @media(max-width:360px){.ea-ev-metrics{grid-template-columns:1fr}}
+
+/* Reversible heat-pump lab. Labels communicate direction independently of color. */
+.ea-heat-pump{min-width:0}
+.ea-hp-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ea-hp-modes button{min-height:48px;white-space:normal}
+.ea-hp-modes button[aria-pressed=true]{color:white;background:#286278;border-color:#286278}
+.ea-hp-diagram{display:grid;grid-template-columns:minmax(0,1fr) minmax(45px,auto) minmax(0,1fr);gap:8px;align-items:center;margin:16px 0}
+.ea-hp-unit{min-width:0;display:grid;gap:6px;padding:10px;border:1px solid #bdd0d6;border-radius:10px;text-align:center;background:#f4f8fa;overflow-wrap:anywhere}
+.ea-hp-unit span{font-weight:800;color:#254859}
+.ea-hp-direction{display:grid;gap:3px;text-align:center;color:#254859}
+.ea-hp-direction strong{font-size:clamp(23px,4vw,36px)}
+.ea-hp-direction small{font-size:11px}
+.ea-hp-balance{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;margin:16px 0;padding:12px;background:#edf5f5;border:1px solid #b8cdd1;border-radius:10px}
+.ea-hp-balance div{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.ea-hp-balance small{line-height:1.5}
+.ea-hp-balance strong{font-size:clamp(16px,2.3vw,23px)}
+@media(max-width:380px){.ea-hp-diagram{gap:4px}.ea-hp-unit{padding:6px}.ea-hp-balance{grid-template-columns:1fr;gap:6px;text-align:center}.ea-hp-balance span{line-height:1}}
