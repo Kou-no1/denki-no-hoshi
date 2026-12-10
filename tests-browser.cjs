@@ -245,6 +245,28 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),beforeLamp);
   }
   console.log("OK: kettle and lighting real controls, numeric comparisons and no storage writes");
+  // Home energy lab: baseline, usage and tariff comparisons on mobile/desktop; no permanent writes.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"home-energy-open");
+   const lab=page.locator("#ea-home-energy");await lab.waitFor({state:"visible"});
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const value=async selector=>parseFloat((await lab.locator(selector).textContent()).replaceAll(",","").replace("−","-"));
+   await click(page,"home-energy-reset");assert.equal(await lab.locator("[data-home-load]").count(),6);
+   assert.equal(await value("[data-home-total]"),97.428);assert.equal(await value("[data-home-delta]"),0);
+   await click(page,"home-energy-time","appliance-aircon:120");assert.equal(await value("[data-home-total]"),61.428);assert.equal(await value("[data-home-delta]"),-36);
+   await click(page,"home-energy-rate","40");assert.equal(await value("[data-home-total]"),61.428);assert.equal(await value("[data-home-cost]"),2457);
+   assert.equal(await lab.locator('[data-action="home-energy-rate"][data-target="40"]').getAttribute("aria-pressed"),"true");
+   for(const id of ["appliance-aircon","appliance-tv","appliance-fan","appliance-kettle","appliance-dryer","appliance-led-lamp"])await click(page,"home-energy-time",id+":0");
+   assert.equal(await value("[data-home-total]"),0);assert.equal(await value("[data-home-cost]"),0);
+   assert((await lab.locator(".ea-home-bar .ea-energy-track>span").evaluateAll(nodes=>nodes.map(n=>n.style.width))).every(w=>w==="0%"));
+   await noOverflow(page,"home energy zero "+width);
+   await click(page,"home-energy-reset");assert.equal(await value("[data-home-total]"),97.428);await noOverflow(page,"home energy "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await lab.locator('.ea-links [data-target="appliance-kettle"]').click();await waitVisible(page,"#ea-kettle-lab");
+   await click(page,"appliance-open");await waitVisible(page,".ea-grid");
+  }
+  console.log("OK: home energy schedules, baseline, rate, zero-load and linked labs in Chromium");
+
 
 
 
