@@ -650,3 +650,25 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-hp-balance small{line-height:1.5}
 .ea-hp-balance strong{font-size:clamp(16px,2.3vw,23px)}
 @media(max-width:380px){.ea-hp-diagram{gap:4px}.ea-hp-unit{padding:6px}.ea-hp-balance{grid-template-columns:1fr;gap:6px;text-align:center}.ea-hp-balance span{line-height:1}}
+
+/* Additive color mixing: separate labels and numeric values remain visible regardless of color. */
+.ea-rgb-lab{min-width:0}
+.ea-rgb-lab h3{font-size:clamp(16px,2.2vw,20px);line-height:1.5;margin:12px 0 8px}
+.ea-rgb-visual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.ea-rgb-pixel,.ea-rgb-output{min-width:0;display:flex;flex-direction:column;gap:8px;background:#f3f7f8;border:1px solid #c2d3d7;border-radius:12px;padding:12px;text-align:center;overflow-wrap:anywhere}
+.ea-rgb-pixel h3,.ea-rgb-output h3{margin:0;font-size:16px}
+.ea-rgb-subpixels{height:112px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px;border:2px solid #586b77;border-radius:6px;background:#222}
+.ea-rgb-subpixels span{display:block;border-radius:2px;min-width:0}
+.ea-rgb-labels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;font-weight:700;font-size:13px}
+.ea-rgb-labels span{display:grid;gap:4px}
+.ea-rgb-labels small{font-variant-numeric:tabular-nums}
+.ea-rgb-swatch{height:112px;min-width:0;border:2px solid #586b77;border-radius:6px}
+.ea-rgb-output p{margin:0;font-size:17px;font-weight:800}
+.ea-rgb-output strong{font-variant-numeric:tabular-nums;font-size:15px}
+.ea-rgb-channel{min-width:0;margin:8px 0}
+.ea-rgb-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));gap:8px}
+.ea-rgb-presets button{min-width:0;min-height:48px;display:flex;gap:8px;align-items:center;justify-content:center;padding:8px;white-space:normal;overflow-wrap:anywhere}
+.ea-rgb-presets button span{width:19px;height:19px;flex:0 0 19px;border:1px solid #777;border-radius:4px}
+.ea-rgb-presets button[aria-pressed=true]{background:#286278;border-color:#286278;color:white}
+.ea-rgb-status{background:#edf5f5;border:1px solid #b8cdd1;padding:12px;border-radius:8px;line-height:1.6}
+@media(max-width:480px){.ea-rgb-visual{grid-template-columns:1fr;gap:10px}.ea-rgb-presets{grid-template-columns:repeat(2,minmax(0,1fr))}.ea-rgb-channel .ea-ev-options button{font-size:12px}}
