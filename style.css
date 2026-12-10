@@ -856,3 +856,22 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
  #ea-worksheet[data-print-mode="teacher"] #ea-worksheet-key th,#ea-worksheet[data-print-mode="teacher"] #ea-worksheet-key td{border-color:#555;background:#fff;padding:2mm}
  #ea-worksheet .ea-sheet-bar-track span,#ea-worksheet .ea-sheet-swatch,#ea-worksheet .ws-pic{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+
+/* Print proof correction: preserve 8mm writing lines and 10mm result cells.
+   Fit by reducing non-writing spacing; do not scale the entire paper. */
+@media print{
+ #ea-worksheet .ea-sheet-paper{line-height:1.38}
+ #ea-worksheet .ea-sheet-header{padding-bottom:1.5mm}
+ #ea-worksheet .ea-sheet-header h1{font-size:19pt;margin:0.5mm 0}
+ #ea-worksheet .ea-sheet-paper section{margin-top:2.5mm}
+ #ea-worksheet .ea-sheet-paper h2{margin-bottom:1mm}
+ #ea-worksheet .ea-sheet-conditions{padding:1.5mm;margin:1mm 0}
+ #ea-worksheet .ea-sheet-paper ol{margin:1mm 0}
+ #ea-worksheet .ea-sheet-paper li{margin:0.25mm 0}
+ #ea-worksheet .ea-sheet-foot{margin-top:1.5mm!important}
+ #ea-worksheet .ea-sheet-paper rt{font-size:.55em}
+ #ea-worksheet[data-print-mode="teacher"] #ea-worksheet-key{font-size:12pt;line-height:1.6}
+ #ea-worksheet[data-print-mode="teacher"] .ea-sheet-answer-visual{margin:5mm 0;padding:4mm}
+ #ea-worksheet[data-print-mode="teacher"] .ea-sheet-bar-track{height:8mm}
+ #ea-worksheet[data-print-mode="teacher"] .ea-sheet-swatch{min-height:14mm}
+}
