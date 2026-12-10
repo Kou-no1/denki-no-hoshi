@@ -270,7 +270,7 @@ function bookDetail(id){
  resetNav();course=null;bookTopic=id;
  setPage('<button class="back" data-action="book-back">← 図鑑にもどる</button>'+ElectricityBook.detail(id,bookAnswers[id],bookProgress,k=>learning.lesson(k),paletteArt,bookSaveFailed));
 }
-const applianceAnswers={},applianceFlowSteps={};let applianceTopic=null,evState={speed:40,rate:50},hpState={mode:"cool",absorbed:3},rgbState={r:255,g:0,b:0};
+const applianceAnswers={},applianceFlowSteps={};let applianceTopic=null,evState={speed:40,rate:50},hpState={mode:"cool",absorbed:3},rgbState={r:255,g:0,b:0},kettleState={ml:500,watts:1200},lampState={hours:3,count:1,rate:31};
 function applianceList(){
  resetNav();course=null;bookTopic=null;applianceTopic=null;
  setPage('<button class="back" data-action="book-back">← 電気のしくみ図鑑へ</button>'+ElectricityBook.applianceList());
@@ -278,7 +278,7 @@ function applianceList(){
 function applianceDetail(id){
  const x=ElectricityBook.getAppliance(id);if(!x)return applianceList();
  resetNav();course=null;bookTopic=null;applianceTopic=id;
- setPage('<button class="back" data-action="appliance-open">← 電化製品の図鑑へ</button>'+ElectricityBook.applianceDetail(id,k=>learning.lesson(k),applianceAnswers[id],applianceFlowSteps[id]??0,evState,hpState,rgbState));
+ setPage('<button class="back" data-action="appliance-open">← 電化製品の図鑑へ</button>'+ElectricityBook.applianceDetail(id,k=>learning.lesson(k),applianceAnswers[id],applianceFlowSteps[id]??0,evState,hpState,rgbState,kettleState,lampState));
 }
 function applianceFlowAction(target){
  const [id,value,extra]=String(target??"").split(":"),x=ElectricityBook.getAppliance(id),n=Number(value),node=$("#appliance-flow");
@@ -322,6 +322,17 @@ function rgbLabAction(kind,target){
  node.outerHTML=annotate(ElectricityBook.rgbLab(rgbState.r,rgbState.g,rgbState.b));
  const buttons=Array.from($("#ea-rgb-lab")?.querySelectorAll("[data-action]")||[]);
  buttons.find(b=>b.dataset.action==="rgb-"+kind&&b.dataset.target===String(target))?.focus({preventScroll:true});
+}
+function householdEnergyAction(kind,target){
+ const isKettle=kind.startsWith("kettle-"),topic=isKettle?"appliance-kettle":"appliance-led-lamp",selector=isKettle?"#ea-kettle-lab":"#ea-lamp-lab",node=$(selector);
+ if(applianceTopic!==topic||!node||!/^\d+$/.test(String(target)))return;
+ const fields={"kettle-water":"ml","kettle-power":"watts","lamp-hours":"hours","lamp-count":"count","lamp-rate":"rate"},field=fields[kind];
+ if(!field)return;
+ const next={...(isKettle?kettleState:lampState),[field]:Number(target)};
+ if(isKettle){if(!ElectricityBook.kettleModel(next.ml,next.watts))return;kettleState=next;node.outerHTML=annotate(ElectricityBook.kettleLab(next.ml,next.watts));}
+ else{if(!ElectricityBook.lampEnergy(next.hours,next.count,next.rate))return;lampState=next;node.outerHTML=annotate(ElectricityBook.lampLab(next.hours,next.count,next.rate));}
+ const buttons=Array.from($(selector)?.querySelectorAll("[data-action]")||[]);
+ buttons.find(b=>b.dataset.action===kind&&b.dataset.target===String(target))?.focus({preventScroll:true});
 }
 function applianceAnswer(value){
  const x=ElectricityBook.getAppliance(applianceTopic),n=Number(value),node=$("#appliance-quiz");
@@ -919,6 +930,7 @@ function backupCancel(){
     case "hp-absorbed":heatPumpAction("absorbed",target);break;
     case "rgb-channel":rgbLabAction("channel",target);break;
     case "rgb-preset":rgbLabAction("preset",target);break;
+    case "kettle-water":case "kettle-power":case "lamp-hours":case "lamp-count":case "lamp-rate":householdEnergyAction(name,target);break;
     case "compare-open":comparePage(target);break;
     case "compare-choice":{if(compareState){const [side,n]=String(target).split(":");updateCompare(ComparisonLab.choose(compareState,side,+n),name,target)}break}
     case "compare-predict":if(compareState)updateCompare(ComparisonLab.predict(compareState,target),name,target);break;
