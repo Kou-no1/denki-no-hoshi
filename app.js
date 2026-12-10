@@ -271,9 +271,22 @@ function bookDetail(id){
  setPage('<button class="back" data-action="book-back">← 図鑑にもどる</button>'+ElectricityBook.detail(id,bookAnswers[id],bookProgress,k=>learning.lesson(k),paletteArt,bookSaveFailed));
 }
 const applianceAnswers={},applianceFlowSteps={};let applianceTopic=null,evState={speed:40,rate:50},hpState={mode:"cool",absorbed:3},rgbState={r:255,g:0,b:0},kettleState={ml:500,watts:1200},lampState={hours:3,count:1,rate:31};
+let homeEnergyState=ElectricityBook.homeEnergyDefault();
 function applianceList(){
  resetNav();course=null;bookTopic=null;applianceTopic=null;
  setPage('<button class="back" data-action="book-back">← 電気のしくみ図鑑へ</button>'+ElectricityBook.applianceList());
+}
+function homeEnergyPage(){
+ resetNav();course=null;bookTopic=null;applianceTopic=null;
+ setPage('<button class="back" data-action="appliance-open">← 電化製品の図鑑へ</button>'+ElectricityBook.homeEnergyLab(homeEnergyState));
+}
+function homeEnergyAction(name,target){
+ const node=$("#ea-home-energy");if(!node)return;
+ const next=ElectricityBook.homeEnergyChoose(homeEnergyState,name,target);if(!next)return;
+ homeEnergyState=next;
+ node.outerHTML=annotate(ElectricityBook.homeEnergyLab(homeEnergyState));
+ const buttons=Array.from($("#ea-home-energy")?.querySelectorAll("[data-action]")||[]);
+ buttons.find(b=>b.dataset.action===name&&(name==="home-energy-reset"||b.dataset.target===String(target)))?.focus({preventScroll:true});
 }
 function applianceDetail(id){
  const x=ElectricityBook.getAppliance(id);if(!x)return applianceList();
@@ -920,6 +933,8 @@ function backupCancel(){
     case "book-back":bookList();break;
     case "book-answer":bookAnswer(target);break;
     case "appliance-open":applianceList();break;
+    case "home-energy-open":homeEnergyPage();break;
+    case "home-energy-time":case "home-energy-rate":case "home-energy-reset":homeEnergyAction(name,target);break;
     case "appliance-topic":applianceDetail(target);break;
     case "appliance-answer":applianceAnswer(target);break;
     case "appliance-flow-step":applianceFlowAction(target);break;
@@ -990,7 +1005,7 @@ function backupCancel(){
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}else notify("削除できません。別の画面で記録が変更されたか、保存領域を確認してください。")}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
