@@ -203,6 +203,24 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: heat pump mode, energy balance and no storage writes");
+  // LCD RGB lab: use real controls, inspect numeric state and visible mixed color.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"appliance-topic","appliance-tv");
+   const lab=page.locator("#ea-rgb-lab");await lab.waitFor({state:"visible"});
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"rgb-preset","black");assert.equal(await lab.locator("[data-rgb-hex]").textContent(),"#000000");
+   await click(page,"rgb-channel","r:255");await click(page,"rgb-channel","g:255");
+   assert.equal(await lab.locator("[data-rgb-hex]").textContent(),"#FFFF00");
+   assert.equal(await lab.locator("[data-rgb-swatch]").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 255, 0)");
+   await click(page,"rgb-channel","b:255");assert.equal(await lab.locator("[data-rgb-hex]").textContent(),"#FFFFFF");
+   await click(page,"rgb-preset","magenta");assert.equal(await lab.locator("[data-rgb-hex]").textContent(),"#FF00FF");
+   await click(page,"rgb-channel","g:128");assert.equal(await lab.locator("[data-rgb-hex]").textContent(),"#FF80FF");
+   assert.equal(await lab.locator('[data-action="rgb-channel"][data-target="g:128"]').getAttribute("aria-pressed"),"true");
+   await noOverflow(page,"LCD RGB lab "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: RGB color mixing, presets, controls and no storage writes");
+
 
 
   console.log("OK: appliance atlas all twelve topics, parts, quizzes, links and offline");
