@@ -583,3 +583,23 @@ for(const x of EB.appliances){
 assert.equal(EB.applianceRelated("unknown").length,0);
 assert.equal(EB.applianceRelatedHTML("unknown"),"");
 console.log("OK: eight reciprocal appliance comparisons cover all twelve products");
+
+// EV teaching model: kinetic energy scales with squared speed; no energy creation.
+for(const v of [20,40,60])for(const r of [0,50,75]){
+ const x=EB.evEnergy(v,r);
+ assert(x.kinetic>0&&x.recovered>=0&&x.other>=0);
+ assert(Math.abs(x.kinetic-(x.recovered+x.other))<1e-8);
+ assert(Math.abs(x.recovered/x.kinetic-r/100)<1e-8);
+ assert.equal(x.mass,1500);
+ const html=EB.evLab(v,r);
+ assert(html.includes('data-action="ev-speed" data-target="'+v+'" aria-pressed="true"'));
+ assert(html.includes('data-action="ev-rate" data-target="'+r+'" aria-pressed="true"'));
+ const numbers=Array.from(html.matchAll(/data-ev-(?:kinetic|recovered|other)>([0-9.]+) kJ/g),m=>Number(m[1]));
+ assert.equal(numbers.length,3);assert(Math.abs(numbers[0]-numbers[1]-numbers[2])<1e-8);
+}
+assert(Math.abs(EB.evEnergy(40,50).kinetic/EB.evEnergy(20,50).kinetic-4)<1e-8);
+assert.equal(EB.evEnergy(20,0).recovered,0);
+for(const [v,r] of [[0,50],[100,50],[40,100],["40",50],[40,-1]])assert.equal(EB.evEnergy(v,r),null);
+assert(EB.applianceDetail("appliance-ev",()=>null).includes('id="ea-ev-lab"'));
+assert(!EB.applianceDetail("appliance-kettle",()=>null).includes('id="ea-ev-lab"'));
+console.log("OK: EV kinetic energy, recovery balance, invalid controls and rounding");
