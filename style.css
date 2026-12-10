@@ -788,3 +788,71 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-magnet-prompt{min-width:0;border:1px solid #b9cdd1;border-radius:10px;padding:10px 12px;margin:8px 0;background:#f5f9fa;color:#254859;overflow-wrap:anywhere}
 .ea-magnet-prompt summary{display:list-item;min-height:40px;padding:8px 0;line-height:1.6;font-size:15px;cursor:pointer}
 .ea-magnet-prompt p{margin:6px 0;line-height:1.7}
+
+/* Master v2.7: compact, ink-light condition diagrams and separately printable teacher keys. */
+.ea-sheet-visual{margin:8px 0;padding:8px 10px;border:1px solid #9bafb7;border-radius:8px;min-width:0;color:#263d48}
+.ea-sheet-visual figcaption{font-size:13px;font-weight:800;margin:0 0 6px}
+.ea-sheet-ab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ea-sheet-case{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;border:1px solid #879aa3;border-radius:6px;padding:7px}
+.ea-sheet-case-label{grid-row:1;grid-column:1;font-size:16px;border:1px solid #627984;border-radius:4px;padding:2px 6px}
+.ea-sheet-case .ws-pic{grid-column:2;grid-row:1}
+.ea-sheet-case>div:last-child{grid-column:1/-1}
+.ea-sheet-case small,.ea-sheet-case div>strong{display:block;overflow-wrap:anywhere;line-height:1.4}
+.ea-sheet-case small{font-size:11px}.ea-sheet-case div>strong{font-size:13px}
+.ea-sheet-visual-note{font-size:12px;margin:4px 0 0!important}
+.ws-pic{height:35px;display:flex;align-items:center;justify-content:center;position:relative;color:#263d48}
+.ws-vessel{width:72px;border:1.5px solid #526a76;border-top:0;border-radius:0 0 6px 6px;margin:auto;overflow:hidden}
+.ws-vessel i{position:absolute;bottom:0;width:100%;height:55%;background:repeating-linear-gradient(0deg,#dce8eb 0 3px,#fff 3px 6px);border-top:1px solid #526a76}
+.ws-vessel b{position:relative;font-size:11px;background:#fff;padding:1px 3px}
+.ws-lamp{width:45px;margin:auto;flex-direction:column}
+.ws-lamp i{display:block;width:23px;height:24px;border:1.5px solid #526a76;border-radius:50% 50% 37% 37%}
+.ws-lamp b{display:block;width:14px;height:10px;border:1px solid #526a76;background:repeating-linear-gradient(0deg,#526a76 0 1px,#fff 1px 4px)}
+.ws-lamp-b i{border-radius:46% 46% 10% 10%;border-bottom:3px double #526a76}
+.ws-car{width:75px;margin:auto}
+.ws-car i{position:absolute;width:60px;height:17px;bottom:6px;border:1.5px solid #526a76;border-radius:5px}
+.ws-car i:before{content:"";position:absolute;width:32px;height:11px;border:1.5px solid #526a76;border-bottom:0;top:-11px;left:12px;border-radius:8px 8px 0 0}
+.ws-car b,.ws-car em{width:11px;height:11px;border:2px solid #526a76;background:#fff;border-radius:50%;position:absolute;bottom:1px;left:14px}
+.ws-car em{left:auto;right:14px}
+.ws-heat{gap:4px;font-size:11px}
+.ws-heat span{border:1px solid #526a76;padding:3px 5px;border-radius:3px}.ws-heat b{font-size:16px}
+.ws-rgb{gap:3px}
+.ws-rgb span{border:1px solid #526a76;font-size:10px;text-align:center;line-height:1.1;padding:4px 5px}
+.ws-time{gap:5px;flex-direction:column;align-items:stretch}
+.ws-time i{width:100%;max-width:130px;height:13px;border:1px solid #526a76;display:block}
+.ws-time i b{display:block;height:100%;border-right:1px solid #526a76;background:repeating-linear-gradient(135deg,#c5d3d9 0 3px,#fff 3px 6px)}
+.ws-time small{font-size:10px}
+.ea-sheet-bars{display:grid;gap:7px}
+.ea-sheet-bars p{margin:0}
+.ea-sheet-bar{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(55px,auto);align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.ea-sheet-bar-track{border-bottom:1px solid #687983;height:20px;min-width:0}
+.ea-sheet-bar-track span{display:block;height:100%;border:1px solid #374d56;background:repeating-linear-gradient(135deg,#dce8eb 0 4px,#fff 4px 8px)}
+.ea-sheet-bar:nth-of-type(2) .ea-sheet-bar-track span{background:repeating-linear-gradient(90deg,#d7e0e2 0 2px,#fff 2px 5px)}
+.ea-sheet-flows{display:grid;gap:6px}
+.ea-sheet-flows>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;text-align:center}
+.ea-sheet-flows span{border:1px solid #879aa3;padding:6px;border-radius:5px}
+.ea-sheet-color{display:grid;gap:5px;align-content:start;text-align:center;border:1px solid #879aa3;padding:8px;border-radius:6px}
+.ea-sheet-swatch{display:block;min-height:32px;border:1px solid #687983;border-radius:4px}
+.ea-sheet-key .ea-sheet-header{margin-bottom:12px}
+@media(max-width:480px){.ea-sheet-case{padding:5px;gap:4px}.ea-sheet-case div>strong{font-size:12px}.ea-sheet-visual{padding:7px}.ws-heat{font-size:9px;gap:2px}.ws-heat span{padding:2px}.ws-rgb span{padding:3px}}
+@media print{
+ #ea-worksheet{font-family:"BIZ UDPGothic","Noto Sans CJK JP","Yu Gothic",sans-serif;font-size:10.5pt}
+ #ea-worksheet .ea-sheet-visual{margin:1.5mm 0;padding:1.5mm 2mm;border-color:#777;border-radius:1mm;break-inside:avoid}
+ #ea-worksheet .ea-sheet-visual figcaption{font-size:9pt;margin-bottom:1mm}
+ #ea-worksheet .ea-sheet-case{grid-template-columns:auto auto minmax(0,1fr);padding:1.2mm;gap:1.5mm;border-color:#555}
+ #ea-worksheet .ea-sheet-case .ws-pic{grid-column:2;grid-row:1;height:8mm}
+ #ea-worksheet .ea-sheet-case>div:last-child{grid-column:3;grid-row:1}
+ #ea-worksheet .ea-sheet-case-label{font-size:11pt;padding:0 1mm}
+ #ea-worksheet .ea-sheet-case small{font-size:8pt}
+ #ea-worksheet .ea-sheet-case div>strong{font-size:10pt}
+ #ea-worksheet .ea-sheet-visual-note{font-size:8.5pt}
+ #ea-worksheet .ea-sheet-paper section{margin-top:3mm}
+ #ea-worksheet .ea-sheet-lines span{height:8mm}
+ #ea-worksheet .ea-sheet-table td{height:10mm}
+ #ea-worksheet[data-print-mode="teacher"] .ea-sheet-paper{display:none!important}
+ #ea-worksheet[data-print-mode="teacher"] #ea-worksheet-key{display:block!important;max-width:none;margin:0;padding:0;border:0;color:#111;background:#fff}
+ #ea-worksheet[data-print-mode="teacher"] #ea-worksheet-key h2{font-size:20pt}
+ #ea-worksheet[data-print-mode="teacher"] #ea-worksheet-key h3{font-size:13pt;margin:4mm 0 1mm}
+ #ea-worksheet[data-print-mode="teacher"] #ea-worksheet-key table{font-size:10.5pt}
+ #ea-worksheet[data-print-mode="teacher"] #ea-worksheet-key th,#ea-worksheet[data-print-mode="teacher"] #ea-worksheet-key td{border-color:#555;background:#fff;padding:2mm}
+ #ea-worksheet .ea-sheet-bar-track span,#ea-worksheet .ea-sheet-swatch,#ea-worksheet .ws-pic{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
