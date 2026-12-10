@@ -1010,7 +1010,7 @@ const ElectricityBook=(function bookFactory(){
   {id:"kettle",topic:"appliance-kettle",title:"水を温める時間と電力",level:"小6〜中学・発展",question:"同じ量の水を温めるとき、電力を2倍にすると時間と電力量はどう変わる？",fixed:"水500 mL、20℃から100℃、熱効率80%（仮定）",variable:"消費電力だけ",a:"600 W",b:"1,200 W",steps:["電気ケトルの加熱実験室を開く。","水500 mL、電力600 Wにして結果を記録する。","水量は変えず電力1,200 Wにして、結果を記録する。"],rows:()=>{const a=kettleModel(500,600),b=kettleModel(500,1200);return [["加熱時間（秒）",String(Math.round(a.seconds)),String(Math.round(b.seconds))],["消費電力量（kWh）",a.kwh.toFixed(4),b.kwh.toFixed(4)]]},prompt:"加熱時間と電力量について、電力・水量・熱量の言葉を使って説明しよう。",answer:"加熱時間は約半分。必要な熱量と熱効率が同じなので、消費電力量はこのモデルでは変わらない。"},
   {id:"lamp",topic:"appliance-led-lamp",title:"照明の種類と電力量",level:"小6〜中学",question:"60形クラスの照明で、白熱電球とLED電球の電力量はどれほど違う？",fixed:"1日3時間、1個、30日、仮単価31円/kWh、60形相当の比較例",variable:"電球の種類（モデル電力）だけ",a:"白熱電球 54 W",b:"LED電球 7.3 W",steps:["LED電球の省エネ実験室を開く。","時間3時間、個数1個、単価31円/kWhを選ぶ。","白熱電球とLED電球の30日分の表示を記録する。"],rows:()=>{const x=lampEnergy(3,1,31);return [["電力量（kWh）",x.bulbKwh.toFixed(3),x.ledKwh.toFixed(3)],["料金の目安（円）",String(Math.round(x.bulbCost)),String(Math.round(x.ledCost))]]},prompt:"同じ時間使ったときに電力量が違う理由を、電力と時間の関係で説明しよう。",answer:"同じ点灯時間なら電力の小さいLEDの方が電力量も小さい。明るさや料金は実際の製品・契約によって異なる。"},
   {id:"ev",topic:"appliance-ev",title:"速度と回生エネルギー",level:"中学〜高校・発展",question:"同じ車の速度を2倍にすると、停止前の運動エネルギーと回収量は何倍になる？",fixed:"質量1,500 kg、水平面、完全停止、回収割合50%（仮定）",variable:"停止前の速さだけ",a:"20 km/h",b:"40 km/h",steps:["EVエネルギー実験室を開く。","回収割合50%、速度20 km/hの結果を記録する。","割合は変えず速度40 km/hの結果を記録する。"],rows:()=>{const a=evEnergy(20,50),b=evEnergy(40,50);return [["運動エネルギー（kJ）",a.kinetic.toFixed(1),b.kinetic.toFixed(1)],["電池への回収量（kJ）",a.recovered.toFixed(1),b.recovered.toFixed(1)]]},prompt:"速度を2倍にしたとき、どちらの値が何倍になるか説明しよう。",answer:"運動エネルギーは速さの2乗に比例するため4倍。回収割合が同じなら回収量も4倍。実車の回収割合とは異なる仮定である。"},
-  {id:"heat-pump",topic:"appliance-aircon",title:"冷房・暖房と熱の移動",level:"小6〜中学・発展",question:"冷房と暖房を切り替えると、熱を受け取る側と渡す側はどう変わる？",fixed:"吸熱3 kJ、投入電気1 kJ、定常状態の仮想モデル",variable:"運転モードだけ",a:"冷房",b:"暖房",steps:["ヒートポンプ実験室を開く。","吸熱3 kJ、冷房を選び、熱を運ぶ向きと量を記録する。","吸熱量は変えず暖房へ切り替えて記録する。"],rows:()=>{const a=heatPumpEnergy("cool",3),b=heatPumpEnergy("heat",3);return [["熱を受け取る場所",a.from,b.from],["熱を渡す場所",a.to,b.to],["渡す熱（kJ）",String(a.delivered),String(b.delivered)]]},prompt:"暖房で投入した電気より多くの熱を渡せる理由を説明しよう。",answer:"冷房は室内から室外、暖房は室外から室内へ熱を運ぶ。渡す熱4 kJは集めた熱3 kJと投入電気1 kJの和であり、熱が無から生まれるわけではない。"},
+  {id:"heat-pump",topic:"appliance-aircon",title:"冷房・暖房と熱の移動",level:"小6〜中学・発展",question:"冷房と暖房を切り替えると、熱を集める場所と渡す場所はどう変わる？",fixed:"吸熱3 kJ、投入電気1 kJ、定常状態の仮想モデル",variable:"運転モードだけ",a:"冷房",b:"暖房",steps:["ヒートポンプ実験室を開く。","吸熱3 kJ、冷房を選び、熱を運ぶ向きと量を記録する。","吸熱量は変えず暖房へ切り替えて記録する。"],rows:()=>{const a=heatPumpEnergy("cool",3),b=heatPumpEnergy("heat",3);return [["熱を集める場所",a.from,b.from],["熱を渡す場所",a.to,b.to],["渡す熱（kJ）",String(a.delivered),String(b.delivered)]]},prompt:"暖房で使う電気エネルギーより多くの熱を渡せる理由を説明しよう。",answer:"冷房は室内から室外、暖房は室外から室内へ熱を運ぶ。渡す熱4 kJは集めた熱3 kJと投入電気1 kJの和であり、熱が無から生まれるわけではない。"},
   {id:"rgb",topic:"appliance-tv",title:"光の三原色と混色",level:"小学校〜中学・発展",question:"赤の光に緑の光を加えると、画面の色はどう変わる？",fixed:"R=255、B=0、同じ表示モデル",variable:"緑（G）の表示レベルだけ",a:"G=0",b:"G=255",steps:["光の三原色実験室を開く。","R=255、G=0、B=0の色を記録する。","R・Bはそのまま、G=255にして結果を記録する。"],rows:()=>{const a=rgbModel(255,0,0),b=rgbModel(255,255,0);return [["見えた色",a.name,b.name],["RGBカラーコード",a.hex,b.hex]]},prompt:"赤・緑・青の表示レベルを変えると色が変わることを、自分の言葉で説明しよう。",answer:"赤と緑の光を加法混色すると黄になる。表示値はデジタルの値で、光量の割合そのものではない。"},
   {id:"home",topic:null,title:"使う時間と家電の電力量",level:"小6〜中学・家庭科の発展",question:"6家電のうちテレビの使用時間だけを半分にすると、30日分の電力量はどう変わる？",fixed:"基準の6家電、テレビ100 W、他5家電は基準のまま、仮単価31円/kWh",variable:"テレビの1日の使用時間だけ",a:"120分",b:"60分",steps:["おうちの電気実験室を開き、基準に戻す。","テレビ2時間の合計電力量とテレビ分を記録する。","他の家電は変えずテレビ1時間にし、記録する。"],rows:()=>{const s=homeEnergyDefault(),a=homeEnergy(s),b=homeEnergy(homeEnergyChoose(s,"home-energy-time","appliance-tv:60")),get=x=>x.rows.find(r=>r.id==="appliance-tv").monthKwh.toFixed(3);return [["テレビの30日電力量（kWh）",get(a),get(b)],["6家電の30日合計（kWh）",a.monthKwh.toFixed(3),b.monthKwh.toFixed(3)]]},prompt:"テレビ分が半分になっても、6家電合計が半分にならない理由を説明しよう。",answer:"テレビ分は6 kWhから3 kWhへ減る。他の5家電は同じなので合計は3 kWhだけ減る。対象6家電のモデルであり、家庭全体の請求額ではない。"}
  ];
@@ -1031,12 +1031,12 @@ const ElectricityBook=(function bookFactory(){
 
  // Master v2.7: input-only diagrams on learner sheets; output visuals derive from teacher model values.
  const sheetVisualSpecs={
-  kettle:{icon:"水",constant:"水量 500 mL",changed:"電力",context:"同じ水量・同じ温度差",metric:0,reason:"電力を変えても、必要な熱量と熱効率の仮定は同じ。"},
-  lamp:{icon:"光",constant:"1個・1日3時間",changed:"照明の種類",context:"同じ60形クラスの比較例",metric:0,reason:"同じ時間なら電力量は電力に比例する。"},
-  ev:{icon:"車",constant:"質量 1,500 kg",changed:"速さ",context:"回収割合50%・完全停止",metric:0,reason:"運動エネルギーは速さの2乗に比例する。"},
+  kettle:{icon:"水",constant:"水量 500 mL",changed:"電力",context:"同じ水量・同じ温度差",metrics:[0,1],reason:"電力を変えても、必要な熱量と熱効率の仮定は同じ。"},
+  lamp:{icon:"光",constant:"1個・1日3時間",changed:"照明の種類",context:"同じ60形クラスの比較例",metrics:[0,1],reason:"同じ時間なら電力量は電力に比例する。"},
+  ev:{icon:"車",constant:"質量 1,500 kg",changed:"速さ",context:"回収割合50%・完全停止",metrics:[0,1],sharedScale:true,reason:"運動エネルギーは速さの2乗に比例する。"},
   "heat-pump":{icon:"熱",constant:"吸熱3 kJ・電気1 kJ",changed:"運転モード",context:"室内機・室外機は同じ",reason:"吸熱3 kJ ＋ 投入電気1 kJ ＝ 放熱4 kJ。"},
   rgb:{icon:"RGB",constant:"R=255・B=0",changed:"Gの表示値",context:"同じ表示モデル",reason:"光の加法混色。絵の具を混ぜる場合とは異なる。"},
-  home:{icon:"家",constant:"他の5家電は同じ",changed:"テレビの使用時間",context:"テレビ100 W・30日",metric:0,reason:"テレビの電力量だけが変わり、他の5家電分は変わらない。"}
+  home:{icon:"家",constant:"他の5家電は同じ",changed:"テレビの使用時間",context:"テレビ100 W・30日",metrics:[0,1],sharedScale:true,reason:"テレビの電力量だけが変わり、他の5家電分は変わらない。"}
  };
 
  function worksheetSettingPicture(id,label){
@@ -1061,8 +1061,12 @@ const ElectricityBook=(function bookFactory(){
   }else if(s.id==="rgb"){
    body=`<div class="ea-sheet-ab">${[1,2].map(i=>`<div class="ea-sheet-color"><span class="ea-sheet-swatch" style="background:${esc(s.rows[1][i])}"></span><strong>条件${i===1?"A":"B"}：${esc(s.rows[0][i])}</strong><small>${esc(s.rows[1][i])}</small></div>`).join("")}</div>`;
   }else{
-   const row=s.rows[v.metric],nums=[Number(row[1]),Number(row[2])],max=Math.max(...nums,1e-9);
-   body=`<div class="ea-sheet-bars" aria-label="${esc(row[0])}の比較"><p><strong>${esc(row[0])}</strong>（左端は0）</p>${nums.map((n,i)=>`<div class="ea-sheet-bar"><strong>${i===0?"A":"B"}</strong><div class="ea-sheet-bar-track"><span style="width:${n/max*100}%"></span></div><b>${esc(row[i+1])}</b></div>`).join("")}</div>`;
+   // Different units need separate scales; like units use a common zero-based scale.
+   const metrics=v.metrics||[0],sharedMax=v.sharedScale?Math.max(...metrics.flatMap(i=>s.rows[i].slice(1).map(Number)),1e-9):null;
+   body=`<div class="ea-sheet-metric-group" style="display:grid;gap:12px">${metrics.map(i=>{
+    const row=s.rows[i],nums=[Number(row[1]),Number(row[2])],max=sharedMax??Math.max(...nums,1e-9);
+    return `<div class="ea-sheet-bars" data-sheet-metric="${i}" aria-label="${esc(row[0])}の比較"><p><strong>${esc(row[0])}</strong>（0〜${esc(String(max))}、${v.sharedScale?"共通":"項目別"}の目盛り）</p>${nums.map((n,j)=>`<div class="ea-sheet-bar"><strong>${j===0?"A":"B"}</strong><div class="ea-sheet-bar-track"><span style="width:${n/max*100}%"></span></div><b>${esc(row[j+1])}</b></div>`).join("")}</div>`;
+   }).join("")}</div>`;
   }
   return `<figure class="ea-sheet-visual ea-sheet-answer-visual" data-sheet-visual="outputs"><figcaption>図2　実験結果の比較・説明（モデル）</figcaption>${body}<p>${esc(v.reason)}</p></figure>`;
  }
