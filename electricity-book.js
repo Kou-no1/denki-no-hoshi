@@ -1124,7 +1124,7 @@ const ElectricityBook=(function bookFactory(){
    const cell=z.parts.find(p=>p.id==="b");
    body=`<rect x="34" y="23" width="92" height="34" rx="4" fill="#eee"/><rect x="${cell.flipped?126:26}" y="31" width="8" height="18" fill="#ddd"/><text x="53" y="46">${cell.flipped?"−":"＋"}</text><text x="107" y="46">${cell.flipped?"＋":"−"}</text>`;
   }
-  return `<svg class="ea-lab-setting" viewBox="0 0 160 80" aria-hidden="true"><g fill="none" stroke="#263d48" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${body}</g><style>text{font-size:13px;font-weight:bold;fill:#263d48;stroke:none;text-anchor:middle}</style></svg>`;
+  return `<svg class="ea-lab-setting" viewBox="0 0 160 80" aria-hidden="true"><g fill="none" stroke="#263d48" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${body}</g><style>.ea-lab-setting text{font-size:13px;font-weight:bold;fill:#263d48;stroke:none;text-anchor:middle}</style></svg>`;
  }
  function worksheetInputVisual(s){
   if(s.board)return `<figure class="ea-sheet-visual ea-sheet-input" data-sheet-visual="inputs"><figcaption>図1　条件AとBを見くらべる（設定の模式図）</figcaption><div class="ea-sheet-ab">${[s.a,s.b].map((label,i)=>`<div class="ea-sheet-circuit"><strong>${i===0?"A":"B"}：${esc(label)}</strong>${worksheetBoardPicture(s,i)}</div>`).join("")}</div><p class="ea-sheet-visual-note">絵は画面の設定を表す。結果は実験してから記録する。</p></figure>`;
