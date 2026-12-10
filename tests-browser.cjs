@@ -280,7 +280,22 @@ async function main(){
     await page.emulateMedia({media:"print"});
     assert(!(await sheet.locator("#ea-worksheet-key").isVisible()));assert(!(await sheet.locator(".ea-sheet-toolbar").isVisible()));
     assert(await sheet.locator(".ea-sheet-paper").isVisible());
+    assert(await sheet.locator('[data-sheet-visual="inputs"]').isVisible());
+    if(width===1280){
+     await page.pdf({path:"visual-qa/worksheet-"+id+"-student.pdf",preferCSSPageSize:true,printBackground:true});
+     await sheet.evaluate(el=>el.dataset.printMode="teacher");
+     assert(!(await sheet.locator(".ea-sheet-paper").isVisible()));assert(await sheet.locator("#ea-worksheet-key").isVisible());
+     assert(await sheet.locator('[data-sheet-visual="outputs"]').isVisible());
+     await page.pdf({path:"visual-qa/worksheet-"+id+"-teacher.pdf",preferCSSPageSize:true,printBackground:true});
+     await sheet.evaluate(el=>delete el.dataset.printMode);
+    }
     await page.emulateMedia({media:"screen"});
+    await page.evaluate(()=>{window.__worksheetPrintSeen="";window.__worksheetPrintOriginal=window.print;window.print=()=>{window.__worksheetPrintSeen=document.querySelector("#ea-worksheet").dataset.printMode||"student"};});
+    await click(page,"worksheet-key-print");
+    assert.equal(await page.evaluate(()=>window.__worksheetPrintSeen),"teacher");
+    assert.equal(await sheet.getAttribute("data-print-mode"),null);
+    await click(page,"print");assert.equal(await page.evaluate(()=>window.__worksheetPrintSeen),"student");
+    await page.evaluate(()=>{window.print=window.__worksheetPrintOriginal;delete window.__worksheetPrintOriginal;delete window.__worksheetPrintSeen;});
     await click(page,"worksheet-key");assert.equal(await sheet.locator("#ea-worksheet-key").count(),0);
     await noOverflow(page,"worksheet "+id+" "+width);
     if(topic)await sheet.locator('.ea-sheet-toolbar [data-action="appliance-topic"]').click();else await sheet.locator('.ea-sheet-toolbar [data-action="home-energy-open"]').click();
