@@ -185,6 +185,25 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: EV energy lab real controls, energy balance and no storage writes");
+  // Heat pump mode changes and energy conservation in real DOM.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"appliance-topic","appliance-aircon");
+   const lab=page.locator("#ea-heat-pump");await lab.waitFor({state:"visible"});
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const number=async selector=>parseFloat(await lab.locator(selector).textContent());
+   await click(page,"hp-mode","cool");await click(page,"hp-absorbed","4");
+   assert.equal(await lab.locator(".ea-hp-diagram").getAttribute("data-hp-mode"),"cool");
+   assert.equal(await number("[data-hp-useful]"),4);
+   await click(page,"hp-mode","heat");
+   assert.equal(await lab.locator(".ea-hp-diagram").getAttribute("data-hp-mode"),"heat");
+   assert.equal(await number("[data-hp-useful]"),5);
+   const absorbed=await number("[data-hp-absorbed]"),input=await number("[data-hp-input]"),delivered=await number("[data-hp-delivered]");
+   assert.equal(absorbed+input,delivered);
+   await noOverflow(page,"heat pump lab "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: heat pump mode, energy balance and no storage writes");
+
 
   console.log("OK: appliance atlas all twelve topics, parts, quizzes, links and offline");
 
