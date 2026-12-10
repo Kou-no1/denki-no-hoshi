@@ -760,3 +760,28 @@ console.log("OK: home electricity 12288 model schedules, zero load, tariff indep
  A.action("worksheet-open","invalid");assert(fake.innerHTML.includes("ea-sheet-list"));
  assert.equal(JSON.stringify([...stored.entries()]),sheetStorageBefore);
  console.log("OK: six printable worksheets, learner blanks, teacher keys, model results and navigation isolation");
+
+// Apparatus preview is a separate draft-only schema; appliance and approved formats remain isolated.
+const apparatusLookup=id=>EB.get(id);
+const bulbDraft={...draftEntry,id:"bulb",kind:"exterior",sha256:"a101605dee0c233aade1141d50dd049c9c098d107378cd0279fa24a8d55a46ba",regions:[{part:0,x:.64,y:.26,zoom:3},{part:2,x:.23,y:.89,zoom:2}]};
+const batteryDraft={...draftEntry,id:"battery",kind:"exterior",sha256:"1bcb25bbabb1c426de9c834d7adac518a387dbf51092221ce849466900f1ed26",regions:[{part:0,x:.14,y:.66,zoom:2},{part:2,x:.64,y:.4,zoom:2}]};
+const apparatusPack={schemaVersion:1,kind:"denki-local-apparatus-preview",review:"draft",entries:[bulbDraft,batteryDraft]};
+const parsedApparatus=DV.parseDraftPack(apparatusPack,apparatusLookup,"apparatus");
+assert.equal(parsedApparatus.length,2);assert.equal(parsedApparatus[0].kind,"exterior");assert(parsedApparatus[0].alt.includes("外観"));
+assert(parsedApparatus.every(x=>!DV.validBookAsset(x)));
+assert.equal(DV.draftReviewNote(parsedApparatus[0]).kind,"exterior");
+assert(DV.draftRegionLabel(parsedApparatus[1],EB.get("battery"),0).includes("反対側端子の面は見えない"));
+assert(DV.draftReviewHTML(parsedApparatus[1],EB.get("battery")).includes("電極と電解質"));
+assert.equal(DV.draftReviewNote({...parsedApparatus[0],kind:"cutaway"}),null);
+assert.equal(DV.draftReviewNote({...parsedApparatus[0],sha256:"0".repeat(64)}),null);
+for(const kind of ["detail","cutaway"])assert.equal(DV.parseDraftPack({...apparatusPack,entries:[{...bulbDraft,kind}]},apparatusLookup,"apparatus")[0].kind,kind);
+for(const patch of [{id:"appliance-dryer"},{id:"unknown"},{id:"constructor"},{review:"approved"},{kind:"invalid"},{regions:[{part:3,x:.5,y:.5,zoom:2}]},{regions:[{part:0,x:2,y:.5,zoom:2}]},{regions:[{part:0,x:.5,y:.5,zoom:2},{part:0,x:.6,y:.5,zoom:2}]}])assert.throws(()=>DV.parseDraftPack({...apparatusPack,entries:[{...bulbDraft,...patch}]},apparatusLookup,"apparatus"));
+assert.throws(()=>DV.parseDraftPack(apparatusPack,draftLookup));
+assert.throws(()=>DV.parseDraftPack(draftPack,apparatusLookup,"apparatus"));
+assert.throws(()=>DV.parseDraftPack(apparatusPack,apparatusLookup,"invalid"));
+assert.throws(()=>DV.parseDraftPacks([apparatusPack,apparatusPack],apparatusLookup,"apparatus"));
+assert(DV.draftPreviewPanel("apparatus").includes('data-draft-preview="apparatus"'));
+assert(EB.list("all","all",EB.normalize(null),()=> "").includes('data-draft-preview="apparatus"'));
+assert(!EB.applianceList().includes('data-draft-preview="apparatus"'));
+assert.equal(EB.items.length,27);
+console.log("OK: apparatus preview, exterior candidates, exact-image notes, separate schemas and unchanged encyclopedia");
