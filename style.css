@@ -782,3 +782,9 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
  #ea-worksheet .ea-sheet-table td{height:10mm}
  #ea-worksheet .ea-sheet-foot{font-size:9pt;margin-top:3mm!important}
 }
+
+/* Connect current reversal to two different phenomena, with no reliance on color. */
+.ea-magnet-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.ea-magnet-prompt{min-width:0;border:1px solid #b9cdd1;border-radius:10px;padding:10px 12px;margin:8px 0;background:#f5f9fa;color:#254859;overflow-wrap:anywhere}
+.ea-magnet-prompt summary{display:list-item;min-height:40px;padding:8px 0;line-height:1.6;font-size:15px;cursor:pointer}
+.ea-magnet-prompt p{margin:6px 0;line-height:1.7}
