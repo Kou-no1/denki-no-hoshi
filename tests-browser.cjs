@@ -244,7 +244,7 @@ async function main(){
     }
     return {schemaVersion:1,kind:"denki-local-draft-preview",review:"draft",entries};
    });
-   const load=async raw=>input.setInputFiles({name:"draft-preview.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(raw))});
+   const load=async raw=>input.setInputFiles((Array.isArray(raw)?raw:[raw]).map((p,i)=>({name:"draft-preview-"+i+".json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(p))})));
    await load(pack);await panel.locator(".eb-viewer-controls").waitFor({state:"visible"});
    await page.waitForFunction(()=>document.querySelector("[data-draft-status]").textContent.includes("3製品"));
    assert.equal(await panel.locator("[data-draft-topic]").count(),3);
@@ -259,6 +259,19 @@ async function main(){
    const bad={...pack,entries:[{...pack.entries[0],sha256:"0".repeat(64)}]};
    await load(bad);await page.waitForFunction(()=>document.querySelector("[data-draft-status]").textContent.includes("ハッシュ"));
    assert.equal(await panel.locator("[data-draft-topic]").count(),3,"failed import keeps last valid preview");
+   const ids=await page.evaluate(()=>ElectricityBook.appliances.map(x=>x.id));
+   const first={...pack,entries:ids.slice(0,6).map(id=>({...pack.entries[0],id}))};
+   const second={...pack,entries:ids.slice(6).map(id=>({...pack.entries[1],id}))};
+   await load([first,second]);await page.waitForFunction(()=>document.querySelector("[data-draft-status]").textContent.includes("12製品"));
+   assert.equal(await panel.locator("[data-draft-topic]").count(),12);
+   await panel.locator('[data-draft-topic="appliance-microwave"]').click();await panel.locator(".eb-viewer-controls").waitFor({state:"visible"});
+   assert((await panel.locator(".ea-draft-view h3").textContent()).includes("電子レンジ"));
+   await panel.locator("[data-book-focus-x]").click();assert.equal(await panel.locator(".eb-image-viewport").getAttribute("data-zoom"),"2");
+   await noOverflow(page,"two draft packs "+width);
+   await load([first,first]);await page.waitForFunction(()=>document.querySelector("[data-draft-status]").textContent.includes("複数のファイル"));
+   assert.equal(await panel.locator("[data-draft-topic]").count(),12,"duplicate batch must preserve valid preview");
+   await load([first,{...second,entries:[{...second.entries[0],sha256:"0".repeat(64)}]}]);await page.waitForFunction(()=>document.querySelector("[data-draft-status]").textContent.includes("ハッシュ"));
+   assert.equal(await panel.locator("[data-draft-topic]").count(),12,"invalid second pack must preserve valid preview");
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
    assert.equal(await page.evaluate(()=>DenkiVisual.reviewedBookAssets.filter(x=>x.id==="appliance-washer"&&x.review==="draft").length),0);
    await panel.locator("[data-draft-clear]").click();
@@ -267,7 +280,7 @@ async function main(){
    assert.equal(await page.locator("[data-draft-preview]").count(),0);
    assert.equal(await page.locator('[data-appliance-id] img[src^="data:image/webp"]').count(),0);
   }
-  console.log("OK: local draft file import, WebP verification, product switch, zoom, hash rejection, clear and no persistent writes at 390/1280px");
+  console.log("OK: single and double draft pack import, twelve products, WebP verification, zoom, duplicate/hash rejection, clear and no persistent writes at 390/1280px");
 
   // Real viewer interactions with a synthetic canvas fixture, not a published science image.
   for(const width of [390,1280]){
