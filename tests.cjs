@@ -639,3 +639,20 @@ console.log("OK: RGB model 27 combinations, eight presets, invalid values and to
  for(const packs of [[],[firstWaveDraft,firstWaveDraft],[firstWaveDraft,secondWaveDraft,draftPack],[firstWaveDraft,{...secondWaveDraft,entries:[...secondWaveDraft.entries,draftEntry]}],[firstWaveDraft,{...secondWaveDraft,review:"approved"}]])assert.throws(()=>DV.parseDraftPacks(packs,draftLookup));
  assert(DV.draftPreviewPanel().includes("multiple data-draft-file"));
  console.log("OK: two disjoint six-image draft packs, duplicate rejection and per-pack bounds");
+
+// Known visual triage notes are bound to exact draft identity and never promote assets.
+const visualDraftHashes={"appliance-fan":"93c95676ffa4c28d1f0f6bc112251138e07c60fe786812e5fc2dee155b964fb0","appliance-dryer":"d10ff57e8831f6810780fdd3a0412156db8482e6ec1ba59a5c81a4e09c335b6f","appliance-fridge":"aa396f9c72afb39e44de2775d45cb48372489d94925c973f38fa7c8205097d04","appliance-rice-cooker":"9dcc0121ef5bd4943af60e0f2ecc55ed63141b9d73c031a79ee63244f27fc08a","appliance-vacuum":"aac9e53aec5cd36a3aa11bee2ee697d12044f53720b8267a8cda5834be9953ea","appliance-washer":"dfd821efd62dfacc075944aa04c5275d4a74154687d12adb1272428fabc97adf","appliance-led-lamp":"3fddec4f4af9e481bacce1b9316256f97a5bc40b1b55dc9e73f8281bc383aa7c","appliance-kettle":"3c70e7b079faccb331ff1214e1fafef9b1ad3493e879bb0f4e46cb06d9f1cbd8","appliance-ev":"e857d42c52d3acdba7cdbac2edf83bf7419a01b3ee5ebd7ac4d288d6fe4f80a1","appliance-aircon":"a7157d9b84476b7ff153566e123537ec50f7625154c42cfb86ee691f88d3a689","appliance-tv":"d4c955f756575ca8cc51f3c01ca566d76522c42b154ec2787276b27eb610bf3e","appliance-microwave":"ba3dc0f4a699db95e650976310911331d4b7019af59f7e1671df5a4127f99ab2"};
+for(const x of EB.appliances){
+ const a={...draftEntry,id:x.id,sha256:visualDraftHashes[x.id],regions:[]};
+ const note=DV.draftReviewNote(a);assert(note&&note.note&&Object.keys(note.labels).length>=3);
+ assert(Object.keys(note.labels).every(k=>Number(k)>=0&&Number(k)<x.parts.length));
+ assert(DV.draftReviewHTML(a,x).includes("位置候補を設定していない部品"));
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"exterior"},{id:"unknown"}])assert.equal(DV.draftReviewNote({...a,...patch}),null);
+ assert(!DV.validBookAsset(a));
+}
+const reviewEV={...draftEntry,id:"appliance-ev",sha256:visualDraftHashes["appliance-ev"],regions:[{part:3,x:.45,y:.76,zoom:2}]};
+assert(DV.draftRegionLabel(reviewEV,EB.getAppliance(reviewEV.id),3).includes("車輪のみ"));
+assert(DV.draftRegionLabel({...reviewEV,revision:2},EB.getAppliance(reviewEV.id),3).includes("減速機・車輪"));
+assert(DV.draftReviewHTML(reviewEV,EB.getAppliance(reviewEV.id)).includes("インバーター"));
+assert(DV.draftReviewHTML({...reviewEV,sha256:"0".repeat(64)},EB.getAppliance(reviewEV.id)).includes("一致する個別の目視確認メモはありません"));
+console.log("OK: twelve exact-image triage notes, qualified region labels, missing parts, stale metadata rejection");
