@@ -786,8 +786,8 @@ const ElectricityBook=(function bookFactory(){
       "p-2"
     ],
     "source": [
-      "ティファール「電気ケトルの正しい使い方」",
-      "https://www.t-fal.co.jp/kettle/discovery-feature-kettle-how-to-use/"
+      "カインズ「電気ケトルの使用時にスイッチ部や底面から水が出てくるのは故障ですか？」",
+      "https://customer.cainz.com/support/faq/0000000058/0000000116/000017517"
     ],
     "q": [
       "沸騰を検知する部品の主な役割は？",
@@ -988,10 +988,79 @@ const ElectricityBook=(function bookFactory(){
   const [label,desc]=x.flow[i],partIds=applianceFlowParts[id]?.[i]||[],isCycle=["appliance-fridge","appliance-aircon"].includes(id);
   return `<section id="appliance-flow" class="eb-panel ea-flow-panel" aria-labelledby="appliance-flow-title"><h2 id="appliance-flow-title">電気が働く流れ</h2><p>順番に選んで、どの部分が働くのか調べよう。</p><ol class="ea-flow ea-flow-steps">${x.flow.map(([title],j)=>`<li><button class="ea-step" data-action="appliance-flow-step" data-target="${esc(id)}:${j}" aria-pressed="${i===j}"><small>STEP ${j+1}</small><strong>${esc(title)}</strong></button></li>`).join("")}</ol><div class="ea-flow-current" role="status"><p class="tiny">${i+1} / ${x.flow.length}</p><h3>${esc(label)}</h3><p>${esc(desc)}</p><p class="ea-flow-related-label"><strong>関係する部品</strong></p><div class="ea-links">${partIds.map(k=>`<button class="secondary" data-action="appliance-part-open" data-target="${esc(id)}:${k}">${esc(x.parts[k][0])}を調べる ↓</button>`).join("")}</div></div><div class="ea-flow-nav"><button class="secondary" data-action="appliance-flow-step" data-target="${esc(id)}:${i-1}" ${i===0?"disabled":""}>← 前の段階</button><button class="primary" data-action="appliance-flow-step" data-target="${esc(id)}:${i+1<x.flow.length?i+1:0}">${i+1<x.flow.length?"次の段階 →":isCycle?"循環をもう一度 →":"最初から見る →"}</button></div><p class="tiny">${isCycle?"冷媒が循環する機能の順番。実際の配管の位置や接続を示す図ではありません。":"働きの順番を学ぶ簡易モデルです。機種によって動作や構造は異なります。"}</p></section>`;
  }
+
+ // Compare familiar appliances without implying that their designs or parts are interchangeable.
+ const applianceConnections=[
+  [
+    "appliance-fan",
+    "appliance-dryer",
+    "モーターと空気の流れ",
+    "どちらもモーターでファンを回して空気を動かす。",
+    "ドライヤーはさらに発熱体で空気を温める。扇風機は主に送風する。"
+  ],
+  [
+    "appliance-fan",
+    "appliance-vacuum",
+    "ファンの働き",
+    "どちらもファンの回転で空気に力を加える。",
+    "扇風機は風を送る。掃除機は圧力差で空気とごみを吸い込み、集じんする。"
+  ],
+  [
+    "appliance-fridge",
+    "appliance-aircon",
+    "冷媒と熱の移動",
+    "冷媒の循環で低温側から熱を受け取り、高温側へ渡す。",
+    "冷蔵庫は庫内の熱を外へ運ぶ。冷房運転のエアコンは部屋の熱を室外へ運ぶ。"
+  ],
+  [
+    "appliance-dryer",
+    "appliance-kettle",
+    "電気を熱に変える",
+    "発熱体に電気を流し、熱を利用する。",
+    "ドライヤーは空気を温め、ケトルは水を温める。"
+  ],
+  [
+    "appliance-rice-cooker",
+    "appliance-kettle",
+    "水を温める技術",
+    "電気を利用して水を温め、温度情報を運転の調整に使う。",
+    "IH炊飯器は電磁誘導で内釜自体を発熱させ、一般的なケトルは発熱体から水へ熱を伝える。"
+  ],
+  [
+    "appliance-microwave",
+    "appliance-kettle",
+    "加熱の方法",
+    "どちらも電気エネルギーを使って温度を上げる。",
+    "電子レンジは食品が電波のエネルギーを吸収する。ケトルは発熱体から水へ熱を伝える。"
+  ],
+  [
+    "appliance-tv",
+    "appliance-led-lamp",
+    "LEDと光",
+    "どちらもLEDを光源として使う方式がある。",
+    "液晶テレビは光を画素ごとに調節して映像を表示し、LED電球は周囲を照らす。"
+  ],
+  [
+    "appliance-washer",
+    "appliance-ev",
+    "モーターと制御",
+    "モーターの回転を制御して目的の運動を生み出す。",
+    "洗濯機はドラムを回し、EVは車輪を駆動する。EVでは減速時に回生する場合もある。"
+  ]
+];
+ function applianceRelated(id){
+  if(!getAppliance(id))return [];
+  return applianceConnections.filter(row=>row[0]===id||row[1]===id).map(([a,b,title,common,difference])=>({id:a===id?b:a,title,common,difference}));
+ }
+ function applianceRelatedHTML(id){
+  const related=applianceRelated(id);
+  if(!related.length)return "";
+  return `<section class="eb-panel ea-related" aria-label="家電のしくみをくらべる"><h2>ほかの家電とくらべよう</h2><p>同じ理科の原理を使っていても、役割やしくみが違うよ。</p><div class="ea-related-grid">${related.map(r=>`<article class="ea-related-card"><p class="eyebrow">${esc(r.title)}</p><h3>${esc(getAppliance(id).name)} と ${esc(getAppliance(r.id).name)}</h3><dl><dt>共通する働き</dt><dd>${esc(r.common)}</dd><dt>違うところ</dt><dd>${esc(r.difference)}</dd></dl><button class="secondary" data-action="appliance-topic" data-target="${esc(r.id)}">${esc(getAppliance(r.id).name)}のしくみを見る →</button></article>`).join("")}</div></section>`;
+ }
  function applianceDetail(id,lessonLookup,answer=null,flowStep=0){
   const x=getAppliance(id);if(!x)return "";
   const assets=DenkiVisual.bookAssetsFor(id),hasCutaway=assets.some(a=>a.kind==="cutaway");
-  return `<article class="eb-shell ea-shell" data-appliance-id="${esc(id)}"><header class="lesson-head"><p class="eyebrow">EVERYDAY ELECTRICITY / ${esc(x.category)}</p><h1><ruby>${esc(x.name)}<rt>${esc(x.reading)}</rt></ruby></h1><p>${esc(x.summary)}</p><p class="tiny">対象：${esc(x.scope)}</p></header><p class="ea-energy ea-hero-energy">${esc(x.energy)}</p>${DenkiVisual.bookGallery(x)}${hasCutaway?"":'<p class="ea-image-pending">専用の高精細内部構造図は準備中です。現在は下の機能解説を学習できます。</p>'}${applianceFlow(id,flowStep)}<section class="eb-panel"><h2>中の部品と働き</h2><p>内部の働きの説明です。実物は分解しないでね。</p><div class="eb-observation-grid">${x.parts.map(([name,description],i)=>`<details class="eb-observation-card ea-part" data-appliance-part="${i}"><summary><span class="eb-observation-number" aria-hidden="true">${String(i+1).padStart(2,"0")}</span><strong>${esc(name)}</strong><span class="eb-observation-chevron" aria-hidden="true">＋</span></summary><p>${esc(description)}</p></details>`).join("")}</div></section><section class="eb-panel"><h2>なるほどポイント</h2><p>${esc(x.concept)}</p></section><section class="eb-panel" id="appliance-quiz">${applianceQuiz(id,answer)}</section><section class="eb-panel"><h2>理科の実験につなげよう</h2><p>${esc(x.prompt)}</p><div class="ea-links">${x.topics.map(k=>get(k)).filter(Boolean).map(t=>`<button class="secondary" data-action="book-topic" data-target="${esc(t.id)}">${esc(t.name)}の図鑑 →</button>`).join("")}${x.lessons.map(k=>lessonLookup(k)).filter(Boolean).map(l=>`<button class="secondary" data-lesson="${esc(l.id)}">${esc(l.title)} →</button>`).join("")}</div><p class="tiny">関連実験は原理を学ぶ低電圧・仮想モデルです。実際の家電の再現や接続は行いません。</p></section><section class="eb-safety"><h2>安全に学ぶために</h2><p>実物の家電を分解したり、内部に触れたり、家庭用電源で実験したりしないでね。電源を抜いても危険な場合があります。</p></section><details class="eb-panel"><summary>資料・モデルの範囲</summary><p>一般的な方式の機能を説明した独自の教材で、内部配置・形・数は製品によって異なります。画像の科学的照合・実機監修は別工程です。</p><p><a href="${esc(x.source[1])}" target="_blank" rel="noopener noreferrer">${esc(x.source[0])}</a></p><p><a href="https://www.jema-net.or.jp/living/productsafety/usage.html" target="_blank" rel="noopener noreferrer">日本電機工業会「家電製品の正しい使い方」</a></p></details></article>`;
+  return `<article class="eb-shell ea-shell" data-appliance-id="${esc(id)}"><header class="lesson-head"><p class="eyebrow">EVERYDAY ELECTRICITY / ${esc(x.category)}</p><h1><ruby>${esc(x.name)}<rt>${esc(x.reading)}</rt></ruby></h1><p>${esc(x.summary)}</p><p class="tiny">対象：${esc(x.scope)}</p></header><p class="ea-energy ea-hero-energy">${esc(x.energy)}</p>${DenkiVisual.bookGallery(x)}${hasCutaway?"":'<p class="ea-image-pending">専用の高精細内部構造図は準備中です。現在は下の機能解説を学習できます。</p>'}${applianceFlow(id,flowStep)}<section class="eb-panel"><h2>中の部品と働き</h2><p>内部の働きの説明です。実物は分解しないでね。</p><div class="eb-observation-grid">${x.parts.map(([name,description],i)=>`<details class="eb-observation-card ea-part" data-appliance-part="${i}"><summary><span class="eb-observation-number" aria-hidden="true">${String(i+1).padStart(2,"0")}</span><strong>${esc(name)}</strong><span class="eb-observation-chevron" aria-hidden="true">＋</span></summary><p>${esc(description)}</p></details>`).join("")}</div></section><section class="eb-panel"><h2>なるほどポイント</h2><p>${esc(x.concept)}</p></section>${applianceRelatedHTML(id)}<section class="eb-panel" id="appliance-quiz">${applianceQuiz(id,answer)}</section><section class="eb-panel"><h2>理科の実験につなげよう</h2><p>${esc(x.prompt)}</p><div class="ea-links">${x.topics.map(k=>get(k)).filter(Boolean).map(t=>`<button class="secondary" data-action="book-topic" data-target="${esc(t.id)}">${esc(t.name)}の図鑑 →</button>`).join("")}${x.lessons.map(k=>lessonLookup(k)).filter(Boolean).map(l=>`<button class="secondary" data-lesson="${esc(l.id)}">${esc(l.title)} →</button>`).join("")}</div><p class="tiny">関連実験は原理を学ぶ低電圧・仮想モデルです。実際の家電の再現や接続は行いません。</p></section><section class="eb-safety"><h2>安全に学ぶために</h2><p>実物の家電を分解したり、内部に触れたり、家庭用電源で実験したりしないでね。電源を抜いても危険な場合があります。</p></section><details class="eb-panel"><summary>資料・モデルの範囲</summary><p>一般的な方式の機能を説明した独自の教材で、内部配置・形・数は製品によって異なります。画像の科学的照合・実機監修は別工程です。</p><p><a href="${esc(x.source[1])}" target="_blank" rel="noopener noreferrer">${esc(x.source[0])}</a></p><p><a href="https://www.jema-net.or.jp/living/productsafety/usage.html" target="_blank" rel="noopener noreferrer">日本電機工業会「家電製品の正しい使い方」</a></p></details></article>`;
  }
  function list(grade,category,progress,iconArt){
   const g=validGrade(grade),c=validCategory(category),p=normalize(progress),selected=select(g,c);
@@ -1024,6 +1093,6 @@ const ElectricityBook=(function bookFactory(){
   const x=get(id);if(!x)return "";const p=normalize(progress),related=x.lessons.map(k=>lessonLookup(k)).filter(Boolean);
   return `<article class="eb-shell eb-detail"><header class="lesson-head"><p class="eyebrow">${esc(categories[x.category])}</p><h1><ruby>${esc(x.name)}<rt>${esc(x.reading)}</rt></ruby></h1><p id="book-topic-status">${status(id,p)}</p></header><div class="eb-feature"><div class="eb-feature-visual">${DenkiVisual.bookArt(x)}<p class="tiny">${DenkiVisual.bookCaption(x)}</p></div><div><p class="eyebrow">どんなはたらき？</p><h2>${esc(x.summary)}</h2>${x.icon&&iconArt?`<div class="eb-part-icon">${iconArt(x.icon)}<span>回路実験の部品アイコン</span></div>`:""}<p>しくみを読んで、次の実験で何が起こるか予想してみよう。</p></div></div>${DenkiVisual.bookGallery(x)}${observationHTML(x)}<section class="eb-panel"><h2>まちがえやすいポイント</h2><p>${esc(x.misconception)}</p></section><section class="eb-safety"><h2>安全に学ぶために</h2><p>${esc(x.safety)}</p><p>家庭用電源や危険な配線を実物で試さないこと。</p></section><section class="eb-panel" id="book-quiz">${quiz(id,answer,saveFailed)}</section><section class="eb-panel eb-experiments"><h2>実験でたしかめよう</h2><p>${esc(x.prompt)}</p><div class="eb-related">${x.compare?`<button class="primary" data-action="compare-open" data-target="${x.compare}">2つの回路をくらべる →</button>`:""}${related.map(l=>`<button class="secondary" data-lesson="${esc(l.id)}">${esc(l.title)} →</button>`).join("")}</div></section><details class="eb-panel"><summary>出典・教材の位置付け</summary><p>解説は独自に編集した学習用文章。学年は関連する学習の目安で、個別器具の構造を学習指導要領が指定しているという意味ではない。独自の発展内容を含む。</p><ul>${x.refs.map(k=>sources[k]).filter(Boolean).map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>（${esc(s.kind)}）</li>`).join("")}</ul><p class="tiny">参照確認：2026-12-09。詳細構造図と実機・専門家レビューは今後の確認対象。</p></details></article>`;
  }
- return {items,categories,grades,sources,get,select,normalize,record,validGrade,validCategory,entry,list,detail,quiz,status,observationTags,observationHTML,appliances,getAppliance,applianceEntry,applianceList,applianceDetail,applianceQuiz,applianceFlow,applianceFlowIndex,applianceFlowParts};
+ return {items,categories,grades,sources,get,select,normalize,record,validGrade,validCategory,entry,list,detail,quiz,status,observationTags,observationHTML,appliances,getAppliance,applianceEntry,applianceList,applianceDetail,applianceQuiz,applianceFlow,applianceFlowIndex,applianceFlowParts,applianceConnections,applianceRelated,applianceRelatedHTML};
 })();
 if(typeof module!=="undefined")module.exports=ElectricityBook;
