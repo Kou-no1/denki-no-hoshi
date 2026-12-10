@@ -358,6 +358,38 @@ async function main(){
   }
   console.log("OK: single and double draft pack import, twelve products, WebP verification, zoom, duplicate/hash rejection, clear and no persistent writes at 390/1280px");
 
+
+  // Apparatus-specific local image import, independent of the appliance review pane.
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await waitVisible(page,".eb-grid");
+   const panel=page.locator('[data-draft-preview="apparatus"]'),input=panel.locator("[data-draft-file]");
+   await panel.locator(":scope > summary").click();
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const pack=await page.evaluate(async()=>{
+    const c=document.createElement("canvas");c.width=1536;c.height=1024;const g=c.getContext("2d");g.fillStyle="#ddd4c9";g.fillRect(0,0,c.width,c.height);g.fillStyle="#395575";g.fillRect(400,300,650,300);
+    const webp=c.toDataURL("image/webp",.9).split(",")[1],bytes=Uint8Array.from(atob(webp),v=>v.charCodeAt(0));
+    const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
+    const row={review:"draft",kind:"exterior",creator:"GPT Images",revision:1,width:c.width,height:c.height,bytes:bytes.length,sha256,webp,regions:[{part:0,x:.5,y:.5,zoom:2}]};
+    return {schemaVersion:1,kind:"denki-local-apparatus-preview",review:"draft",entries:[{...row,id:"bulb"},{...row,id:"battery"}]};
+   });
+   const load=async raw=>input.setInputFiles({name:"apparatus-preview.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(raw))});
+   await load(pack);await page.waitForFunction(()=>document.querySelector('[data-draft-preview="apparatus"] [data-draft-status]').textContent.includes("2項目"));
+   await panel.locator('[data-draft-topic="battery"]').click();await panel.locator(".eb-viewer-controls").waitFor({state:"visible"});
+   assert((await panel.locator(".ea-draft-view h3").textContent()).includes("乾電池"));
+   assert((await panel.locator("figcaption").textContent()).includes("外観"));
+   await panel.locator("[data-book-focus-x]").click();assert.equal(await panel.locator(".eb-image-viewport").getAttribute("data-zoom"),"2");
+   await noOverflow(page,"apparatus preview "+width);
+   await load({...pack,kind:"denki-local-draft-preview"});await page.waitForFunction(()=>document.querySelector('[data-draft-preview="apparatus"] [data-draft-status]').textContent.includes("形式が違います"));
+   assert.equal(await panel.locator("[data-draft-topic]").count(),2);
+   await load({...pack,entries:[{...pack.entries[0],sha256:"0".repeat(64)}]});await page.waitForFunction(()=>document.querySelector('[data-draft-preview="apparatus"] [data-draft-status]').textContent.includes("ハッシュ"));
+   assert.equal(await panel.locator("[data-draft-topic]").count(),2);
+   await panel.locator("[data-draft-clear]").click();assert.equal(await panel.locator("[data-draft-topic]").count(),0);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await click(page,"book-topic","bulb");await waitVisible(page,"#book-quiz");
+   assert.equal(await page.locator('img[src^="data:image/webp"]').count(),0);
+  }
+  console.log("OK: apparatus exterior preview, zoom, schema/hash rejection, clear and unchanged storage");
+
   // Real viewer interactions with a synthetic canvas fixture, not a published science image.
   for(const width of [390,1280]){
    await page.setViewportSize({width,height:900});await openHome();
