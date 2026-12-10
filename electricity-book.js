@@ -1038,9 +1038,19 @@ const ElectricityBook=(function bookFactory(){
   rgb:{icon:"RGB",constant:"R=255・B=0",changed:"Gの表示値",context:"同じ表示モデル",reason:"光の加法混色。絵の具を混ぜる場合とは異なる。"},
   home:{icon:"家",constant:"他の5家電は同じ",changed:"テレビの使用時間",context:"テレビ100 W・30日",metric:0,reason:"テレビの電力量だけが変わり、他の5家電分は変わらない。"}
  };
+
+ function worksheetSettingPicture(id,label){
+  // The drawing shows settings, never the predicted output or a physical wiring diagram.
+  if(id==="kettle")return '<div class="ws-pic ws-vessel" aria-hidden="true"><i></i><b>500 mL</b></div>';
+  if(id==="lamp")return `<div class="ws-pic ws-lamp ws-lamp-${label.toLowerCase()}" aria-hidden="true"><i></i><b></b></div>`;
+  if(id==="ev")return '<div class="ws-pic ws-car" aria-hidden="true"><i></i><b></b><em></em></div>';
+  if(id==="heat-pump")return '<div class="ws-pic ws-heat" aria-hidden="true"><span>室内</span><b>？</b><span>室外</span></div>';
+  if(id==="rgb")return `<div class="ws-pic ws-rgb" aria-label="入力値"><span>R<br>255</span><span>G<br>${label==="A"?0:255}</span><span>B<br>0</span></div>`;
+  return `<div class="ws-pic ws-time" aria-label="テレビの使用時間"><i><b style="width:${label==="A"?100:50}%"></b></i><small>${label==="A"?120:60}分</small></div>`;
+ }
  function worksheetInputVisual(s){
   const v=sheetVisualSpecs[s.id];if(!v)return "";
-  return `<figure class="ea-sheet-visual ea-sheet-input" data-sheet-visual="inputs"><figcaption>図1　条件AとBを見くらべる（設定だけ）</figcaption><div class="ea-sheet-ab">${[["A",s.a],["B",s.b]].map(([label,condition])=>`<div class="ea-sheet-case"><strong class="ea-sheet-case-label">${label}</strong><div class="ea-sheet-symbol" aria-hidden="true">${esc(v.icon)}</div><div><small>${esc(v.constant)}</small><strong>${esc(v.changed)}：${esc(condition)}</strong></div></div>`).join("")}</div><p class="ea-sheet-visual-note">共通：${esc(v.context)} ／ 結果は実験してから記録する。</p></figure>`;
+  return `<figure class="ea-sheet-visual ea-sheet-input" data-sheet-visual="inputs"><figcaption>図1　条件AとBを見くらべる（設定だけ）</figcaption><div class="ea-sheet-ab">${[["A",s.a],["B",s.b]].map(([label,condition])=>`<div class="ea-sheet-case"><strong class="ea-sheet-case-label">${label}</strong>${worksheetSettingPicture(s.id,label)}<div><small>${esc(v.constant)}</small><strong>${esc(v.changed)}：${esc(condition)}</strong></div></div>`).join("")}</div><p class="ea-sheet-visual-note">共通：${esc(v.context)} ／ 結果は実験してから記録する。</p></figure>`;
  }
  function worksheetAnswerVisual(s){
   const v=sheetVisualSpecs[s.id];if(!v)return "";
