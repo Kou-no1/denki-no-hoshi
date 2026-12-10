@@ -39,9 +39,143 @@ const DenkiVisual=(function visualFactory(){
  function bookViewer(a,item){
   return validBookAsset(a)?renderBookViewer(a,item,bookImage(a),false):"";
  }
+
+ // Visual triage notes are bound to exact draft bytes, not scientific approvals.
+ const draftReviewNotes={
+  "appliance-fan": {
+    "sha256": "93c95676ffa4c28d1f0f6bc112251138e07c60fe786812e5fc2dee155b964fb0",
+    "labels": {
+      "0": "モーター外形・巻線",
+      "1": "回転軸",
+      "2": "羽根",
+      "3": "前面ガード",
+      "4": "操作ボタン（内部制御部は未特定）"
+    },
+    "note": "ガード上端が画面外。巻線・回転子・ギアの正確な形状は未確認。操作ボタンは内部の制御回路とは区別する。"
+  },
+  "appliance-dryer": {
+    "sha256": "d10ff57e8831f6810780fdd3a0412156db8482e6ec1ba59a5c81a4e09c335b6f",
+    "labels": {
+      "0": "吸込口",
+      "1": "モーター・ファン付近",
+      "2": "発熱体の表現",
+      "4": "吹出口"
+    },
+    "note": "温度保護部は特定しない。発熱線が赤く見えることだけで材質や実際の運転温度は判断できない。"
+  },
+  "appliance-vacuum": {
+    "sha256": "aac9e53aec5cd36a3aa11bee2ee697d12044f53720b8267a8cda5834be9953ea",
+    "labels": {
+      "1": "本体側のホース",
+      "2": "紙パック",
+      "3": "モーター・ファン付近",
+      "4": "排気側フィルターの表現"
+    },
+    "note": "床側の吸込口は写っていない。ファンの正確な構造・空気経路の連続性は未確認。"
+  },
+  "appliance-fridge": {
+    "sha256": "aa396f9c72afb39e44de2775d45cb48372489d94925c973f38fa7c8205097d04",
+    "labels": {
+      "0": "圧縮機の外形",
+      "1": "放熱器を表した領域",
+      "3": "冷却器を表した領域",
+      "4": "断熱材のみ（温度制御部は未特定）"
+    },
+    "note": "減圧部と配管の連続性は確認できない。熱交換器の具体的な配置は実機の配管図ではなく機能例として扱う。"
+  },
+  "appliance-rice-cooker": {
+    "sha256": "9dcc0121ef5bd4943af60e0f2ecc55ed63141b9d73c031a79ee63244f27fc08a",
+    "labels": {
+      "0": "内釜と米の領域",
+      "1": "IHコイルを表した領域",
+      "4": "ふたの内側"
+    },
+    "note": "IHコイルの銅色を赤熱と混同しない。内釜自体が発熱する。温度センサー・制御部、ふた構造の方式は未特定。"
+  },
+  "appliance-washer": {
+    "sha256": "dfd821efd62dfacc075944aa04c5275d4a74154687d12adb1272428fabc97adf",
+    "labels": {
+      "0": "回転ドラム",
+      "1": "駆動部の外形",
+      "3": "排水部の外形"
+    },
+    "note": "回転ドラムと外槽を区別する。駆動形式、ポンプ・給水部・制御安全部の詳細は未確認。"
+  },
+  "appliance-led-lamp": {
+    "sha256": "3fddec4f4af9e481bacce1b9316256f97a5bc40b1b55dc9e73f8281bc383aa7c",
+    "labels": {
+      "0": "電源部の外形",
+      "3": "拡散カバー",
+      "4": "放熱部"
+    },
+    "note": "中央の青色発光部と黄色のパッケージは実機のチップ・蛍光体の厳密な構造と同一視しない。チップ・蛍光体の位置を特定しない。"
+  },
+  "appliance-kettle": {
+    "sha256": "3c70e7b079faccb331ff1214e1fafef9b1ad3493e879bb0f4e46cb06d9f1cbd8",
+    "labels": {
+      "0": "底部発熱体の表現",
+      "1": "容器・底面",
+      "4": "取っ手付近"
+    },
+    "note": "蒸気経路や沸騰検知部・保護部の位置は未特定。実際の加熱中の断面ではない。"
+  },
+  "appliance-ev": {
+    "sha256": "e857d42c52d3acdba7cdbac2edf83bf7419a01b3ee5ebd7ac4d288d6fe4f80a1",
+    "labels": {
+      "0": "床下電池パックの外形",
+      "2": "駆動ユニットの外形（モーター内部は未特定）",
+      "3": "車輪のみ（減速機は未特定）"
+    },
+    "note": "銀色モジュールの役割・インバーター・充電器、駆動ユニット内部の構造は未特定。高電圧部の分解・整備図ではない。"
+  },
+  "appliance-aircon": {
+    "sha256": "a7157d9b84476b7ff153566e123537ec50f7625154c42cfb86ee691f88d3a689",
+    "labels": {
+      "0": "室内熱交換器の表現",
+      "1": "圧縮機の外形",
+      "2": "室外熱交換器の表現",
+      "4": "室内送風ファンのみ（制御部は未特定）"
+    },
+    "note": "冷暖房で吸熱と放熱の役割は入れ替わる。減圧部、制御部、実際の冷媒配管は未確認。"
+  },
+  "appliance-tv": {
+    "sha256": "d4c955f756575ca8cc51f3c01ca566d76522c42b154ec2787276b27eb610bf3e",
+    "labels": {
+      "0": "LEDバックライトの表現",
+      "3": "RGBフィルターを表した領域",
+      "4": "電子基板（具体的な役割は未特定）"
+    },
+    "note": "層間隔と画素の大きさは誇張した分解展示。偏光板・液晶層の正確な順序と基板の具体的な機能は確定しない。"
+  },
+  "appliance-microwave": {
+    "sha256": "ba3dc0f4a699db95e650976310911331d4b7019af59f7e1671df5a4127f99ab2",
+    "labels": {
+      "1": "加熱室",
+      "2": "回転皿",
+      "3": "扉のメッシュを表した領域"
+    },
+    "note": "カバー内の電波発生部・電源・制御部・安全装置は特定しない。メッシュの外観だけで遮蔽性能を判断できない。"
+  }
+};
+ function draftReviewNote(asset){
+  if(!asset||asset.review!=="draft"||asset.kind!=="cutaway"||asset.revision!==1||!Object.prototype.hasOwnProperty.call(draftReviewNotes,asset.id))return null;
+  const note=draftReviewNotes[asset.id];
+  return note.sha256===asset.sha256?note:null;
+ }
+ function draftRegionLabel(asset,item,part){
+  const original=item?.parts?.[part]?.[0]||"部位";
+  const review=draftReviewNote(asset);
+  return (review?.labels?.[part]||original)+"（候補）";
+ }
+ function draftReviewHTML(asset,item){
+  const review=draftReviewNote(asset);
+  const located=new Set((asset.regions||[]).map(r=>r.part));
+  const missing=item.parts.filter((_,i)=>!located.has(i)).map(p=>p[0]);
+  return `<section class="ea-draft-review-note" data-draft-review-note><h4>画像の目視確認メモ（承認前）</h4><p>${review?esc(review.note):"この画像の版・ハッシュに一致する個別の目視確認メモはありません。候補の位置・名称は未確認です。"}</p><p><strong>位置候補を設定していない部品：</strong> ${missing.length?esc(missing.join("、")):"なし（全候補とも未承認）"}</p><p class="tiny">位置候補は確認用です。部品の科学的な機能は下の解説と区別し、専門確認が済むまで正式画像には登録しません。</p></section>`;
+ }
  function renderBookViewer(a,item,imageHTML,draft=false){
   const regions=(a.regions||[]).filter(r=>Array.isArray(item?.parts?.[r.part])&&typeof item.parts[r.part][0]==="string");
-  return `<div class="eb-image-viewer" data-book-viewer><div class="eb-image-viewport" tabindex="0" role="region" aria-label="画像の観察範囲。拡大後はスクロールして移動できます" data-zoom="1" style="--book-view-ratio:${a.width}/${a.height}">${imageHTML}</div><div class="eb-viewer-controls"><div class="eb-zoom-options" role="group" aria-label="画像の拡大率">${bookZoomLevels.map(z=>`<button type="button" class="secondary" data-book-zoom="${z}" aria-pressed="${z===1}">${z===1?"全体":z===1.5?"1.5倍":z+"倍"}</button>`).join("")}</div><p class="eb-zoom-status" role="status">全体表示</p><div class="eb-pan-options" role="group" aria-label="画像の観察位置">${[["left","← 左"],["up","↑ 上"],["down","↓ 下"],["right","右 →"]].map(([k,label])=>`<button type="button" class="secondary" data-book-pan="${k}" disabled>${label}</button>`).join("")}</div>${regions.length?`<p><strong>${draft?"部位の位置候補（未確認）":"部分を選んで拡大"}</strong></p><div class="eb-focus-options">${regions.map(r=>`<button type="button" class="secondary" data-book-focus-x="${r.x}" data-book-focus-y="${r.y}" data-book-focus-zoom="${r.zoom}">${esc(item.parts[r.part][0])}</button>`).join("")}</div>`:""}<p class="tiny">拡大して移動し、細部を観察しよう。全体を選ぶと元に戻ります。拡大は表示倍率で、原本の解像度は変わりません。</p></div></div>`;
+  return `<div class="eb-image-viewer" data-book-viewer><div class="eb-image-viewport" tabindex="0" role="region" aria-label="画像の観察範囲。拡大後はスクロールして移動できます" data-zoom="1" style="--book-view-ratio:${a.width}/${a.height}">${imageHTML}</div><div class="eb-viewer-controls"><div class="eb-zoom-options" role="group" aria-label="画像の拡大率">${bookZoomLevels.map(z=>`<button type="button" class="secondary" data-book-zoom="${z}" aria-pressed="${z===1}">${z===1?"全体":z===1.5?"1.5倍":z+"倍"}</button>`).join("")}</div><p class="eb-zoom-status" role="status">全体表示</p><div class="eb-pan-options" role="group" aria-label="画像の観察位置">${[["left","← 左"],["up","↑ 上"],["down","↓ 下"],["right","右 →"]].map(([k,label])=>`<button type="button" class="secondary" data-book-pan="${k}" disabled>${label}</button>`).join("")}</div>${regions.length?`<p><strong>${draft?"部位の位置候補（未確認）":"部分を選んで拡大"}</strong></p><div class="eb-focus-options">${regions.map(r=>`<button type="button" class="secondary" data-book-focus-x="${r.x}" data-book-focus-y="${r.y}" data-book-focus-zoom="${r.zoom}">${esc(draft?draftRegionLabel(a,item,r.part):item.parts[r.part][0])}</button>`).join("")}</div>`:""}<p class="tiny">拡大して移動し、細部を観察しよう。全体を選ぶと元に戻ります。拡大は表示倍率で、原本の解像度は変わりません。</p></div></div>`;
  }
  function hydrateBookViewers(root){
   for(const viewer of root.querySelectorAll("[data-book-viewer]")){
@@ -168,7 +302,7 @@ const DenkiVisual=(function visualFactory(){
    function show(id){
     const a=rows.find(x=>x.id===id),item=lookup(id);if(!a||!item)return;
     selected=id;
-    content.innerHTML=`<div class="ea-draft-switch" role="group" aria-label="試作画像の製品選択">${rows.map(x=>`<button type="button" class="secondary" data-draft-topic="${esc(x.id)}" aria-pressed="${x.id===selected}">${esc(lookup(x.id).name)}</button>`).join("")}</div><section class="ea-draft-view"><h3>${esc(item.name)} <small>試作・未確認</small></h3><p>${esc(item.summary)}</p><figure class="eb-image-figure">${renderBookViewer(a,item,renderBookImage(a,"data:image/webp;base64,"+a.webp),true)}<figcaption>実寸 ${a.width} × ${a.height}px ・ 画像の版 r${a.revision} ・ 部位候補 ${a.regions.length}/${item.parts.length}</figcaption></figure><details><summary>部品の機能解説（画像位置とは別）</summary><dl>${item.parts.map(([name,desc])=>`<dt><strong>${esc(name)}</strong></dt><dd>${esc(desc)}</dd>`).join("")}</dl></details></section>`;
+    content.innerHTML=`<div class="ea-draft-switch" role="group" aria-label="試作画像の製品選択">${rows.map(x=>`<button type="button" class="secondary" data-draft-topic="${esc(x.id)}" aria-pressed="${x.id===selected}">${esc(lookup(x.id).name)}</button>`).join("")}</div><section class="ea-draft-view"><h3>${esc(item.name)} <small>試作・未確認</small></h3><p>${esc(item.summary)}</p><figure class="eb-image-figure">${renderBookViewer(a,item,renderBookImage(a,"data:image/webp;base64,"+a.webp),true)}<figcaption>実寸 ${a.width} × ${a.height}px ・ 画像の版 r${a.revision} ・ 部位候補 ${a.regions.length}/${item.parts.length}</figcaption></figure>${draftReviewHTML(a,item)}<details><summary>部品の機能解説（画像位置とは別）</summary><dl>${item.parts.map(([name,desc])=>`<dt><strong>${esc(name)}</strong></dt><dd>${esc(desc)}</dd>`).join("")}</dl></details></section>`;
     hydrateDedicated(content);hydrateBookViewers(content);
    }
    input.addEventListener("change",async()=>{
@@ -325,6 +459,6 @@ const DenkiVisual=(function visualFactory(){
  if(!content&&!art)return `<div class="dv-lab-caption"><strong>${esc(captions[id]||"条件を変えて調べる")}</strong><p>次のグラフの変化に注目しよう。</p></div>`;
  return `<section class="dv-lab-panel"><h3>${esc(captions[id]||"条件を変えて調べる")}</h3><div class="dv-lab-media ${art&&content?"has-photo":""}">${art?`<div class="dv-lab-photo">${photo(art,courseNames[art]||"実験器具")}<p class="tiny">器具の外観イメージ・配線図ではありません</p></div>`:""}${content?`<div class="dv-lab-model">${content}<p class="tiny">画面内のモデル・模式図</p></div>`:""}</div></section>`;
 }
- return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,validBookRegions,bookZoomLevels,normalizeBookZoom,bookAssetsFor,bookImage,bookViewer,bookCardArt,bookGallery,hydrateDedicated,hydrateBookViewers,draftPreviewPanel,parseDraftPack,parseDraftPacks,verifyDraftPack,verifyDraftPacks,hydrateDraftPreview,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
+ return {courseIds,courseNames,crops,source,photo,hydrate,featureArt,bookArt,bookCaption,taskArt,demos,model,demo,labVisual,reviewedBookAssets,validBookAsset,validBookRegions,bookZoomLevels,normalizeBookZoom,bookAssetsFor,bookImage,bookViewer,bookCardArt,bookGallery,hydrateDedicated,hydrateBookViewers,draftPreviewPanel,draftReviewNote,draftRegionLabel,draftReviewHTML,parseDraftPack,parseDraftPacks,verifyDraftPack,verifyDraftPacks,hydrateDraftPreview,inquiries,inquiryChoices,inquiryState,inquiryResult,inquiryStep,inquiryHTML};
 })();
 if(typeof module!=="undefined")module.exports=DenkiVisual;
