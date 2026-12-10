@@ -957,7 +957,7 @@ function backupCancel(){
     case "home-energy-open":homeEnergyPage();break;
     case "worksheet-list":worksheetListPage();break;
     case "worksheet-open":worksheetOpen(target);break;
-    case "worksheet-lab":{const l=lessons.find(x=>x.id===target&&x.kind==="lab");if(l&&ElectricityBook.worksheetLessonLink(target))begin(l,false);break}
+    case "worksheet-lab":{const l=lessons.find(x=>x.id===target&&["lab","board"].includes(x.kind));if(l&&ElectricityBook.worksheetLessonLink(target))begin(l,false);break}
     case "worksheet-key":worksheetKey();break;
     case "worksheet-key-print":worksheetPrintKey();break;
     case "home-energy-time":case "home-energy-rate":case "home-energy-reset":homeEnergyAction(name,target);break;

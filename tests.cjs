@@ -783,11 +783,31 @@ console.log("OK: home electricity 12288 model schedules, zero load, tariff indep
   const widths=Array.from(EB.worksheetAnswerVisual(s).matchAll(/width:([0-9.]+)%/g),m=>Number(m[1]));
   assert.equal(widths.length,2);assert(Math.abs(widths[0]-Number(expected[0])/Number(expected[1])*100)<1e-8);assert.equal(widths[1],100);
  }
+ const extraBoardSheetTests=[["board-material","3-4"],["board-motor","4-4"],["board-poles","5-3"]];
+ for(const [id,lesson] of extraBoardSheetTests){
+  const s=EB.worksheetData(id),student=EB.worksheetPage(id),teacher=EB.worksheetPage(id,true);
+  assert(s.board&&s.lesson===lesson);assert.equal(s.rows.length,2);
+  assert.equal((student.match(/class="ea-lab-setting"/g)||[]).length,2);
+  assert(!student.includes('data-sheet-visual="outputs"'));assert(!student.includes(s.answer));
+  const models=[0,1].map(i=>EB.worksheetBoardModel(id,i));
+  assert(models.every(m=>!m.warning));assert(models[0].current>.05);
+  assert(id==="board-material"?Math.abs(models[1].current)<.003:models[1].current<-.05);
+  assert.deepEqual(Array.from(s.rows[0].slice(1)),id==="board-material"?["光る","光らない"]:id==="board-motor"?["時計回り","反時計回り"]:["N極","S極"]);
+  assert(teacher.includes('data-action="worksheet-lab" data-target="'+lesson+'"'));
+  assert(EB.worksheetLessonLink(lesson).includes('data-target="'+id+'"'));
+ }
+ const energySheet=EB.worksheetData("lab-energy");
+ assert.deepEqual(Array.from(energySheet.rows[0].slice(1)),["20","120"]);
+ assert.equal(EB.worksheetBoardModel("missing",0),null);
+ assert.equal(EB.worksheetBoardModel("board-motor",2),null);
+ assert(EB.worksheetLessonLink("6-4").includes('data-target="lab-energy"'));
  const sheetStorageBefore=JSON.stringify([...stored.entries()]);
  A.action("worksheet-list");assert(fake.innerHTML.includes("ea-sheet-list"));
  A.action("worksheet-open","kettle");assert(fake.innerHTML.includes('id="ea-worksheet"'));
  for(const id of circuitSheetIDs){A.action("worksheet-open","circuit-"+id);assert(fake.innerHTML.includes('data-sheet-kind="circuit"'));A.action("compare-open",id);assert(fake.innerHTML.includes('data-target="circuit-'+id+'"'));}
  for(const [id,lesson] of elementarySheetTests){A.action("worksheet-open",id);A.action("worksheet-lab",lesson);assert(fake.innerHTML.includes('id="lab-result"'));assert(fake.innerHTML.includes('data-target="'+id+'"'));}
+ for(const [id,lesson] of extraBoardSheetTests){A.action("worksheet-open",id);A.action("worksheet-lab",lesson);assert(fake.innerHTML.includes('id="circuit"'));assert(fake.innerHTML.includes('data-target="'+id+'"'));}
+ A.action("worksheet-open","lab-energy");A.action("worksheet-lab","6-4");assert(fake.innerHTML.includes('id="lab-result"'));
  A.action("worksheet-open","invalid");assert(fake.innerHTML.includes("ea-sheet-list"));
  assert.equal(JSON.stringify([...stored.entries()]),sheetStorageBefore);
  console.log("OK: six printable worksheets, learner blanks, teacher keys, model results and navigation isolation");
