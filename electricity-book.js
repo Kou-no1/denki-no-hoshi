@@ -954,9 +954,59 @@ const ElectricityBook=(function bookFactory(){
 ];
  const applianceById=new Map(appliances.map(x=>[x.id,x]));
  const getAppliance=id=>applianceById.get(id)||null;
+
+ // Hypothetical daily schedules; this is a subtotal of six selected loads, never a household bill.
+ const homeLoads=[
+  {id:"appliance-aircon",name:"エアコン",watts:600,options:[0,120,240,480],base:240,note:"運転中の平均電力を600 Wと仮定。実際は変動する。"},
+  {id:"appliance-tv",name:"液晶テレビ",watts:100,options:[0,60,120,240],base:120,note:"視聴中の一定電力を仮定。"},
+  {id:"appliance-fan",name:"扇風機",watts:40,options:[0,120,240,480],base:240,note:"一定の風量で運転する例。"},
+  {id:"appliance-kettle",name:"電気ケトル",watts:1200,options:[0,5,10,20],base:10,note:"1日の合計加熱時間を仮定。"},
+  {id:"appliance-dryer",name:"ドライヤー",watts:1200,options:[0,5,10,20],base:10,note:"1日の合計温風運転時間を仮定。"},
+  {id:"appliance-led-lamp",name:"LED電球3個",watts:21.9,options:[0,120,240,480],base:240,note:"7.3 Wの電球3個を同じ時間だけ点灯。"}
+ ];
+ const homeRates=[20,31,40];
+ function homeEnergyDefault(){
+  return {rate:31,minutes:Object.fromEntries(homeLoads.map(x=>[x.id,x.base]))};
+ }
+ function homeEnergy(state=homeEnergyDefault()){
+  if(!state||typeof state!=="object"||!homeRates.includes(state.rate)||!state.minutes||typeof state.minutes!=="object"||Array.isArray(state.minutes))return null;
+  const keys=Object.keys(state.minutes);
+  if(keys.length!==homeLoads.length||!homeLoads.every(x=>Object.prototype.hasOwnProperty.call(state.minutes,x.id)&&x.options.includes(state.minutes[x.id])))return null;
+  // Calculate in integer units of 0.1 watt-minute, then convert once for exact subtotal consistency.
+  const rows=homeLoads.map(x=>{
+   const minutes=state.minutes[x.id],units=Math.round(x.watts*10)*minutes,baseUnits=Math.round(x.watts*10)*x.base;
+   return {...x,minutes,units,baseUnits,dayKwh:units/600000,monthKwh:units/20000,monthCost:units/20000*state.rate};
+  });
+  const total=rows.reduce((s,x)=>s+x.units,0),baseline=rows.reduce((s,x)=>s+x.baseUnits,0),delta=total-baseline;
+  return {rate:state.rate,rows,dayKwh:total/600000,monthKwh:total/20000,monthCost:total/20000*state.rate,baseMonthKwh:baseline/20000,deltaMonthKwh:delta/20000,deltaMonthCost:delta/20000*state.rate,maxMonthKwh:Math.max(...rows.map(x=>x.monthKwh))};
+ }
+ function homeEnergyChoose(state,action,target){
+  if(!homeEnergy(state))return null;
+  if(action==="home-energy-reset")return homeEnergyDefault();
+  if(action==="home-energy-rate"){
+   if(!["20","31","40"].includes(String(target)))return null;
+   return {rate:Number(target),minutes:{...state.minutes}};
+  }
+  if(action==="home-energy-time"){
+   const [id,raw,extra]=String(target??"").split(":"),load=homeLoads.find(x=>x.id===id);
+   if(!load||extra!==undefined||!load.options.map(String).includes(raw))return null;
+   return {rate:state.rate,minutes:{...state.minutes,[id]:Number(raw)}};
+  }
+  return null;
+ }
+ function homeEnergyEntry(){
+  return '<button class="ea-entry ea-home-entry" data-action="home-energy-open"><span><small>暮らしの電気 / 6つの家電モデル</small><strong>おうちの電気実験室</strong><span>使う時間を変えて、電力量と電気代をくらべよう。</span></span><span aria-hidden="true">→</span></button>';
+ }
+ function homeTime(m){return m===0?"使わない":m%60===0?m/60+"時間":m+"分"}
+ function homeEnergyLab(state=homeEnergyDefault()){
+  const x=homeEnergy(state)||homeEnergy(),fmt=n=>n.toFixed(3),money=n=>Math.round(n).toLocaleString("ja-JP"),delta=x.deltaMonthKwh;
+  const deltaLabel=delta===0?"基準と同じ":delta<0?"基準より少ない":"基準より多い";
+  const signed=n=>n===0?"0.000":(n>0?"+":"−")+fmt(Math.abs(n));
+  return `<article id="ea-home-energy" class="eb-shell ea-shell ea-energy-lab ea-home-energy"><header class="lesson-head"><p class="eyebrow">HOME ENERGY LAB</p><h1>おうちの電気実験室</h1><p>6つの家電の1日の使用時間を選んで、30日分の電力量を比べよう。最初に表示される使い方を基準にするよ。</p><p class="tiny">すべて仮想の電力・使用時間です。冷蔵庫など、ここにない機器も使うため、家庭全体の実測値や請求額ではありません。</p></header><section class="eb-panel"><h2>使う時間を決めよう</h2><div class="ea-home-loads">${x.rows.map(row=>`<section class="ea-home-load" data-home-load="${esc(row.id)}"><h3>${esc(row.name)}</h3><p><strong>${row.watts} W</strong>（モデル）・基準：${homeTime(row.base)}/日</p><div class="ea-home-time" role="group" aria-label="${esc(row.name)}の1日の使用時間">${row.options.map(m=>`<button class="secondary" type="button" data-action="home-energy-time" data-target="${row.id}:${m}" aria-pressed="${m===row.minutes}">${homeTime(m)}</button>`).join("")}</div><p class="tiny">${esc(row.note)}</p><p class="ea-home-item-value"><strong data-home-kwh="${row.id}">${fmt(row.monthKwh)} kWh</strong><span>30日 / 約${money(row.monthCost)}円</span></p></section>`).join("")}</div><h3>仮の電気料金単価</h3>${energyButtons("home-energy-rate",homeRates,x.rate,"仮の料金単価",v=>v+"円/kWh")}<button type="button" class="secondary ea-home-reset" data-action="home-energy-reset">基準の使い方にもどす</button></section><section class="eb-panel ea-home-results" aria-labelledby="ea-home-result-title"><h2 id="ea-home-result-title">電力量と電気代の結果</h2><div class="ea-energy-result" role="status" aria-live="polite"><div class="ea-energy-hero"><small>選んだ6家電の30日合計</small><strong data-home-total>${fmt(x.monthKwh)} kWh</strong><span>約<span data-home-cost>${money(x.monthCost)}</span>円（1日 ${fmt(x.dayKwh)} kWh）</span></div><div class="ea-energy-metrics"><div><small>基準の電力量（30日）</small><strong data-home-base>${fmt(x.baseMonthKwh)} kWh</strong></div><div><small>${deltaLabel}</small><strong data-home-delta>${signed(delta)} kWh</strong><span>料金の差：約${money(Math.abs(x.deltaMonthCost))}円${delta===0?"":delta<0?"減":"増"}</span></div></div><h3>どの家電が多く電気を使う？</h3><div class="ea-energy-bars">${x.rows.map(row=>`<div class="ea-home-bar"><span>${esc(row.name)}</span><div class="ea-energy-track" aria-hidden="true"><span style="width:${x.maxMonthKwh?row.monthKwh/x.maxMonthKwh*100:0}%"></span></div><strong>${fmt(row.monthKwh)} kWh</strong></div>`).join("")}</div></div><h3>考えてみよう</h3><p>電力が大きくても使う時間が短い家電と、電力が小さくても長く使う家電では、どちらが多くの電力量を使うかな？ 1つの条件だけ変えて確かめよう。</p><details class="ea-ev-formula"><summary>計算のしかたとモデルの条件</summary><p>1日の電力量（kWh）＝ 電力（W）÷1000 × 使用時間（分）÷60。30日分は30倍。選んだ6家電の合計に仮の単価をかけると、料金の目安になる。</p><p>小数第3位まで表示。内訳と合計の円はそれぞれ四捨五入するため、表示値の和は一致しないことがある。基本料金・調整額・賦課金・待機電力などは計算外。実際の料金は契約や使用条件による。</p></details><p class="tiny">省エネのために必要な冷暖房・照明などを無理に止める必要はありません。実物を操作せず、画面内で比べる実験です。</p><div class="ea-links"><button class="secondary" data-action="appliance-topic" data-target="appliance-kettle">ケトルの加熱実験 →</button><button class="secondary" data-action="appliance-topic" data-target="appliance-led-lamp">照明の省エネ実験 →</button></div></section></article>`;
+ }
  function applianceEntry(){return `<button class="ea-entry" data-action="appliance-open"><span><small>身近な電気 / ${appliances.length}製品</small><strong>電化製品のしくみ図鑑</strong><span>家電の中で、電気はどんな仕事をしている？</span></span><span aria-hidden="true">→</span></button>`;}
  function applianceList(){
-  return `<article class="eb-shell ea-shell"><header class="lesson-head"><p class="eyebrow">EVERYDAY ELECTRICITY</p><h1>電化製品のしくみ図鑑</h1><p>モーター・熱・磁界・センサー。身近な家電にかくれている理科を見つけよう。</p><p class="tiny">一般的な方式の構造例。特定の市販機種の分解・修理・配線方法ではありません。</p></header>${DenkiVisual.draftPreviewPanel()}${[[1,"くらしの家電",appliances.slice(0,6)],[2,"熱・光・移動の技術",appliances.slice(6)]].map(([n,title,items])=>`<section class="ea-wave" aria-label="第${n}弾 ${title}"><h2>第${n}弾：${title}</h2><div class="ea-grid">${items.map(x=>{const image=DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="cutaway")||DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="exterior");return `<button class="ea-card" data-action="appliance-topic" data-target="${esc(x.id)}">${image?DenkiVisual.bookImage(image,true):""}<span class="ea-card-body"><small>${esc(x.category)}</small><strong>${esc(x.name)}</strong><span>${esc(x.summary)}</span><span class="ea-energy">${esc(x.energy)}</span><span class="ea-card-status">${image?"画像としくみを見る":"しくみを学ぶ・専用画像は準備中"} →</span></span></button>`}).join("")}</div></section>`).join("")}<p class="notice">家電を実物で分解しないでね。感電・発火・やけど・けがの危険があります。</p></article>`;
+  return `<article class="eb-shell ea-shell"><header class="lesson-head"><p class="eyebrow">EVERYDAY ELECTRICITY</p><h1>電化製品のしくみ図鑑</h1><p>モーター・熱・磁界・センサー。身近な家電にかくれている理科を見つけよう。</p><p class="tiny">一般的な方式の構造例。特定の市販機種の分解・修理・配線方法ではありません。</p></header>${homeEnergyEntry()}${DenkiVisual.draftPreviewPanel()}${[[1,"くらしの家電",appliances.slice(0,6)],[2,"熱・光・移動の技術",appliances.slice(6)]].map(([n,title,items])=>`<section class="ea-wave" aria-label="第${n}弾 ${title}"><h2>第${n}弾：${title}</h2><div class="ea-grid">${items.map(x=>{const image=DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="cutaway")||DenkiVisual.bookAssetsFor(x.id).find(a=>a.kind==="exterior");return `<button class="ea-card" data-action="appliance-topic" data-target="${esc(x.id)}">${image?DenkiVisual.bookImage(image,true):""}<span class="ea-card-body"><small>${esc(x.category)}</small><strong>${esc(x.name)}</strong><span>${esc(x.summary)}</span><span class="ea-energy">${esc(x.energy)}</span><span class="ea-card-status">${image?"画像としくみを見る":"しくみを学ぶ・専用画像は準備中"} →</span></span></button>`}).join("")}</div></section>`).join("")}<p class="notice">家電を実物で分解しないでね。感電・発火・やけど・けがの危険があります。</p></article>`;
  }
  function applianceQuiz(id,answer=null){
   const x=getAppliance(id);if(!x)return "";
@@ -1170,6 +1220,6 @@ const ElectricityBook=(function bookFactory(){
   const x=get(id);if(!x)return "";const p=normalize(progress),related=x.lessons.map(k=>lessonLookup(k)).filter(Boolean);
   return `<article class="eb-shell eb-detail"><header class="lesson-head"><p class="eyebrow">${esc(categories[x.category])}</p><h1><ruby>${esc(x.name)}<rt>${esc(x.reading)}</rt></ruby></h1><p id="book-topic-status">${status(id,p)}</p></header><div class="eb-feature"><div class="eb-feature-visual">${DenkiVisual.bookArt(x)}<p class="tiny">${DenkiVisual.bookCaption(x)}</p></div><div><p class="eyebrow">どんなはたらき？</p><h2>${esc(x.summary)}</h2>${x.icon&&iconArt?`<div class="eb-part-icon">${iconArt(x.icon)}<span>回路実験の部品アイコン</span></div>`:""}<p>しくみを読んで、次の実験で何が起こるか予想してみよう。</p></div></div>${DenkiVisual.bookGallery(x)}${observationHTML(x)}<section class="eb-panel"><h2>まちがえやすいポイント</h2><p>${esc(x.misconception)}</p></section><section class="eb-safety"><h2>安全に学ぶために</h2><p>${esc(x.safety)}</p><p>家庭用電源や危険な配線を実物で試さないこと。</p></section><section class="eb-panel" id="book-quiz">${quiz(id,answer,saveFailed)}</section><section class="eb-panel eb-experiments"><h2>実験でたしかめよう</h2><p>${esc(x.prompt)}</p><div class="eb-related">${x.compare?`<button class="primary" data-action="compare-open" data-target="${x.compare}">2つの回路をくらべる →</button>`:""}${related.map(l=>`<button class="secondary" data-lesson="${esc(l.id)}">${esc(l.title)} →</button>`).join("")}</div></section><details class="eb-panel"><summary>出典・教材の位置付け</summary><p>解説は独自に編集した学習用文章。学年は関連する学習の目安で、個別器具の構造を学習指導要領が指定しているという意味ではない。独自の発展内容を含む。</p><ul>${x.refs.map(k=>sources[k]).filter(Boolean).map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>（${esc(s.kind)}）</li>`).join("")}</ul><p class="tiny">参照確認：2026-12-09。詳細構造図と実機・専門家レビューは今後の確認対象。</p></details></article>`;
  }
- return {items,categories,grades,sources,get,select,normalize,record,validGrade,validCategory,entry,list,detail,quiz,status,observationTags,observationHTML,appliances,getAppliance,applianceEntry,applianceList,applianceDetail,applianceQuiz,applianceFlow,applianceFlowIndex,applianceFlowParts,applianceConnections,applianceRelated,applianceRelatedHTML,evEnergy,evLab,heatPumpEnergy,heatPumpLab,rgbModel,rgbPreset,rgbLab,kettleModel,kettleTime,kettleLab,lampEnergy,lampLab};
+ return {items,categories,grades,sources,get,select,normalize,record,validGrade,validCategory,entry,list,detail,quiz,status,observationTags,observationHTML,appliances,getAppliance,applianceEntry,applianceList,applianceDetail,applianceQuiz,applianceFlow,applianceFlowIndex,applianceFlowParts,applianceConnections,applianceRelated,applianceRelatedHTML,evEnergy,evLab,heatPumpEnergy,heatPumpLab,rgbModel,rgbPreset,rgbLab,kettleModel,kettleTime,kettleLab,lampEnergy,lampLab,homeEnergyDefault,homeEnergy,homeEnergyChoose,homeEnergyEntry,homeEnergyLab};
 })();
 if(typeof module!=="undefined")module.exports=ElectricityBook;
