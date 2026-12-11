@@ -1129,3 +1129,26 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.action("book-topic","battery");
  assert(!fake.innerHTML.includes('aria-label="LEDの種類と構造"'));
  console.log("OK: LED transparent detail draft, package explanation, polarity caution and unchanged storage");
+
+ // Single-pole knife switch exterior: exact-image review and model-derived contact comparison.
+ const switchDraft={...draftEntry,id:"switch",kind:"exterior",revision:1,sha256:"e52bf97514a46bbb4b0388afe3d926581d4444b3cb67471b46e773b6fb592357",regions:[{part:0,x:.657,y:.465,zoom:3},{part:1,x:.729,y:.136,zoom:2},{part:2,x:.48,y:.84,zoom:2}]};
+ const switchReview=DV.draftReviewNote(switchDraft);
+ assert(switchReview&&switchReview.kind==="exterior");
+ assert.equal(Object.keys(switchReview.labels).length,3);
+ assert(switchReview.note.includes("固定の極性を示すものではない"));
+ assert(DV.draftRegionLabel(switchDraft,EB.get("switch"),0).includes("固定接点"));
+ assert.equal(DV.draftRegionExport(switchDraft,EB.get("switch"),switchDraft.regions).entry.regions.length,3);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"detail"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...switchDraft,...patch}),null);
+ assert(!DV.validBookAsset(switchDraft));
+ const switchBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","switch");
+ assert(fake.innerHTML.includes('aria-label="スイッチの接点と回路"'));
+ assert(fake.innerHTML.includes('data-switch-state="open"')&&fake.innerHTML.includes('data-switch-state="closed"'));
+ const switchPlain=fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>|<rp>[\s\S]*?<\/rp>/g,"").replace(/<[^>]*>/g,"");
+ assert(switchPlain.includes("閉じたスイッチと閉じた回路は同じではない"));
+ assert(switchPlain.includes("豆電球が光らない")&&switchPlain.includes("豆電球が光る"));
+ assert(fake.innerHTML.includes('data-action="worksheet-open" data-target="circuit-switch"'));
+ assert(fake.innerHTML.includes("https://ac-blog.panasonic.co.jp/ja/control/switch/switch/general/nyumon_switch"));
+ assert.equal(JSON.stringify([...stored.entries()]),switchBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="スイッチの接点と回路"'));
+ console.log("OK: switch exterior draft, model-derived open/closed diagrams, worksheet link and unchanged storage");
