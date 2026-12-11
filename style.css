@@ -1084,4 +1084,4 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .lab-fine-control input[type=range]{min-width:0;width:100%;margin:0;height:44px;touch-action:pan-y}
 .lab-record-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
 @media(max-width:700px){.lab-touch-layout{grid-template-columns:1fr;gap:12px}.lab-control-card{padding:8px}.lab-touch-controls .controls{gap:7px}.lab-choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,68px),1fr))}.lab-choices button{font-size:14px}.lab-record-actions>*{flex:1 1 130px}}
-@media print{.lab-touch-layout{display:block}.lab-touch-controls,.lab-record-actions{display:none}}
+@media print{.lab-touch-layout{display:block}.lab-touch-controls .lab-choices,.lab-touch-controls .lab-fine-control,.lab-record-actions{display:none!important}.lab-touch-controls .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 10px}.lab-control-card{background:#fff;break-inside:avoid}.lab-control-head{margin:0}}

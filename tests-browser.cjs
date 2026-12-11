@@ -857,6 +857,7 @@ async function main(){
    await click(page,"lab-step","n:-1");assert.equal(await card.locator('input').inputValue(),"150");assert.equal(await card.locator('[data-target="n:160"]').getAttribute("aria-pressed"),"false");
    await setRange(page,'#lab-range-n',100);assert.equal(await card.locator('[data-target="n:100"]').getAttribute("aria-pressed"),"true");
    assert((await card.locator('.lab-choices button').first().boundingBox()).height>=44);await noOverflow(page,"touch coil "+width);
+   await page.emulateMedia({media:"print"});assert(await card.locator("output").isVisible());assert(!(await card.locator(".lab-choices").isVisible()));await page.emulateMedia({media:"screen"});
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
    await openHome();await page.locator('.grade-entry[data-course="g6"]').click();await page.locator('.mission-list [data-lesson="6-3"]').first().click();await waitVisible(page,"#lab-result");
    const mode=page.locator('[data-lab-control="mode"]');await click(page,"lab-preset","mode:1");assert.equal(await mode.locator('[data-target="mode:1"]').getAttribute("aria-pressed"),"true");assert((await page.locator("#lab-result .readout strong").textContent()).includes("3"));
