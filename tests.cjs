@@ -1152,3 +1152,32 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),switchBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="スイッチの接点と回路"'));
  console.log("OK: switch exterior draft, model-derived open/closed diagrams, worksheet link and unchanged storage");
+
+ // Solar exterior: visible electrodes versus unobservable semiconductor junction.
+ const solarDraft={...draftEntry,id:"solar",kind:"exterior",revision:1,sha256:"68c8af2626bbe7760c59b3583e3b247e7ee59ab4b4b343ad6523c83246a1d20b",regions:[{part:0,x:.39,y:.46,zoom:2},{part:2,x:.565,y:.45,zoom:3}]};
+ const solarReview=DV.draftReviewNote(solarDraft);
+ assert(solarReview&&solarReview.kind==="exterior");
+ assert.equal(Object.keys(solarReview.labels).length,2);
+ assert(!Object.prototype.hasOwnProperty.call(solarReview.labels,"1"));
+ assert(solarReview.note.includes("半導体内部の位置候補は設定しない"));
+ assert(DV.draftRegionLabel(solarDraft,EB.get("solar"),2).includes("集電線"));
+ assert.equal(DV.draftRegionExport(solarDraft,EB.get("solar"),solarDraft.regions).entry.regions.length,2);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"detail"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...solarDraft,...patch}),null);
+ assert(!DV.validBookAsset(solarDraft));
+ const solarBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","solar");
+ assert(fake.innerHTML.includes('aria-label="光電池の原理と構造"'));
+ const solarPlain=fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>|<rp>[\s\S]*?<\/rp>/g,"").replace(/<[^>]*>/g,"");
+ assert(solarPlain.includes("微細な接合部は外観から見分けられない"));
+ assert(solarPlain.includes("100%で1 Wと仮定したモデル"));
+ for(const sun of [25,75]){
+  const power=E.solar.calc({sun}).value;
+  assert(fake.innerHTML.includes('data-solar-strength="'+sun+'"'));
+  assert(fake.innerHTML.includes('width:'+power*100+'%'));
+  assert(solarPlain.includes(power.toFixed(2)+" W"));
+ }
+ assert(fake.innerHTML.includes('data-action="worksheet-open" data-target="lab-solar"'));
+ assert(fake.innerHTML.includes("https://unit.aist.go.jp/rp-envene2022/PV/ja/about_pv/principle/principle_3.html"));
+ assert.equal(JSON.stringify([...stored.entries()]),solarBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="光電池の原理と構造"'));
+ console.log("OK: solar exterior draft, junction distinction, model-derived comparison and worksheet link");
