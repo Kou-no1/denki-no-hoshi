@@ -8,7 +8,7 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,labPresets,labSnap,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -1488,3 +1488,15 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  }
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電力と電力量の条件比較"'));assert.equal(JSON.stringify([...stored.entries()]),midEnergyBefore);
  console.log("OK: middle-school power and energy, signed induction, AC waveforms and straight-wire field");
+
+ // Touch-first controls: every preset is valid, step-aligned, and present in all lab missions.
+ for(const l of D.lessons.filter(l=>l.kind==="lab")){
+  A.begin(l);const ex=E[l.experiment];assert(fake.innerHTML.includes('class="experiment lab-touch-experiment"'));
+  for(const c of ex.controls){
+   const choices=A.labPresets(l.experiment,c);assert(choices.length>=2&&choices.length<=5);
+   assert.equal(new Set(choices).size,choices.length);
+   for(const v of choices){assert(v>=c.min&&v<=c.max);assert(near((v-c.min)/c.step,Math.round((v-c.min)/c.step)));assert(fake.innerHTML.includes('data-target="'+c.key+':'+v+'"'));}
+   assert.equal(A.labSnap(c,c.min-c.step),c.min);assert.equal(A.labSnap(c,c.max+c.step),c.max);assert.equal(A.labSnap(c,NaN),null);
+  }
+ }
+ console.log("OK: touch-first controls, valid presets and aligned steps on all lab missions");

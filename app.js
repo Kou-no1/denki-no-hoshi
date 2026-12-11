@@ -918,9 +918,63 @@ function backupCancel(){
   else if(kind==="energy"){body=`<rect x="100" y="70" width="185" height="50" rx="8" stroke="#5c7680" stroke-width="3" fill="none"/><rect x="285" y="83" width="10" height="24" rx="2" fill="#5c7680"/><rect x="108" y="78" width="${169*ratio}" height="34" rx="4" fill="#e6b15c"/><text x="192" y="101" text-anchor="middle" font-weight="bold" fill="#344b57">ENERGY</text>`}
   return body?`<svg class="lab-art" viewBox="0 0 400 180" aria-label="実験の模式図">${body}</svg>`:"";
  }
+ // Touch-first controls: use the exact existing experiment state for buttons and sliders.
+ const labPresetValues={
+  coil:{n:[40,100,160,200]},coilCurrent:{i:[.1,.2,.5,1]},generator:{rpm:[0,60,120,180]},solar:{sun:[0,25,75,100]},
+  charge:{t:[0,2,6,10],mode:[0,1]},energy:{energy:[1,3,6,10]},power:{v:[1,3,6,12],i:[.1,.5,1,2],t:[1,10,30,60]},
+  magnet:{i:[.1,1,2,5],d:[1,2,5,10]},induction:{speed:[-10,-5,0,5,10]},ac:{f:[0,1,3,10],v:[1,5,10]},
+  coulomb:{q1:[-5,-1,0,1,5],q2:[-5,-1,0,1,5],d:[5,10,20,50]},field:{v:[1,20,50,100],d:[1,2,5,10]},
+  capacitor:{s:[10,30,60,100],d:[1,2,5,10]},rc:{r:[1,2,5,10],cap:[100,200,500,1000]},
+  rlc:{f:[10,30,50,100,200],r:[5,10,25,50]},transformer:{n1:[100,200,300,500],n2:[100,200,400,1000]},
+  lorentz:{v:[1,2,5,10],b:[.1,.5,1,2],angle:[0,30,60,90]}
+ };
+ function labSnap(c,value){
+  if(!c||typeof value!=="number"||!Number.isFinite(value))return null;
+  const n=Math.max(0,Math.min(Math.round((c.max-c.min)/c.step),Math.round((value-c.min)/c.step)));
+  return +(c.min+n*c.step).toFixed(8);
+ }
+ function labPresets(experiment,c){
+  return [...new Set((labPresetValues[experiment]?.[c.key]??[c.min,(c.min+c.max)/2,c.max]).map(v=>labSnap(c,v)).filter(v=>v!==null))];
+ }
+ function labChoiceLabel(experiment,c,v){
+  if(c.key==="mode")return v?"放電":"充電";
+  if(experiment==="induction"&&c.key==="speed")return v===0?"止める":v<0?"逆向き "+Math.abs(v):"正向き "+v;
+  if(experiment==="ac"&&c.key==="f"&&v===0)return "直流";
+  if(experiment==="generator"&&v===0)return "止める";
+  if(experiment==="solar"&&v===0)return "光なし";
+  return String(v)+(c.unit?" "+c.unit:"");
+ }
+ function labControlHTML(c){
+  const experiment=lesson.experiment,value=labState[c.key],binary=c.key==="mode";
+  const title=c.key==="t"&&experiment==="charge"?"時間":c.label;
+  const options=labPresets(experiment,c).map(v=>`<button type="button" data-action="lab-preset" data-target="${c.key}:${v}" data-lab-choice="${c.key}" data-lab-value="${v}" aria-pressed="${v===value}">${esc(labChoiceLabel(experiment,c,v))}</button>`).join("");
+  const stepButton=(dir,symbol)=>`<button type="button" class="lab-step" data-action="lab-step" data-target="${c.key}:${dir}" aria-label="${esc(title)}を${dir<0?"小さく":"大きく"}する" data-lab-step="${c.key}" data-lab-dir="${dir}" ${dir<0?value<=c.min?"disabled":"":value>=c.max?"disabled":""}>${symbol}</button>`;
+  return `<section class="lab-control-card" data-lab-control="${c.key}"><div class="lab-control-head"><label ${binary?"":'for="lab-range-'+c.key+'"'}>${esc(title)}</label><output id="out-${c.key}">${esc(binary?labChoiceLabel(experiment,c,value):String(value)+(c.unit?" "+c.unit:""))}</output></div><div class="lab-choices" role="group" aria-label="${esc(title)}の条件を選ぶ">${options}</div>${binary?"":`<div class="lab-fine-control">${stepButton(-1,"−")}<input type="range" id="lab-range-${c.key}" data-lab="${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${value}">${stepButton(1,"＋")}</div>`}</section>`;
+ }
+ function applyLabValue(key,raw){
+  if(lesson?.kind!=="lab")return;
+  const ex=Experiments[lesson.experiment],c=ex.controls.find(c=>c.key===key),value=labSnap(c,raw);
+  if(value===null||labState[key]===value)return;
+  labState[key]=value;
+  const out=$("#out-"+key),range=$("#lab-range-"+key),card=app.querySelector('[data-lab-control="'+key+'"]');
+  if(out)out.innerHTML=rubyText(key==="mode"?labChoiceLabel(lesson.experiment,c,value):String(value)+(c.unit?" "+c.unit:""));
+  if(range)range.value=String(value);
+  card?.querySelectorAll("[data-lab-choice]").forEach(el=>el.setAttribute("aria-pressed",String(Number(el.dataset.labValue)===value)));
+  card?.querySelectorAll("[data-lab-step]").forEach(el=>{el.disabled=Number(el.dataset.labDir)<0?value<=c.min:value>=c.max});
+  const result=$("#lab-result");if(result){result.innerHTML=annotate(labResult(ex,ex.calc(labState)));DenkiVisual.hydrate(result)}
+ }
+ function labButtonAction(name,target){
+  if(lesson?.kind!=="lab")return;
+  const [key,raw,...rest]=String(target).split(":");
+  if(rest.length||raw===undefined||raw.trim()==="")return;
+  const c=Experiments[lesson.experiment].controls.find(c=>c.key===key),v=Number(raw);
+  if(!c||!Number.isFinite(v))return;
+  if(name==="lab-preset"&&labPresets(lesson.experiment,c).includes(v))applyLabValue(key,v);
+  if(name==="lab-step"&&c.key!=="mode"&&[-1,1].includes(v))applyLabValue(key,labState[key]+v*c.step);
+ }
  function labHTML(){
   const ex=Experiments[lesson.experiment],z=ex.calc(labState);
-  return `<div class="experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p><div id="lab-result">${labResult(ex,z)}</div><p class="compare-tip">まず予想しよう：何を一つ変えると結果はどう変わるかな？ 条件を変える前と後で記録ボタンを押そう。</p><div class="controls">${ex.controls.map(c=>`<label>${c.label}<output id="out-${c.key}">${c.key==="mode"?(labState[c.key]?"放電":"充電"):labState[c.key]} ${c.unit}</output><input type="range" data-lab="${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${labState[c.key]}"></label>`).join("")}</div><button class="secondary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button><div id="observations">${observationHTML()}</div></div><details open><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
+  return `<div class="experiment lab-touch-experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p><div class="lab-touch-layout"><div class="lab-touch-controls"><h3>条件をえらぶ</h3><div class="controls">${ex.controls.map(labControlHTML).join("")}</div></div><div id="lab-result">${labResult(ex,z)}</div></div><div class="lab-record-actions"><button class="primary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button></div><div id="observations">${observationHTML()}</div><details><summary>実験のヒント</summary><p>まず予想して、条件を一つだけ変えよう。変える前と後を記録して比べてみよう。</p></details></div><details><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
  }
  function labResult(ex,z){
   const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
@@ -975,6 +1029,7 @@ function backupCancel(){
  function refreshFooter(){const r=$(".reflection");if(r)r.outerHTML=annotate(footer())}
  function action(name,target=selected){
   switch(name){
+   case "lab-preset":case "lab-step":labButtonAction(name,target);break;
    case "program-operator":if(lesson?.kind==="program"&&["lt","gt"].includes(target)){progState.op=target==="lt"?"<":">";updateWorkspace()}break;
     case "visual-demo-step":visualDemoStep(target);break;
     case "mini-inquiry-predict":miniInquiryAction("predict",target);break;
@@ -1132,7 +1187,7 @@ function backupCancel(){
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
   const t=e.target;if(t.id==="iv-note"||t.id==="iv-prediction"){inventText(t.id==="iv-note"?"note":"prediction",t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
-  if(t.dataset.lab){labState[t.dataset.lab]=+t.value;const ex=Experiments[lesson.experiment],c=ex.controls.find(c=>c.key===t.dataset.lab);$("#out-"+c.key).innerHTML=rubyText((c.key==="mode"?(+t.value?"放電":"充電"):t.value)+" "+c.unit);$("#lab-result").innerHTML=annotate(labResult(ex,ex.calc(labState)));DenkiVisual.hydrate($("#lab-result"));return}
+  if(t.dataset.lab){applyLabValue(t.dataset.lab,Number(t.value));return}
   if(["sensor","threshold","delay"].includes(t.id)){progState[t.id]=+t.value;updateProgram();return}
   if(t.id==="coil-turns"){
    const p=parts.find(p=>p.id===selected&&p.type==="coil");

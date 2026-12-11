@@ -849,6 +849,22 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: middle-school power, induction, AC and magnetic field responsive inquiries");
+  // Real touch-sized buttons share the same model as fine sliders, with no permanent writes.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await page.locator('.grade-entry[data-course="g5"]').click();await page.locator('.mission-list [data-lesson="5-1"]').first().click();await waitVisible(page,"#lab-result");
+   const card=page.locator('[data-lab-control="n"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"lab-preset","n:160");assert.equal(await card.locator('input').inputValue(),"160");assert.equal(await card.locator('[data-target="n:160"]').getAttribute("aria-pressed"),"true");assert((await page.locator("#lab-result .readout strong").textContent()).includes("80"));
+   await click(page,"lab-step","n:-1");assert.equal(await card.locator('input').inputValue(),"150");assert.equal(await card.locator('[data-target="n:160"]').getAttribute("aria-pressed"),"false");
+   await setRange(page,'#lab-range-n',100);assert.equal(await card.locator('[data-target="n:100"]').getAttribute("aria-pressed"),"true");
+   assert((await card.locator('.lab-choices button').first().boundingBox()).height>=44);await noOverflow(page,"touch coil "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await openHome();await page.locator('.grade-entry[data-course="g6"]').click();await page.locator('.mission-list [data-lesson="6-3"]').first().click();await waitVisible(page,"#lab-result");
+   const mode=page.locator('[data-lab-control="mode"]');await click(page,"lab-preset","mode:1");assert.equal(await mode.locator('[data-target="mode:1"]').getAttribute("aria-pressed"),"true");assert((await page.locator("#lab-result .readout strong").textContent()).includes("3"));
+   await click(page,"lab-preset","t:6");assert.equal(await page.locator("#lab-range-t").inputValue(),"6");await click(page,"lab-preset","mode:0");assert.equal(await mode.locator('[data-target="mode:0"]').getAttribute("aria-pressed"),"true");await noOverflow(page,"touch charging "+width);
+   await openHome();await page.locator('.grade-entry[data-course="mid"]').click();await page.locator('.mission-list [data-lesson="m-8"]').first().click();await waitVisible(page,"#lab-result");
+   await click(page,"lab-preset","speed:-5");assert.equal(await page.locator("#lab-range-speed").inputValue(),"-5");assert((await page.locator("#lab-result .readout strong").textContent()).includes("-1"));await click(page,"lab-preset","speed:0");assert.equal(await page.locator("#lab-range-speed").inputValue(),"0");await noOverflow(page,"touch induction "+width);
+  }
+  console.log("OK: touch controls, shared range state, charge/discharge, signed induction and responsive layout");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
