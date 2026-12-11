@@ -888,6 +888,27 @@ async function main(){
    await noOverflow(page,"direct switch "+width);
   }
   console.log("OK: wire dragging, duplicate rejection, tap/keyboard fallback, undo and switch shortcut");
+  // Direct apparatus drags in real Chromium, stable SVG node, synced controls and cancel.
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});
+   const openLab=async(grade,id)=>{await openHome();await page.locator('.grade-entry[data-course="'+grade+'"]').click();await page.locator('.mission-list [data-lesson="'+id+'"]').first().click();await waitVisible(page,"#lab-apparatus-svg");await page.locator("#lab-apparatus-svg").scrollIntoViewIfNeeded()};
+   const point=async(x,y)=>await page.locator("#lab-apparatus-svg").evaluate((el,p)=>{const m=el.getScreenCTM(),q=el.createSVGPoint();q.x=p[0];q.y=p[1];const v=q.matrixTransform(m);return {x:v.x,y:v.y}},[x,y]);
+   const move=async(x,y)=>{const p=await point(x,y);await page.mouse.move(p.x,p.y)};
+   await openLab("g6","6-1");const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await page.locator("#lab-apparatus-svg").evaluate(el=>el.dataset.qaStable="1");
+   await move(158,88);await page.mouse.down();await page.waitForTimeout(65);await move(144,121);await page.waitForTimeout(65);await move(111,135);await page.mouse.up();
+   assert(Number(await page.locator("#lab-range-rpm").inputValue())>0);assert.equal(await page.locator("#lab-apparatus-svg").getAttribute("data-qa-stable"),"1");
+   assert.notEqual(await page.locator("#lab-crank").getAttribute("transform"),"rotate(0 111 88)");
+   await click(page,"lab-apparatus-stop");assert.equal(await page.locator("#lab-range-rpm").inputValue(),"0");await noOverflow(page,"direct generator "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await openLab("g6","6-2");await move(88,157);await page.mouse.down();await move(280,157);await page.mouse.up();assert.equal(await page.locator("#lab-range-sun").inputValue(),"100");assert.equal(await page.locator("#lab-light-beam").getAttribute("opacity"),"1");
+   await click(page,"lab-preset","sun:25");assert.equal(await page.locator("#lab-light-beam").getAttribute("opacity"),"0.25");await noOverflow(page,"direct solar "+width);
+   await openLab("mid","m-8");await move(94,88);await page.mouse.down();await page.waitForTimeout(60);await move(145,88);await page.mouse.up();assert(Number(await page.locator("#lab-range-speed").inputValue())>0);
+   await move(145,88);await page.mouse.down();await page.waitForTimeout(60);await move(65,88);await page.mouse.up();assert(Number(await page.locator("#lab-range-speed").inputValue())<0);
+   await click(page,"lab-apparatus-stop");assert.equal(await page.locator("#lab-range-speed").inputValue(),"0");
+   await move(65,88);await page.mouse.down();await page.waitForTimeout(60);await move(120,88);await page.keyboard.press("Escape");await page.mouse.up();assert.equal(await page.locator("#lab-range-speed").inputValue(),"0");assert.equal(await page.locator("#lab-magnet-handle").getAttribute("transform"),"translate(65 88)");
+   await noOverflow(page,"direct induction "+width);
+  }
+  console.log("OK: direct crank, light control, magnet movement, model synchronization and Escape cancellation");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

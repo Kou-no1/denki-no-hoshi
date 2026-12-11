@@ -8,7 +8,7 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,labPresets,labSnap,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -1509,3 +1509,20 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.begin(D.lessons.find(l=>l.id==="3-3"));assert(!A.boardGoal());A.selectBoardPart("s",true);assert(A.boardGoal());A.action("board-switch","s");assert(!A.boardGoal());
  assert(fake.innerHTML.includes('id="terminal-drag-layer"')&&fake.innerHTML.includes('data-action="board-switch"'));
  console.log("OK: shared terminal validation, duplicate rejection, direct switch and existing board goals");
+
+ // Direct apparatus model: angle wrap, speed conversion and boundary snapping.
+ assert(near(A.angleDelta(Math.PI-.1,-Math.PI+.1),.2));
+ assert.equal(A.apparatusValue("generator",Math.PI,500),60);
+ assert.equal(A.apparatusValue("generator",-Math.PI,500),60);
+ assert.equal(A.apparatusValue("generator",Math.PI,20),180);
+ assert.equal(A.apparatusValue("induction",10,100),5);
+ assert.equal(A.apparatusValue("induction",-10,100),-5);
+ assert.equal(A.apparatusValue("induction",100,20),10);
+ assert.equal(A.apparatusValue("induction",0,100),0);
+ assert.equal(A.apparatusValue("generator",1,0),null);
+ assert.equal(A.apparatusSolar(40),0);assert.equal(A.apparatusSolar(160),50);assert.equal(A.apparatusSolar(280),100);
+ for(const [id,kind] of [["6-1","generator"],["6-2","solar"],["m-8","induction"]]){
+  A.begin(D.lessons.find(l=>l.id===id));assert(fake.innerHTML.includes('data-apparatus="'+kind+'"'));assert(fake.innerHTML.includes('id="lab-apparatus-result"'));assert(fake.innerHTML.includes("data-apparatus-drag"));
+ }
+ A.begin(D.lessons.find(l=>l.id==="5-1"));assert(!fake.innerHTML.includes('id="lab-apparatus"'));
+ console.log("OK: direct apparatus gesture conversion, range snapping, rendering and model limits");

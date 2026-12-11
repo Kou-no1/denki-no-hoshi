@@ -187,6 +187,7 @@
  let wireStyle="curve",wireSelected=null,wirePoints=[],wireEditing=false,wireDrag=null,ignoreWireClickUntil=0;
  let movePreview=null,partDrag=null,ignorePartClickUntil=0,confirmWire=null;
  let terminalDrag=null,ignoreTerminalClickUntil=0;
+ let apparatusDrag=null,apparatusPose={angle:0,magnetX:94};
  const isSchool=()=>course?.startsWith("g");
  const rubyEnabled=()=>!course||course==="free"||course==="code"||isSchool();
  const annotate=html=>rubyEnabled()?Ruby.decorate(html):html;
@@ -198,7 +199,7 @@
  function setPage(html,autoRuby=true){app.innerHTML=autoRuby?annotate(html):html;DenkiVisual.hydrate(app);window.scrollTo(0,0)}
  function focusPageTitle(){const h=app.querySelector("h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
- function resetNav(){stopBlink();closeSerial();movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
+ function resetNav(){stopBlink();closeSerial();movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
  const visualDemoSelections={},miniInquirySessions={};
  function labDemo(id){return DenkiVisual.demo(id,visualDemoSelections[id]??(id==="mid"?1:0),miniInquirySessions[id])}
  function miniInquiryAction(kind,target){
@@ -540,7 +541,7 @@ function backupCancel(){
  function begin(l,recordNavigation=true){
    if(!l)return home();
    if(recordNavigation&&l.id!=="free")saveNavigation({course:l.course,last:l.id});
-  stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;confirmWire=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
+  stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
   if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires);if(["3-4","3-5"].includes(l.id))selected=parts.find(p=>p.type==="conductor")?.id??null}
   if(l.kind==="lab")labState=Object.fromEntries(Experiments[l.experiment].controls.map(c=>[c.key,c.start]));
   if(l.kind==="program"){const s=l.program;progState={sensor:s==="temp"?20:s==="button"?0:120,threshold:s==="temp"?28:100,op:s==="light"?">":"<",delay:600,enabled:false}}
@@ -1030,6 +1031,7 @@ function backupCancel(){
   card?.querySelectorAll("[data-lab-choice]").forEach(el=>el.setAttribute("aria-pressed",String(Number(el.dataset.labValue)===value)));
   card?.querySelectorAll("[data-lab-step]").forEach(el=>{el.disabled=Number(el.dataset.labDir)<0?value<=c.min:value>=c.max});
   const result=$("#lab-result");if(result){result.innerHTML=annotate(labResult(ex,ex.calc(labState)));DenkiVisual.hydrate(result)}
+  paintApparatus();
  }
  function labButtonAction(name,target){
   if(lesson?.kind!=="lab")return;
@@ -1040,9 +1042,74 @@ function backupCancel(){
   if(name==="lab-preset"&&labPresets(lesson.experiment,c).includes(v))applyLabValue(key,v);
   if(name==="lab-step"&&c.key!=="mode"&&[-1,1].includes(v))applyLabValue(key,labState[key]+v*c.step);
  }
+ // Direct manipulation of the apparatus; gestures set conditions in the existing lab model.
+ const directLabKinds=["generator","induction","solar"];
+ function apparatusValue(kind,delta,elapsed){
+  if(!Number.isFinite(delta)||!Number.isFinite(elapsed)||elapsed<=0)return null;
+  if(kind==="generator")return labSnap(Experiments.generator.controls[0],Math.abs(delta)/(2*Math.PI)*60000/elapsed);
+  if(kind==="induction")return labSnap(Experiments.induction.controls[0],delta/elapsed*50);
+  return null;
+ }
+ function apparatusSolar(x){return labSnap(Experiments.solar.controls[0],(x-40)/240*100)}
+ function angleDelta(a,b){return Math.atan2(Math.sin(b-a),Math.cos(b-a))}
+ function directLabMarkup(kind){
+  if(!directLabKinds.includes(kind))return "";
+  const generator=kind==="generator",solar=kind==="solar",key=generator?"rpm":solar?"sun":"speed",value=labState[key];
+  const title=generator?"ハンドルを回そう":solar?"光を強くしてみよう":"磁石を動かそう";
+  const instruction=generator?"つまみを円に沿って回す":solar?"光のつまみを左右に動かす":"磁石を左右に動かす";
+  const body=generator?`<rect x="24" y="31" width="174" height="114" rx="13" fill="#dbe7e9" stroke="#718b96" stroke-width="2"/><rect x="38" y="44" width="146" height="88" rx="10" fill="#f9fbfa"/><circle cx="111" cy="88" r="47" stroke="#93aab2" fill="#edf4f3" stroke-width="2" stroke-dasharray="4 4"/><g id="lab-crank" transform="rotate(${apparatusPose.angle*180/Math.PI} 111 88)"><path d="M111 88H158" stroke="#547886" stroke-width="10" stroke-linecap="round"/><circle cx="111" cy="88" r="9" fill="#587b89"/><circle cx="158" cy="88" r="26" fill="#dcecee" stroke="#438599" stroke-width="2" data-apparatus-drag="1"/><circle cx="158" cy="88" r="13" fill="#dfa650" stroke="#a77537" stroke-width="2" pointer-events="none"/></g><path d="M204 67H282V121H204" fill="none" stroke="#7898a5" stroke-width="2" stroke-dasharray="5 4"/><circle cx="265" cy="94" r="23" fill="#fff" stroke="#7d9aa5" stroke-width="2"/><text x="265" y="99" text-anchor="middle" font-size="16" fill="#315466" font-weight="bold">V</text><text x="111" y="167" text-anchor="middle" font-size="13" fill="#315466">回す</text>`:solar?`<g id="lab-light-beam" fill="#e8b44b" opacity="${value/100}"><path d="M139 37H181L238 121H82Z"/><circle cx="160" cy="28" r="13"/></g><rect x="83" y="98" width="154" height="38" rx="5" fill="#2f6881" stroke="#214b61" stroke-width="2"/><g stroke="#a6c5d2" stroke-width="1.4">${[113,144,175,206].map(x=>'<path d="M'+x+' 99V135"/>').join("")}<path d="M83 117H237"/></g><path d="M40 157H280" stroke="#91a9b2" stroke-width="6" stroke-linecap="round"/><rect x="15" y="137" width="290" height="40" fill="transparent" data-apparatus-drag="1"/><g id="lab-sun-knob" transform="translate(${40+value*2.4} 157)" data-apparatus-drag="1"><circle r="20" fill="#fff1c4" stroke="#b98532" stroke-width="2"/><circle r="8" fill="#dda544"/><path d="M0-14V-11M0 11V14M-14 0H-11M11 0H14" stroke="#b98532" stroke-width="2"/></g>`:`<path d="M36 89H191" fill="none" stroke="#9fb5bd" stroke-width="3" stroke-dasharray="5 5"/><g transform="translate(250 88)"><rect x="-39" y="-26" width="78" height="52" rx="6" fill="#ecf3f3" stroke="#7d9aa5"/>${Array.from({length:8},(_,i)=>'<ellipse cx="'+(-31+i*9)+'" rx="6" ry="34" fill="none" stroke="#b47a43" stroke-width="3"/>').join("")}</g><g id="lab-magnet-handle" transform="translate(${apparatusPose.magnetX} 88)" data-apparatus-drag="1"><rect x="-48" y="-29" width="96" height="58" rx="9" fill="#e8f1f1" stroke="#88a8b1"/><rect x="-42" y="-20" width="42" height="40" rx="4" fill="#5286ad"/><rect x="0" y="-20" width="42" height="40" rx="4" fill="#c66d5b"/><g fill="#fff" font-size="19" font-weight="bold" text-anchor="middle"><text x="-21" y="7">S</text><text x="21" y="7">N</text></g></g><text x="250" y="153" text-anchor="middle" font-size="13" fill="#315466">コイル</text><path d="M53 39H167M53 39l9-6m-9 6 9 6M167 39l-9-6m9 6-9 6" fill="none" stroke="#42899d" stroke-width="2.5" stroke-linecap="round"/>`;
+  const z=Experiments[kind].calc(labState);
+  return `<section class="lab-apparatus" id="lab-apparatus" data-apparatus="${kind}"><div class="lab-apparatus-heading"><h3>${title}</h3><p>${instruction}</p></div><div class="lab-apparatus-body"><svg id="lab-apparatus-svg" viewBox="0 0 320 180" role="img" aria-label="${title}。下の条件ボタンでも操作できる。"><rect x="1" y="1" width="318" height="178" rx="10" fill="#f4f9f8" stroke="#bccfd1"/>${body}</svg><div class="lab-apparatus-readout"><span>${generator?"発生する電圧":solar?"発電電力":"誘導起電力"}</span><strong id="lab-apparatus-result">${num(z.value,3)} ${z.unit}</strong><span id="lab-apparatus-condition">${value} ${generator?"回/分":solar?"%":"（相対値）"}</span>${solar?"":'<button type="button" class="secondary" data-action="lab-apparatus-stop">止める</button>'}</div></div><p class="tiny">${solar?"光の強さを設定する模式操作。光源との距離の実測ではない。":"動かした速さで条件を選ぶ。手を離すと最後の条件を保持するモデルだよ。「止める」で0になる。"}</p></section>`;
+ }
+ function paintApparatus(){
+  const node=$("#lab-apparatus");if(!node||lesson?.kind!=="lab")return;
+  const kind=lesson.experiment;if(!directLabKinds.includes(kind))return;
+  const key=kind==="generator"?"rpm":kind==="solar"?"sun":"speed",value=labState[key],z=Experiments[kind].calc(labState);
+  const output=$("#lab-apparatus-result"),condition=$("#lab-apparatus-condition");
+  if(output)output.textContent=num(z.value,3)+" "+z.unit;
+  if(condition)condition.textContent=value+" "+(kind==="generator"?"回/分":kind==="solar"?"%":"（相対値）");
+  $("#lab-crank")?.setAttribute("transform","rotate("+apparatusPose.angle*180/Math.PI+" 111 88)");
+  $("#lab-magnet-handle")?.setAttribute("transform","translate("+apparatusPose.magnetX+" 88)");
+  $("#lab-sun-knob")?.setAttribute("transform","translate("+(40+value*2.4)+" 157)");
+  $("#lab-light-beam")?.setAttribute("opacity",String(value/100));
+ }
+ function apparatusPoint(e,svg){
+  const m=svg.getScreenCTM();if(!m)return null;const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(m.inverse());
+ }
+ function beginApparatusPointer(e){
+  if(lesson?.kind!=="lab"||!directLabKinds.includes(lesson.experiment)||apparatusDrag||e.button>0||e.isPrimary===false)return false;
+  const hit=e.target.closest("[data-apparatus-drag]"),svg=hit?.closest("#lab-apparatus-svg");if(!svg)return false;
+  const kind=lesson.experiment,p=apparatusPoint(e,svg);if(!p)return false;
+  const key=kind==="generator"?"rpm":kind==="solar"?"sun":"speed",angle=Math.atan2(p.y-88,p.x-111);
+  apparatusDrag={kind,key,svg,pointer:e.pointerId,initial:labState[key],initialPose:{...apparatusPose},x:p.x,angle,time:e.timeStamp};
+  try{svg.setPointerCapture(e.pointerId)}catch{}
+  e.preventDefault();if(kind==="solar")applyLabValue(key,apparatusSolar(p.x));return true;
+ }
+ function trackApparatusPointer(e){
+  const d=apparatusDrag;if(!d||e.pointerId!==d.pointer)return false;
+  const p=apparatusPoint(e,d.svg);if(!p)return true;e.preventDefault();
+  if(d.kind==="solar"){applyLabValue(d.key,apparatusSolar(p.x));return true;}
+  const dt=e.timeStamp-d.time;
+  if(d.kind==="generator"){
+   if(Math.hypot(p.x-111,p.y-88)<15)return true;
+   const next=Math.atan2(p.y-88,p.x-111),delta=angleDelta(d.angle,next);
+   if(dt>=20){apparatusPose.angle+=delta;const v=apparatusValue(d.kind,delta,dt);if(v!==null)applyLabValue(d.key,v);d.angle=next;d.time=e.timeStamp;}
+  }else{
+   const x=Math.max(54,Math.min(155,p.x)),delta=x-d.x;
+   if(dt>=20){apparatusPose.magnetX=x;const v=apparatusValue(d.kind,delta,dt);if(v!==null)applyLabValue(d.key,v);d.x=x;d.time=e.timeStamp;}
+  }
+  paintApparatus();return true;
+ }
+ function finishApparatusPointer(e,cancel=false){
+  const d=apparatusDrag;if(!d||d.pointer!==e.pointerId)return false;
+  apparatusDrag=null;try{if(d.svg.hasPointerCapture(e.pointerId))d.svg.releasePointerCapture(e.pointerId)}catch{}
+  if(cancel){apparatusPose=d.initialPose;applyLabValue(d.key,d.initial);paintApparatus()}
+  return true;
+ }
+ function stopApparatus(){if(lesson?.kind==="lab"&&["generator","induction"].includes(lesson.experiment))applyLabValue(lesson.experiment==="generator"?"rpm":"speed",0)}
  function labHTML(){
   const ex=Experiments[lesson.experiment],z=ex.calc(labState);
-  return `<div class="experiment lab-touch-experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p><div class="lab-touch-layout"><div class="lab-touch-controls"><h3>条件をえらぶ</h3><div class="controls">${ex.controls.map(labControlHTML).join("")}</div></div><div id="lab-result">${labResult(ex,z)}</div></div><div class="lab-record-actions"><button class="primary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button></div><div id="observations">${observationHTML()}</div><details><summary>実験のヒント</summary><p>まず予想して、条件を一つだけ変えよう。変える前と後を記録して比べてみよう。</p></details></div><details><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
+  return `<div class="experiment lab-touch-experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p>${directLabMarkup(lesson.experiment)}<div class="lab-touch-layout"><div class="lab-touch-controls"><h3>条件をえらぶ</h3><div class="controls">${ex.controls.map(labControlHTML).join("")}</div></div><div id="lab-result">${labResult(ex,z)}</div></div><div class="lab-record-actions"><button class="primary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button></div><div id="observations">${observationHTML()}</div><details><summary>実験のヒント</summary><p>まず予想して、条件を一つだけ変えよう。変える前と後を記録して比べてみよう。</p></details></div><details><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
  }
  function labResult(ex,z){
   const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
@@ -1098,6 +1165,7 @@ function backupCancel(){
  function action(name,target=selected){
   switch(name){
    case "lab-preset":case "lab-step":labButtonAction(name,target);break;
+   case "lab-apparatus-stop":stopApparatus();break;
    case "program-operator":if(lesson?.kind==="program"&&["lt","gt"].includes(target)){progState.op=target==="lt"?"<":">";updateWorkspace()}break;
     case "visual-demo-step":visualDemoStep(target);break;
     case "mini-inquiry-predict":miniInquiryAction("predict",target);break;
@@ -1228,14 +1296,14 @@ function backupCancel(){
   if(d.boardBg&&boardMode==="move"&&selected){const candidate=moveCandidate(selected,pointAt(e));if(!commitMove(candidate)){movePreview=candidate;paintMovePreview()}return}
  });
  app.addEventListener("pointerdown",e=>{
-  if(beginTerminalPointer(e)||beginPartPointer(e))return;
+  if(beginApparatusPointer(e)||beginTerminalPointer(e)||beginPartPointer(e))return;
   const group=e.target.closest("[data-wire]");if(!group||e.button>0||lesson?.kind!=="board"||confirmWire!==null)return;
   const p=pointAt(e);if(!p)return;const i=+group.dataset.wire,bend=e.target.dataset.bend;const w=wires[i];if(!w)return;
   wireDrag={i,bend:bend===undefined?null:+bend,start:p,startClient:[e.clientX,e.clientY],pointer:e.pointerId,group,original:clone(w),draft:null,moved:false};
   try{group.setPointerCapture(e.pointerId)}catch{}
  });
  app.addEventListener("pointermove",e=>{
-  if(trackTerminalPointer(e)||trackPartPointer(e))return;
+  if(trackApparatusPointer(e)||trackTerminalPointer(e)||trackPartPointer(e))return;
   const d=wireDrag;if(!d||e.pointerId!==d.pointer)return;
   if(!d.moved&&Math.hypot(e.clientX-d.startClient[0],e.clientY-d.startClient[1])<5)return;
   const p=pointAt(e);if(!p||wireBlockedAt(p))return;d.moved=true;e.preventDefault();
@@ -1250,9 +1318,9 @@ function backupCancel(){
   try{d.group.releasePointerCapture(e.pointerId)}catch{}
   if(d.moved){ignoreWireClickUntil=Date.now()+400;if(!cancel&&d.draft){checkpoint();wires[d.i]=d.draft;wireSelected=d.i;wireEditing=false;selected=null;pending=null;wirePoints=[];boardMode="wire"}updateWorkspace()}
  }
- app.addEventListener("pointerup",e=>{if(!finishTerminalPointer(e)&&!finishPartPointer(e))finishWireDrag(e)});
- app.addEventListener("pointercancel",e=>{if(!finishTerminalPointer(e,true)&&!finishPartPointer(e,true))finishWireDrag(e,true)});
- document.addEventListener?.("keydown",e=>{if(e.key==="Escape"){if(confirmWire!==null){e.preventDefault();closeWireConfirm()}else if(boardMode==="move"){e.preventDefault();cancelMove()}else if(terminalDrag){e.preventDefault();finishTerminalPointer({pointerId:terminalDrag.pointer},true)}else if(lesson?.kind==="board"&&pending){e.preventDefault();clearBoardConnection()}}});
+ app.addEventListener("pointerup",e=>{if(!finishApparatusPointer(e)&&!finishTerminalPointer(e)&&!finishPartPointer(e))finishWireDrag(e)});
+ app.addEventListener("pointercancel",e=>{if(!finishApparatusPointer(e,true)&&!finishTerminalPointer(e,true)&&!finishPartPointer(e,true))finishWireDrag(e,true)});
+ document.addEventListener?.("keydown",e=>{if(e.key==="Escape"){if(apparatusDrag){e.preventDefault();finishApparatusPointer({pointerId:apparatusDrag.pointer},true)}else if(confirmWire!==null){e.preventDefault();closeWireConfirm()}else if(boardMode==="move"){e.preventDefault();cancelMove()}else if(terminalDrag){e.preventDefault();finishTerminalPointer({pointerId:terminalDrag.pointer},true)}else if(lesson?.kind==="board"&&pending){e.preventDefault();clearBoardConnection()}}});
  app.addEventListener("cancel",e=>{if(e.target.id==="wire-confirm-dialog"){e.preventDefault();closeWireConfirm()}},true);
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
