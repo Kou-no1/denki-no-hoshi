@@ -732,6 +732,22 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: controlled coil predictions, relative bars, reciprocal topic and responsive layout");
+  // Four-band practice: visible color names, hidden answers and exact current comparison.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","resistor");await waitVisible(page,"#book-quiz");
+   const group=page.locator('[aria-label="抵抗器の色帯と電流"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   for(const [i,answer] of [[0,"1000 Ω"],[1,"220 Ω"],[2,"4700 Ω"]]){
+    const q=group.locator('[data-resistor-question="'+i+'"]');assert.equal(await q.locator("[data-resistor-band]").count(),4);assert.equal(await q.locator("details").getAttribute("open"),null);
+    await q.locator("summary").click();assert((await q.locator("details").innerText()).includes(answer));
+    await noOverflow(page,"resistor code "+i+" "+width);
+    await q.locator("summary").click();assert.equal(await q.locator("details").getAttribute("open"),null);
+   }
+   const result=group.locator('details').last();await result.locator("summary").click();assert.deepEqual(await result.locator(".ea-sheet-bar-track span").evaluateAll(els=>els.map(el=>parseFloat(el.style.width))),[100,50]);
+   await noOverflow(page,"resistor current "+width);
+   await group.locator('[data-action="book-topic"][data-target="ohm"]').click();await waitVisible(page,"#book-quiz");assert.equal(await group.count(),0);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: resistor color names, answer reveal, current comparison, related topic and responsive layout");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

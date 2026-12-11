@@ -1320,3 +1320,31 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),coilBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="コイルと電磁石の条件比較"'));
  console.log("OK: coil draft, controlled comparisons with existing experiments, relative scales and no storage writes");
+
+ // Resistor: exact-image exterior note and numerical four-band teaching diagrams.
+ const resistorDraft={...draftEntry,id:"resistor",kind:"exterior",revision:1,sha256:"62b0afc23f447359067ad48d0ac2d378b07fda5774b0148c6f7bb8ed6534e863",regions:[{part:1,x:.17,y:.56,zoom:2},{part:2,x:.45,y:.48,zoom:2}]};
+ const resistorReview=DV.draftReviewNote(resistorDraft);assert(resistorReview&&resistorReview.kind==="exterior");assert.equal(Object.keys(resistorReview.labels).length,2);
+ assert(!Object.prototype.hasOwnProperty.call(resistorReview.labels,"0"));assert(resistorReview.note.includes("内部抵抗体の位置候補は設定しない"));
+ assert(DV.draftRegionLabel(resistorDraft,EB.get("resistor"),2).includes("茶・黒・赤・金"));
+ assert.equal(DV.draftRegionExport(resistorDraft,EB.get("resistor"),resistorDraft.regions).entry.regions.length,2);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"detail"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...resistorDraft,...patch}),null);
+ assert(!DV.validBookAsset(resistorDraft));
+ for(const [bands,ohms,tolerance,min,max] of [
+  [["茶","黒","赤","金"],1000,5,950,1050],
+  [["赤","赤","茶","金"],220,5,209,231],
+  [["黄","紫","赤","金"],4700,5,4465,4935],
+  [["茶","黒","金","銀"],1,10,.9,1.1],
+  [["茶","黒","銀","茶"],.1,1,.099,.101],
+  [["茶","黒","黒","赤"],10,2,9.8,10.2]
+ ]){
+  const z=EB.resistorCode(bands);assert.equal(z.ohms,ohms);assert.equal(z.tolerance,tolerance);assert.equal(z.min,min);assert.equal(z.max,max);
+  const svg=EB.resistorCodeDiagram(bands);assert.equal((svg.match(/data-resistor-band=/g)||[]).length,4);assert(svg.includes(bands.join("・")));
+ }
+ for(const bad of [null,[],["黒","茶","赤","金"],["茶","金","赤","金"],["茶","黒","灰","金"],["茶","黒","赤","青"],["茶","黒","赤","金","銀"],["茶","黒",0,"金"],["茶","黒","偽色","金"]]){assert.equal(EB.resistorCode(bad),null);assert.equal(EB.resistorCodeDiagram(bad),"");}
+ const rCmp=EB.resistorCurrentComparison();assert.equal(rCmp.voltage,3);assert.deepEqual(Array.from(rCmp.cases,c=>c.milliamp),[3,1.5]);assert.deepEqual(Array.from(rCmp.cases,c=>c.width),[100,50]);
+ const resistorBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","resistor");assert(fake.innerHTML.includes('aria-label="抵抗器の色帯と電流"'));assert.equal((fake.innerHTML.match(/data-resistor-question=/g)||[]).length,3);
+ assert(fake.innerHTML.includes('data-target="resistance"')&&fake.innerHTML.includes('data-target="ohm"'));assert(fake.innerHTML.includes("https://www.koaglobal.com/product/library/resistor/marking"));
+ assert.equal(JSON.stringify([...stored.entries()]),resistorBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="抵抗器の色帯と電流"'));
+ console.log("OK: resistor exterior draft, four-band values, tolerance, fixed terminal voltage and storage isolation");
