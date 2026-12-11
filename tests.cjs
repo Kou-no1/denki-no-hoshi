@@ -1086,3 +1086,22 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"cutaway"},{kind:"exterior"}])assert.equal(DV.draftReviewNote({...generatorDraft,...patch}),null);
  assert(!DV.validBookAsset(generatorDraft));
  console.log("OK: generator transparent-case exact-image draft triage and three region candidates");
+
+ // Capacitor: exact-image triage must not label separator paper as dielectric.
+ const capacitorDraft={...draftEntry,id:"capacitor",kind:"cutaway",revision:1,sha256:"cb2d9d459e4d50bd3e2b8c995bc6b9d7b2343bb0503248f7d1c307e4e1ef52ae",regions:[{part:0,x:.43,y:.33,zoom:3},{part:2,x:.81,y:.66,zoom:2}]};
+ const capacitorReview=DV.draftReviewNote(capacitorDraft);
+ assert(capacitorReview&&capacitorReview.kind==="cutaway");
+ assert.equal(Object.keys(capacitorReview.labels).length,2);
+ assert(!Object.prototype.hasOwnProperty.call(capacitorReview.labels,"1"));
+ assert(capacitorReview.note.includes("酸化皮膜")&&capacitorReview.note.includes("紙の層とは異なる"));
+ assert(DV.draftRegionLabel(capacitorDraft,EB.get("capacitor"),0).includes("アルミ箔"));
+ assert(DV.draftReviewHTML(capacitorDraft,EB.get("capacitor")).includes("絶縁体（誘電体）"));
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"detail"},{kind:"exterior"}])assert.equal(DV.draftReviewNote({...capacitorDraft,...patch}),null);
+ assert(!DV.validBookAsset(capacitorDraft));
+ const capBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","capacitor");
+ assert(fake.innerHTML.includes("電解紙と誘電体の酸化皮膜は別のもの"));
+ assert(fake.innerHTML.includes("https://www.chemi-con.co.jp/faq/detail.php?id=alStructure"));
+ assert.equal(JSON.stringify([...stored.entries()]),capBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes("発展：アルミ電解コンデンサーのしくみ"));
+ console.log("OK: capacitor draft, dielectric caution and source-based structure explanation");
