@@ -1193,3 +1193,37 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 #observations:empty{display:none}
 @media(max-width:850px){.lab-direct-stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"apparatus" "controls" "result";gap:10px}.lab-direct-stage .lab-apparatus-heading h3{font-size:18px}}
 @media print{.lab-direct-stage{display:block}.lab-direct-stage .lab-stage-apparatus{margin-bottom:8px}.lab-record-count{display:none}.lab-disclosure{background:white}}
+
+/* Illustration-led choice cards. Keep all 39 mission IDs and keyboard buttons. */
+.home-quick{margin:14px 0 18px}
+.home-quick-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.home-quick-heading h2{font-size:clamp(19px,3vw,25px);margin:0}
+.home-quick-heading>span{font-size:12px;color:#526c78}
+.home-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.home-quick-card{min-width:0;display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px;min-height:88px;border:1px solid #9cb9c0;border-radius:11px;background:#fff;padding:8px;text-align:left;overflow-wrap:anywhere}
+.home-quick-card:hover{border-color:#28566a;background:#edf5f5}
+.home-quick-card>span:last-child{display:grid;gap:3px;line-height:1.5;min-width:0}
+.home-quick-card strong{font-size:15px}
+.home-quick-card small{font-size:12px;color:#3c6574}
+.mission-thumbnail{min-width:0;display:grid;place-items:center;overflow:hidden}
+.mission-thumbnail .dv-art{width:min(100%,calc(108px * var(--dv-aspect)));height:auto;max-width:100%;border-radius:8px}
+.home-quick-card .mission-thumbnail .dv-art{width:min(100%,calc(64px * var(--dv-aspect)))}
+.mission-select-title{font-size:clamp(20px,3vw,26px);margin:14px 0 8px}
+.learning-unit{margin:10px 0;padding:10px 12px}
+.learning-unit h3{font-size:17px;margin-bottom:2px}
+.learning-unit .mission-group-progress{font-size:12px;color:#526b75;margin:0 0 7px}
+.mission.mission-visual-card{min-height:0;padding:10px;gap:6px;border-top-width:3px}
+.mission-visual-card .mission-card-top{gap:4px;align-items:center}
+.mission-visual-card .number{width:30px;height:30px;font-size:16px;line-height:1.1}
+.mission-visual-card .status{font-size:11px;color:#46616b;line-height:1.4}
+.mission-visual-card .mission-thumbnail{height:118px;background:#ffffff99;border-radius:8px;padding:5px}
+.mission-visual-card .mission-card-copy strong{font-size:17px;line-height:1.55;margin:0 0 3px;overflow-wrap:anywhere}
+.mission-visual-card .mission-card-copy small{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.mission-visual-card .mission-card-foot{padding-top:4px;line-height:1.4}
+@media(max-width:850px){.home-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){.mission-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.mission.mission-visual-card{padding:7px;gap:5px}.mission-visual-card .mission-thumbnail{height:88px;padding:4px}.mission-thumbnail .dv-art{width:min(100%,calc(80px * var(--dv-aspect)))}.mission-visual-card .mission-card-copy strong{font-size:15px;line-height:1.5}.mission-visual-card .mission-card-copy small{font-size:12px;line-height:1.4}.mission-visual-card .mission-card-foot{font-size:11px}.home-quick-card{grid-template-columns:44px minmax(0,1fr);gap:5px;min-height:80px;padding:6px}.home-quick-card strong{font-size:13px}.home-quick-card small{font-size:11px}.home-quick-card .mission-thumbnail .dv-art{width:min(100%,calc(44px * var(--dv-aspect)))}.learning-unit{padding:8px}}
+@media(max-width:375px){.home-quick-card{grid-template-columns:1fr;justify-items:center;text-align:center;min-height:100px}.home-quick-card .mission-thumbnail{height:45px;width:68px}.home-quick-card .mission-thumbnail .dv-art{width:min(100%,calc(43px * var(--dv-aspect)))}.mission-visual-card .mission-card-copy strong{font-size:14px}}
+@media print{.home-quick{display:none}}
+
+.home-quick-card .mission-thumbnail .dv-art{min-width:26px;min-height:26px;width:min(100%,max(26px,calc(48px * var(--dv-aspect))))}
+.mission-visual-card .mission-thumbnail .dv-art{min-width:26px;min-height:26px}

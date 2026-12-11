@@ -986,6 +986,19 @@ async function main(){
    await noOverflow(page,"compact direct lab "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: compact stage, lazy support, live graph, recording and reflection memo");
+  // Quick launches and image-led mission cards are direct navigation, not a second selection step.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();
+   const quick=page.locator(".home-quick-card");assert.equal(await quick.count(),4);
+   await quick.filter({has:page.locator('[data-visual-id="generator"]')}).click();await waitVisible(page,"#lab-apparatus-svg");assert.equal(await page.locator("#lab-apparatus").getAttribute("data-apparatus"),"generator");
+   await click(page,"back");const cards=page.locator(".mission-list .mission-visual-card");
+   assert.equal(await cards.count(),4);assert.equal(await cards.locator(".mission-thumbnail img").count(),4);
+   assert(await cards.first().evaluate(el=>el.getBoundingClientRect().top<document.querySelector("#visual-demo").getBoundingClientRect().top));
+   assert((await cards.first().boundingBox()).height>=44);
+   await cards.filter({has:page.locator('[data-visual-id="solar"]')}).click();await waitVisible(page,"#lab-apparatus-svg");assert.equal(await page.locator("#lab-apparatus").getAttribute("data-apparatus"),"solar");
+   await click(page,"back");await noOverflow(page,"image led course "+width);
+  }
+  console.log("OK: quick launch, mission illustration links, touch size and course-first layout");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
