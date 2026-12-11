@@ -1491,7 +1491,7 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
 
  // Touch-first controls: every preset is valid, step-aligned, and present in all lab missions.
  for(const l of D.lessons.filter(l=>l.kind==="lab")){
-  A.begin(l);const ex=E[l.experiment];assert(fake.innerHTML.includes('class="experiment lab-touch-experiment"'));
+  A.begin(l);const ex=E[l.experiment];assert(/class="experiment lab-touch-experiment(?:\s|")/.test(fake.innerHTML));
   for(const c of ex.controls){
    const choices=A.labPresets(l.experiment,c);assert(choices.length>=2&&choices.length<=5);
    assert.equal(new Set(choices).size,choices.length);
