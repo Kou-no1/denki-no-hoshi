@@ -1181,3 +1181,31 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),solarBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="光電池の原理と構造"'));
  console.log("OK: solar exterior draft, junction distinction, model-derived comparison and worksheet link");
+
+ // Ammeter exterior draft: visible apparatus only, exact mathematical scale separately.
+ const ammeterDraft={...draftEntry,id:"ammeter",kind:"exterior",revision:1,sha256:"3963191766e7db967156121df7ab80c74fff0050c954c092e1dafaceea9ea9c5",regions:[{part:0,x:.573,y:.694,zoom:2},{part:2,x:.48,y:.35,zoom:2}]};
+ const ammeterReview=DV.draftReviewNote(ammeterDraft);
+ assert(ammeterReview&&ammeterReview.kind==="exterior");assert.equal(Object.keys(ammeterReview.labels).length,2);
+ assert(!Object.prototype.hasOwnProperty.call(ammeterReview.labels,"1"));
+ assert(ammeterReview.note.includes("画像から数値を読み取らない"));
+ assert.equal(DV.draftRegionExport(ammeterDraft,EB.get("ammeter"),ammeterDraft.regions).entry.regions.length,2);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"detail"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...ammeterDraft,...patch}),null);
+ assert(!DV.validBookAsset(ammeterDraft));
+ for(let i=0;i<=10;i++){
+  assert.equal(EB.ammeterReading(i),i*50);
+  const svg=EB.ammeterScale(i);assert.equal((svg.match(/data-meter-division=/g)||[]).length,11);
+  assert.equal((svg.match(/data-meter-needle=/g)||[]).length,1);
+  assert(svg.includes('data-meter-index="'+i+'"'));
+ }
+ for(const n of [-1,11,.5,NaN,Infinity,"3",null]){assert.equal(EB.ammeterReading(n),null);assert.equal(EB.ammeterScale(n),"");}
+ const ampBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","ammeter");
+ assert(fake.innerHTML.includes('aria-label="電流計のしくみと目盛り"'));
+ const ampPlain=fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>|<rp>[\s\S]*?<\/rp>/g,"").replace(/<[^>]*>/g,"");
+ assert(ampPlain.includes("150 mA")&&ampPlain.includes("350 mA"));
+ assert(ampPlain.includes("回路への影響")&&ampPlain.includes("家庭用電源は測定しない"));
+ assert(fake.innerHTML.includes('data-target="voltmeter"'));
+ assert(fake.innerHTML.includes("https://r7-kagaku.gakuto-plus.jp/2-3/2-2/2p248/"));
+ assert.equal(JSON.stringify([...stored.entries()]),ampBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電流計のしくみと目盛り"'));
+ console.log("OK: ammeter draft, precise scale across eleven values, answers, safety, links and storage isolation");

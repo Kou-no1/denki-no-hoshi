@@ -645,6 +645,25 @@ async function main(){
   }
   console.log("OK: image zoom, pan, region focus, reset and failed-image fallback in Chromium (synthetic fixture)");
 
+  // Accurate reading exercise: answers closed by default and same page remains readable.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","ammeter");await waitVisible(page,"#book-quiz");
+   const meter=page.locator('[aria-label="電流計のしくみと目盛り"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   assert.equal(await meter.locator(".ea-meter-scale").count(),2);
+   for(const [i,index,answer] of [[0,3,"150 mA"],[1,7,"350 mA"]]){
+    const item=meter.locator('[data-meter-example="'+i+'"]');
+    assert.equal(await item.locator("svg").getAttribute("data-meter-index"),String(index));
+    assert.equal(await item.locator("[data-meter-division]").count(),11);
+    assert.equal(await item.locator("details").getAttribute("open"),null);
+    await item.locator("summary").click();assert((await item.locator("details").innerText()).includes(answer));
+    await item.locator("summary").click();assert.equal(await item.locator("details").getAttribute("open"),null);
+   }
+   await noOverflow(page,"ammeter reading "+width);
+   await meter.locator('[data-action="book-topic"][data-target="voltmeter"]').click();await waitVisible(page,"#book-quiz");
+   assert.equal(await meter.count(),0);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: responsive meter reading, answer toggles, related topic and storage isolation");
+
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
