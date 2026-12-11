@@ -1585,16 +1585,96 @@ function backupCancel(){
   const cfg=config(),condition=p==="button"?(st.op===">"?"sensor":"!sensor"):`sensor ${st.op} ${st.threshold}`;
   return `basic.forever(function () {\n    let sensor = ${cfg[3]}\n    if (${condition}) {\n        ${display.replaceAll("\\n","\n")}\n    } else {\n        basic.clearScreen()\n    }\n    serial.writeValue("sensor", ${p==="button"?"sensor ? 1 : 0":"sensor"})\n    basic.pause(100)\n})`;
  }
+ // Direct virtual input choices and branch trace share the same model as sliders and exported code.
+ const programSamples={
+  light:{input:[[0,"◐","暗い"],[100,"◒","中くらい"],[255,"☀","明るい"]],threshold:[50,100,150,200],unit:""},
+  temp:{input:[[15,"❄","低い温度"],[28,"◐","中くらい"],[40,"☀","高い温度"]],threshold:[15,20,28,35],unit:"℃"},
+  sound:{input:[[10,"·","静か"],[100,"♫","中くらい"],[240,"♪","大きい音"]],threshold:[50,100,150,200],unit:""},
+  button:{input:[[0,"○","離す"],[1,"●","押す"]],threshold:[],unit:""},
+  blink:{input:[],threshold:[],unit:"ms"}
+ };
+ function programTrace(program,state,elapsed=0){
+  const on=ElectricityBook.programLEDOn(program,state,state.sensor,elapsed);
+  if(program==="blink"){const cycle=2*state.delay;return {on,branch:!state.enabled?"stopped":on?"on":"off",cycle,phase:state.enabled&&cycle>0?Math.max(0,elapsed)%cycle:0,relation:""};}
+  const relation=program==="button"?(state.sensor===1?"押している":"離している"):(state.sensor<state.threshold?"<":state.sensor>state.threshold?">":"=");
+  return {on,branch:on?"on":"off",relation,cycle:0,phase:0};
+ }
+ function programChoiceRow(key,values,value){
+  return `<div class="program-choice-row" role="group" aria-label="${key==="sensor"?"センサーの条件":key==="threshold"?"基準値":"待ち時間"}">${values.map(([n,icon,label])=>`<button type="button" class="program-choice" data-action="program-value" data-target="${key}:${n}" data-program-key="${key}" data-program-value="${n}" aria-pressed="${value===n}" ${key==="sensor"&&serialActive?"disabled":""}>${icon?`<span class="program-choice-symbol" aria-hidden="true">${esc(icon)}</span>`:""}<strong>${esc(label)}</strong>${key==="sensor"&&lesson.program!=="button"?`<small>${n}${programSamples[lesson.program].unit}</small>`:""}</button>`).join("")}</div>`;
+ }
+ function programInputControls(){
+  const p=lesson.program,st=progState,cfg=config(),sample=programSamples[p];
+  if(p==="blink")return `<button type="button" class="primary program-run" data-action="blink" data-keep="program-run" aria-pressed="${st.enabled}">${st.enabled?"■ 停止":"▶ 実行"}</button>`;
+  return `<section class="program-input"><h4>${p==="button"?"ボタンAを操作":"センサーをためす"}</h4>${programChoiceRow("sensor",sample.input,st.sensor)}${p==="button"?'<p class="tiny">押す・離すで状態を選ぶよ。本体のAボタンでも切り替えられる。</p>':`<button type="button" class="secondary program-boundary" data-action="program-boundary" ${serialActive?"disabled":""}>基準と同じ値をためす</button>`}<label for="sensor">${cfg[0]}（仮想センサー） <output id="sensorout">${st.sensor}</output></label><input type="range" id="sensor" min="${cfg[1]}" max="${cfg[2]}" step="1" value="${st.sensor}" ${serialActive?"disabled":""}>${p==="light"||p==="sound"?'<p class="tiny">画面内の0〜255の相対値。実際の照度・音量を測っているわけではないよ。</p>':""}</section>`;
+ }
+ function programThresholdControls(){
+  const p=lesson.program,st=progState,cfg=config();
+  if(p==="button")return "";
+  return `<div class="program-threshold"><label for="threshold">基準 <output id="threshold-out">${st.threshold}</output></label>${programChoiceRow("threshold",programSamples[p].threshold.map(n=>[n,"",String(n)+programSamples[p].unit]),st.threshold)}<input type="range" id="threshold" min="${cfg[1]}" max="${cfg[2]}" step="1" value="${st.threshold}"></div>`;
+ }
+ function programDelayControls(){
+  return `<label for="delay">待つ <output id="delay-out">${progState.delay}ms</output></label>${programChoiceRow("delay",[200,500,1000,2000].map(n=>[n,"",num(n/1000,1)+"秒"]),progState.delay)}<input id="delay" type="range" min="100" max="2000" step="100" value="${progState.delay}">`;
+ }
+ function programFlowMarkup(){
+  if(lesson.program==="blink")return `<section class="program-trace" id="program-trace"><h3>今の実行場所</h3><div class="program-trace-cycle"><span data-program-branch="on">点灯して待つ</span><span aria-hidden="true">→</span><span data-program-branch="off">消灯して待つ</span></div><p class="program-trace-summary" id="program-trace-summary"></p><p class="tiny">点灯・消灯を1組としてくり返すよ。</p></section>`;
+  return `<section class="program-trace" id="program-trace"><h3>今の条件と実行結果</h3><div class="program-trace-equation"><span id="program-trace-input"></span><span id="program-trace-relation"></span><span id="program-trace-threshold"></span></div><p class="program-trace-summary" id="program-trace-summary"></p><div class="program-trace-branches"><div data-program-branch="on"><strong>条件に合う</strong><span>LEDをつける</span></div><div data-program-branch="off"><strong>条件に合わない</strong><span>LEDをけす</span></div></div></section>`;
+ }
+ function setProgramValue(key,raw){
+  if(lesson?.kind!=="program"||!Number.isFinite(raw))return false;
+  const p=lesson.program,cfg=config();
+  if(key==="sensor"||key==="threshold"){
+   if(p==="blink"||key==="threshold"&&p==="button"||key==="sensor"&&serialActive)return false;
+   progState[key]=Math.max(cfg[1],Math.min(cfg[2],Math.round(raw)));
+  }else if(key==="delay"&&p==="blink"){
+   progState.delay=Math.max(100,Math.min(2000,Math.round(raw/100)*100));blinkStart=Date.now();
+  }else return false;
+  updateProgram();return true;
+ }
+ function programValueAction(target){
+  const [key,raw,...rest]=String(target).split(":");if(rest.length||raw===undefined||raw.trim()==="")return;
+  setProgramValue(key,Number(raw));
+ }
+ function paintProgramTrace(trace){
+  const box=$("#program-trace");if(!box)return;
+  if(box.dataset.programBranch!==trace.branch){
+   box.dataset.programBranch=trace.branch;
+   for(const el of app.querySelectorAll("[data-program-branch],[data-program-output]")){
+    const active=(el.dataset.programBranch??el.dataset.programOutput)===trace.branch;el.classList.toggle("is-active",active);
+    if(active)el.setAttribute("aria-current","step");else el.removeAttribute("aria-current");
+   }
+  }
+  const p=lesson.program,st=progState,summary=$("#program-trace-summary");
+  let message;
+  if(p==="blink")message=(st.enabled?trace.on?"点灯して待つ":"消灯して待つ":"停止中")+" ／ 1周期 "+trace.cycle+" ms";
+  else{
+   const a=$("#program-trace-input"),r=$("#program-trace-relation"),b=$("#program-trace-threshold");
+   if(p==="button"){a.textContent=trace.relation;r.textContent="→";b.textContent=st.op===">"?"押したとき":"離したとき";}
+   else{a.textContent=st.sensor;r.textContent=trace.relation;b.textContent=st.threshold;}
+   message=trace.on?"条件に合う → 点灯":"条件に合わない → 消灯";
+   if(p!=="button"&&trace.relation==="=")message="基準と同じ値 → 消灯";
+  }
+  if(summary&&summary.dataset.message!==message){summary.dataset.message=message;summary.innerHTML=rubyText(message)}
+ }
  function programHTML(){
   const cfg=config(),p=lesson.program,st=progState;
-  return `<div class="program-grid"><div class="device-pane"><p class="tiny">バーチャル micro:bit ${p==="sound"?"V2":""}</p><svg id="microbit" viewBox="0 0 280 210" aria-label="microbit LED表示"><rect x="20" y="25" width="240" height="155" rx="15" fill="#263641"/><path d="M25 55H255" stroke="#435563" stroke-width="2"/><rect x="119" y="15" width="42" height="15" rx="4" fill="#8b9fa8"/><g data-action="button-a" role="button" tabindex="0" aria-label="ボタンA"><rect x="38" y="78" width="38" height="38" rx="8" fill="#98a9ad"/><text x="57" y="102" text-anchor="middle" fill="#25343d">A</text></g><rect x="204" y="78" width="38" height="38" rx="8" fill="#98a9ad"/><text x="223" y="102" text-anchor="middle" fill="#25343d">B</text>${Array.from({length:25},(_,i)=>`<rect class="micro-led" x="${99+i%5*18}" y="${52+Math.floor(i/5)*18}" width="12" height="12" rx="2" fill="#4c5358"/>`).join("")}${[53,97,140,183,227].map(x=>`<circle cx="${x}" cy="169" r="12" fill="#d6b16b"/><circle cx="${x}" cy="169" r="6" fill="#263641"/>`).join("")}</svg><p id="program-status" role="status"></p>${p==="blink"?`<button class="primary" data-action="blink">${st.enabled?"停止":"実行"}</button>`:`<label>${cfg[0]}（仮想センサー）<output id="sensorout">${st.sensor}</output><input type="range" id="sensor" min="${cfg[1]}" max="${cfg[2]}" step="1" value="${st.sensor}"></label>`}<p class="tiny" id="serial-status">${serialActive?"実機データ受信中":"仮想センサー"}</p></div><div class="block-pane"><h3>プログラムを組み立てる</h3><div class="block forever">ずっと くり返す<div class="block inner">${p==="blink"?`<div class="block output">LEDをつける</div><label>待つ <output id="delay-out">${st.delay}ms</output><input id="delay" type="range" min="100" max="2000" step="100" value="${st.delay}"></label><div class="block output">LEDをけす</div><p>同じ時間だけ待つ</p>`:`<label>もし ${cfg[0]} </label><div class="program-operator" role="group" aria-label="条件を選ぶ"><button type="button" data-action="program-operator" data-target="lt" data-keep="operator-lt" aria-pressed="${st.op==="<"}">${p==="button"?"押していない":"より小さい"}</button><button type="button" data-action="program-operator" data-target="gt" data-keep="operator-gt" aria-pressed="${st.op===">"}">${p==="button"?"押した":"より大きい"}</button></div>${p==="button"?"":`<label>基準 <output id="threshold-out">${st.threshold}</output><input id="threshold" type="range" min="${cfg[1]}" max="${cfg[2]}" value="${st.threshold}"></label>`}<div class="block output">LEDをつける</div><p>そうでなければ</p><div class="block output">LEDをけす</div>`}</div></div></div></div>
+  return `<div class="program-grid"><div class="device-pane"><p class="tiny">バーチャル micro:bit ${p==="sound"?"V2":""}</p><svg id="microbit" viewBox="0 0 280 210" aria-label="microbit LED表示"><rect x="20" y="25" width="240" height="155" rx="15" fill="#263641"/><path d="M25 55H255" stroke="#435563" stroke-width="2"/><rect x="119" y="15" width="42" height="15" rx="4" fill="#8b9fa8"/><g ${p==="button"?`data-action="button-a" role="button" tabindex="0" aria-label="仮想ボタンAの状態を切り替える" aria-pressed="${st.sensor===1}"`:'aria-hidden="true"'}><rect x="38" y="78" width="38" height="38" rx="8" fill="#98a9ad"/><text x="57" y="102" text-anchor="middle" fill="#25343d">A</text></g><rect x="204" y="78" width="38" height="38" rx="8" fill="#98a9ad"/><text x="223" y="102" text-anchor="middle" fill="#25343d">B</text>${Array.from({length:25},(_,i)=>`<rect class="micro-led" x="${99+i%5*18}" y="${52+Math.floor(i/5)*18}" width="12" height="12" rx="2" fill="#4c5358"/>`).join("")}${[53,97,140,183,227].map(x=>`<circle cx="${x}" cy="169" r="12" fill="#d6b16b"/><circle cx="${x}" cy="169" r="6" fill="#263641"/>`).join("")}</svg><p id="program-status" role="status"></p>${programInputControls()}<p class="tiny" id="serial-status">${serialActive?"実機データ受信中":"仮想センサー"}</p></div><div class="block-pane"><h3>プログラムを組み立てる</h3><div class="block forever">ずっと くり返す<div class="block inner">${p==="blink"?`<div class="block output" data-program-output="on">LEDをつける</div>${programDelayControls()}</label><div class="block output" data-program-output="off">LEDをけす</div><p>同じ時間だけ待つ</p>`:`<label>もし ${cfg[0]} </label><div class="program-operator" role="group" aria-label="条件を選ぶ"><button type="button" data-action="program-operator" data-target="lt" data-keep="operator-lt" aria-pressed="${st.op==="<"}">${p==="button"?"押していない":"より小さい"}</button><button type="button" data-action="program-operator" data-target="gt" data-keep="operator-gt" aria-pressed="${st.op===">"}">${p==="button"?"押した":"より大きい"}</button></div>${programThresholdControls()}<div class="block output" data-program-output="on">LEDをつける</div><p>そうでなければ</p><div class="block output" data-program-output="off">LEDをけす</div>`}</div></div></div>${programFlowMarkup()}</div>
   <section class="transfer"><h3>公式動画で学ぼう</h3><p class="tiny">micro:bit Educational Foundation の公式教材。再生する場合のみ外部動画を読み込みます。</p><div id="video-container"><button class="secondary" data-action="video">▶ ${esc(embeddedVideos[p][1])}を見る</button></div><h3 style="margin-top:20px">本物のmicro:bitで試そう</h3><p>MakeCodeを開いて「JavaScript」に切り替え、下のコードを貼り付けよう。USBで接続してダウンロードすれば実機で試せるよ。</p><div class="actions"><button class="secondary" data-action="copy-code">コードをコピー</button><a class="primary" href="https://makecode.microbit.org/" target="_blank" rel="noopener">MakeCodeを開く ↗</a><a class="secondary" href="${video[p]}" target="_blank" rel="noopener">公式の動画・教材 ↗</a></div><details><summary>JavaScriptコードを見る</summary><pre id="code">${esc(codeText())}</pre></details>${p==="blink"?"":'<p>実機に転送後、対応するChromeでUSBシリアルを開くとセンサー値を表示できます。MakeCode側の接続・シリアルを閉じてから試してください。</p><button class="secondary" data-action="serial">'+(serialActive?"実機データ接続を終了":"USBセンサー接続（実験機能）")+'</button>'}<p><a href="https://makecode.microbit.org/device/usb" target="_blank" rel="noopener">USB転送の公式手順 ↗</a></p><p class="tiny">Chromebookの管理設定・機種によってUSB接続できない場合があります。アプリからの直接書き込みは未対応。実機操作には先生・保護者の確認が必要です。</p></section>`;
  }
  function updateProgram(){
   if(lesson?.kind!=="program")return;
-  const on=programOn();app.querySelectorAll(".micro-led").forEach(e=>e.setAttribute("fill",on?"#f75c5c":"#4c5358"));if($("#program-status"))$("#program-status").innerHTML=rubyText(on?"● LED 点灯":"○ LED 消灯");
-  if($("#sensorout"))$("#sensorout").textContent=progState.sensor;if($("#sensor"))$("#sensor").value=progState.sensor;if($("#threshold-out"))$("#threshold-out").textContent=progState.threshold;if($("#delay-out"))$("#delay-out").textContent=progState.delay+"ms";if($("#code"))$("#code").textContent=codeText();
-  refreshMissionGoal();
+  const trace=programTrace(lesson.program,progState,Date.now()-blinkStart),on=trace.on,status=$("#program-status");
+  if(status&&status.dataset.on!==String(on)){
+   status.dataset.on=String(on);app.querySelectorAll(".micro-led").forEach(e=>e.setAttribute("fill",on?"#f75c5c":"#4c5358"));status.innerHTML=rubyText(on?"● LED 点灯":"○ LED 消灯");
+  }
+  for(const key of ["sensor","threshold","delay"]){
+   const input=$("#"+key),out=$(key==="sensor"?"#sensorout":"#"+key+"-out"),v=progState[key];
+   if(input&&input.value!==String(v))input.value=String(v);
+   const shown=key==="delay"?v+"ms":String(v);if(out&&out.textContent!==shown)out.textContent=shown;
+  }
+  app.querySelectorAll("[data-program-key]").forEach(el=>{const pressed=String(Number(el.dataset.programValue)===progState[el.dataset.programKey]);if(el.getAttribute("aria-pressed")!==pressed)el.setAttribute("aria-pressed",pressed)});
+  const button=$("#microbit [data-action='button-a']");if(button)button.setAttribute("aria-pressed",String(progState.sensor===1));
+  const code=$("#code");if(code){const s=codeText();if(code.textContent!==s)code.textContent=s}
+  paintProgramTrace(trace);refreshMissionGoal();
  }
  function programGoal(){const p=lesson.program,s=progState;return p==="blink"?s.enabled:p==="button"?programOn(1)&&!programOn(0):p==="light"?programOn(0)&&!programOn(255):p==="temp"?!programOn(15)&&programOn(40):!programOn(10)&&programOn(240)}
  async function closeSerial(){
@@ -1628,6 +1708,8 @@ function backupCancel(){
    case "lab-charge-play":chargeAction(target);break;
    case "lab-crane-move":craneAction(target);break;
    case "lab-energy-play":lampAction(target);break;
+   case "program-value":programValueAction(target);break;
+   case "program-boundary":if(lesson?.kind==="program"&&["light","temp","sound"].includes(lesson.program))setProgramValue("sensor",progState.threshold);break;
    case "program-operator":if(lesson?.kind==="program"&&["lt","gt"].includes(target)){progState.op=target==="lt"?"<":">";updateWorkspace()}break;
     case "visual-demo-step":visualDemoStep(target);break;
     case "mini-inquiry-predict":miniInquiryAction("predict",target);break;
@@ -1731,7 +1813,7 @@ function backupCancel(){
    case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();paintLabRecords();break}
    case "clear-record":if(observations.length&&!confirm("比較の記録を消しますか？"))break;observations=[];paintLabRecords();break;
    case "blink":progState.enabled=!progState.enabled;blinkStart=Date.now();stopBlink();if(progState.enabled)blinkTimer=setInterval(updateProgram,60);updateWorkspace();break;
-   case "button-a":if(lesson.program==="button"){progState.sensor=progState.sensor?0:1;updateProgram()}break;
+   case "button-a":if(lesson?.program==="button")setProgramValue("sensor",progState.sensor?0:1);break;
    case "copy-code":if(navigator.clipboard)navigator.clipboard.writeText(codeText()).then(()=>notify("コードをコピーしたよ！"),()=>notify("コード欄から手動でコピーしてね。"));else notify("コード欄から手動でコピーしてね。");break;
    case "serial":connectSerial();break;
   }
@@ -1793,7 +1875,7 @@ function backupCancel(){
  app.addEventListener("input",e=>{
   const t=e.target;if(t.id==="iv-note"||t.id==="iv-prediction"){inventText(t.id==="iv-note"?"note":"prediction",t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
   if(t.dataset.lab){applyLabValue(t.dataset.lab,Number(t.value));return}
-  if(["sensor","threshold","delay"].includes(t.id)){progState[t.id]=+t.value;updateProgram();return}
+  if(["sensor","threshold","delay"].includes(t.id)){setProgramValue(t.id,+t.value);return}
   if(t.id==="coil-turns"){
    const p=parts.find(p=>p.id===selected&&p.type==="coil");
    if(!p)return;

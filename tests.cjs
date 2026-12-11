@@ -8,7 +8,7 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,missionGoalState,labGraphView,setLab:s=>{labState=s},codeText,Routing,missionVisual,missionPreviewSpec,missionPreviewMarkup,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,lampComparison,lampElapsed,placementCandidate,findPlacement,addBoardPart,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,programTrace,setProgramValue,getProg:()=>progState,missionGoalState,labGraphView,setLab:s=>{labState=s},codeText,Routing,missionVisual,missionPreviewSpec,missionPreviewMarkup,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,lampComparison,lampElapsed,placementCandidate,findPlacement,addBoardPart,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -1597,3 +1597,15 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  for(const f of [10,50,200]){const s={f,r:5},z=E.rlc.calc(s),v=A.labGraphView("rlc",s,z);assert.equal(v.marker.x,f);assert(near(v.marker.y,5/Math.hypot(5,2*Math.PI*f*.1-1/(2*Math.PI*f*.0001))));assert.equal(v.yMax,1);}
  assert.equal(A.labGraphView("ac",{},{}).yMin,-10);assert.equal(A.labGraphView("ac",{},{}).yMax,10);
  console.log("OK: all 39 live goal predicates, warning precedence, no progress writes and graph markers");
+
+ // The execution trace uses the same condition model, including strict equality and loop phases.
+ for(const p of ["light","temp","sound"])for(const op of ["<",">"])for(const sensor of [0,99,100,101,255]){
+  const st={sensor,threshold:100,op},z=A.programTrace(p,st);assert.equal(z.on,EB.programLEDOn(p,st,sensor));assert.equal(z.relation,sensor<100?"<":sensor>100?">":"=");assert.equal(z.branch,z.on?"on":"off");
+ }
+ for(const op of ["<",">"])for(const sensor of [0,1]){const st={sensor,op};assert.equal(A.programTrace("button",st).on,EB.programLEDOn("button",st,sensor));}
+ for(const elapsed of [0,199,200,399,400]){const z=A.programTrace("blink",{enabled:true,delay:200},elapsed);assert.equal(z.cycle,400);assert.equal(z.on,elapsed%400<200);}
+ assert.equal(A.programTrace("blink",{enabled:false,delay:200},0).branch,"stopped");
+ for(const l of D.lessons.filter(l=>l.kind==="program")){A.begin(l);assert(fake.innerHTML.includes('id="program-trace"'));assert(fake.innerHTML.includes('data-program-output="on"'));assert(fake.innerHTML.includes('data-action="program-value"'));}
+ A.begin(D.lessons.find(l=>l.id==="p-1"));assert(A.setProgramValue("sensor",300));assert.equal(A.getProg().sensor,255);assert(A.setProgramValue("threshold",50));assert.equal(A.getProg().threshold,50);assert(!A.setProgramValue("delay",500));
+ A.begin(D.lessons.find(l=>l.id==="p-5"));assert(A.setProgramValue("delay",555));assert.equal(A.getProg().delay,600);assert(!A.setProgramValue("sensor",1));
+ console.log("OK: five program controls, strict boundary trace, delay phases and code model");

@@ -1031,6 +1031,21 @@ async function main(){
    await openHome();await page.locator('.grade-entry[data-course="code"]').click();await page.locator('.mission-list [data-lesson="p-1"]').first().click();await waitVisible(page,"#mission-live");assert.equal(await live.getAttribute("data-goal-state"),"try");await click(page,"program-operator","lt");assert.equal(await live.getAttribute("data-goal-state"),"ready");
   }
   console.log("OK: live goal state for board, lab and program, warning, graph sync and reflection focus");
+  // Direct micro:bit controls and live execution branch, with actual LED output and no storage changes.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await page.locator('.grade-entry[data-course="code"]').click();
+   const openProgram=async id=>{await page.locator('.mission-list [data-lesson="'+id+'"]').first().click();await waitVisible(page,"#program-trace")};
+   await openProgram("p-1");const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const trace=page.locator("#program-trace");await click(page,"program-operator","lt");await click(page,"program-value","threshold:100");
+   await click(page,"program-value","sensor:0");assert.equal(await page.locator("#sensor").inputValue(),"0");assert.equal(await trace.getAttribute("data-program-branch"),"on");assert.equal(await page.locator(".micro-led").first().getAttribute("fill"),"#f75c5c");
+   await click(page,"program-boundary");assert.equal(await page.locator("#sensor").inputValue(),"100");assert.equal(await trace.getAttribute("data-program-branch"),"off");assert.equal(await page.locator("#program-trace-relation").textContent(),"=");
+   await click(page,"program-value","sensor:255");assert.equal(await page.locator('[data-target="sensor:255"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator('[data-program-output="off"]').getAttribute("aria-current"),"step");
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);await noOverflow(page,"program light trace "+width);await click(page,"back");
+   for(const [id,value] of [["p-2","40"],["p-3","240"]]){await openProgram(id);await click(page,"program-operator","gt");await click(page,"program-value","sensor:"+value);assert.equal(await trace.getAttribute("data-program-branch"),"on");await click(page,"program-boundary");assert.equal(await trace.getAttribute("data-program-branch"),"off");await noOverflow(page,id+" trace "+width);await click(page,"back")}
+   await openProgram("p-4");await click(page,"program-operator","gt");await click(page,"program-value","sensor:1");assert.equal(await trace.getAttribute("data-program-branch"),"on");await click(page,"button-a");assert.equal(await trace.getAttribute("data-program-branch"),"off");assert.equal(await page.locator("#sensor").inputValue(),"0");await noOverflow(page,"program button "+width);await click(page,"back");
+   await openProgram("p-5");await click(page,"program-value","delay:500");assert.equal(await page.locator("#delay-out").textContent(),"500ms");assert.equal(await trace.getAttribute("data-program-branch"),"stopped");await click(page,"blink");await page.waitForFunction(()=>document.querySelector("#program-trace").dataset.programBranch==="on");await page.waitForFunction(()=>document.querySelector("#program-trace").dataset.programBranch==="off");await click(page,"blink");assert.equal(await trace.getAttribute("data-program-branch"),"stopped");assert.equal(await page.locator(".micro-led").first().getAttribute("fill"),"#4c5358");await noOverflow(page,"program blink "+width);
+  }
+  console.log("OK: virtual sensor choices, strict equality, active branch, button and timed loop");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
