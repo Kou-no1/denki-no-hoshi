@@ -1348,3 +1348,27 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),resistorBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="抵抗器の色帯と電流"'));
  console.log("OK: resistor exterior draft, four-band values, tolerance, fixed terminal voltage and storage isolation");
+
+ // Wire: exact image candidates and the same binary conductor model for contact comparison.
+ const wireDraft={...draftEntry,id:"wire",kind:"detail",revision:1,sha256:"e01f917de3cb5855b740edd75c65be804697c85a863451655ed6b40879ac228c",regions:[{part:0,x:.8,y:.77,zoom:3},{part:1,x:.45,y:.62,zoom:2},{part:2,x:.925,y:.82,zoom:3}]};
+ const wireReview=DV.draftReviewNote(wireDraft);assert(wireReview&&wireReview.kind==="detail");assert.equal(Object.keys(wireReview.labels).length,3);
+ assert(wireReview.note.includes("赤色は極性や定格を保証しない"));
+ assert.equal(DV.draftRegionExport(wireDraft,EB.get("wire"),wireDraft.regions).entry.regions.length,3);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"exterior"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...wireDraft,...patch}),null);
+ assert(!DV.validBookAsset(wireDraft));
+ const wireMetal=EB.wireContactModel("metal"),wireCover=EB.wireContactModel("cover");
+ assert(!wireMetal.warning&&!wireCover.warning);assert(wireMetal.lit&&!wireCover.lit);
+ assert(wireMetal.current>.05&&wireCover.current===0);
+ assert.deepEqual(JSON.parse(JSON.stringify(wireMetal.parts.slice(0,2))),JSON.parse(JSON.stringify(wireCover.parts.slice(0,2))));
+ assert.deepEqual(JSON.parse(JSON.stringify(wireMetal.wires)),JSON.parse(JSON.stringify(wireCover.wires)));
+ assert(EB.wireContactDiagram("metal").includes('data-wire-lit="true"'));assert(EB.wireContactDiagram("cover").includes('data-wire-lit="false"'));
+ assert.equal(EB.wireContactModel("invalid"),null);assert.equal(EB.wireContactDiagram("invalid"),"");
+ const wireBefore=JSON.stringify([...stored.entries()]);
+ for(const id of ["wire","materials"]){
+  A.action("book-topic",id);assert(fake.innerHTML.includes('aria-label="導線の芯と絶縁被覆"'));
+  assert.equal((fake.innerHTML.match(/data-wire-case=/g)||[]).length,2);
+  assert(fake.innerHTML.includes('data-target="board-material"')&&fake.innerHTML.includes("https://www.ele-system.co.jp/tech_wire_basic.html"));
+ }
+ assert.equal(JSON.stringify([...stored.entries()]),wireBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="導線の芯と絶縁被覆"'));
+ console.log("OK: wire detail draft, conductor contact comparison, reciprocal links and storage isolation");

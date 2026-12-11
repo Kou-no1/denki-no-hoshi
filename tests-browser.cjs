@@ -748,6 +748,22 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: resistor color names, answer reveal, current comparison, related topic and responsive layout");
+  // Contact comparison: two conditions, answer reveal, reciprocal book links and unchanged storage.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","wire");await waitVisible(page,"#book-quiz");
+   const group=page.locator('[aria-label="導線の芯と絶縁被覆"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   for(const [state,lit] of [["metal","true"],["cover","false"]]){
+    const card=group.locator('[data-wire-case="'+state+'"]');assert.equal(await card.locator("details").getAttribute("open"),null);
+    await card.locator("summary").click();assert(await card.locator("svg").isVisible());
+    assert.equal(await card.locator("svg").getAttribute("data-wire-lit"),lit);
+    await noOverflow(page,"wire contact "+state+" "+width);
+    await card.locator("summary").click();assert.equal(await card.locator("details").getAttribute("open"),null);
+   }
+   await group.locator('[data-action="book-topic"][data-target="materials"]').click();await waitVisible(page,"#book-quiz");
+   assert.equal(await group.count(),1);assert.equal(await group.locator("[data-wire-case]").count(),2);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: wire and insulator comparison, responsive diagrams and reciprocal topics");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
