@@ -1414,3 +1414,28 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="モーターと電流の向きの比較"'));
  assert.equal(JSON.stringify([...stored.entries()]),motorInquiryBefore);
  console.log("OK: signed motor current, direction and stop, worksheet parity, links and storage isolation");
+
+ // Electromagnet: same sign convention as 5-3 and worksheet; three condition-control pair checks.
+ const poleInquiryCases=["forward","reverse","off"].map(s=>EB.poleInquiryModel(s));
+ assert(poleInquiryCases.every(c=>!c.warning));assert(near(poleInquiryCases[0].current,-poleInquiryCases[1].current));assert(poleInquiryCases[0].current>.05);assert(near(poleInquiryCases[2].current,0));
+ assert.deepEqual(Array.from(poleInquiryCases,c=>c.left),["N","S",null]);assert.deepEqual(Array.from(poleInquiryCases,c=>c.right),["S","N",null]);
+ assert.equal(JSON.stringify(poleInquiryCases[0].wires),JSON.stringify(EB.worksheetBoardModel("board-poles",0).wires));
+ assert.equal(JSON.stringify(poleInquiryCases[1].wires),JSON.stringify(EB.worksheetBoardModel("board-poles",1).wires));
+ assert.equal(JSON.stringify(poleInquiryCases[2].wires),JSON.stringify(poleInquiryCases[0].wires));
+ assert(!poleInquiryCases[2].parts.find(p=>p.id==="s").closed);
+ for(const c of poleInquiryCases){const svg=EB.poleInquiryDiagram(c.state);assert(svg.includes('data-pole-left="'+(c.left||"none")+'"'));assert(svg.includes('data-pole-right="'+(c.right||"none")+'"'));}
+ assert.equal(EB.poleInquiryModel("bad"),null);assert.equal(EB.poleInquiryDiagram("bad"),"");
+ for(const [kind,expected] of [["turns","AB"],["current","AC"]]){
+  const m=EB.coilFairTest(kind);assert.deepEqual(Array.from(m.pairs.filter(p=>p.valid),p=>p.pair.join("")),[expected]);
+  const both=m.pairs.find(p=>p.pair.join("")==="BC");assert.equal(both.changes.length,2);assert(!both.valid);
+ }
+ assert.equal(EB.coilFairTest("bad"),null);
+ const poleInquiryBefore=JSON.stringify([...stored.entries()]);
+ for(const id of ["electromagnet","coil"]){
+  A.action("book-topic",id);assert(fake.innerHTML.includes('aria-label="電磁石の条件制御チャレンジ"'));
+  assert.equal((fake.innerHTML.match(/data-coil-fair=/g)||[]).length,2);assert.equal((fake.innerHTML.match(/data-fair-valid="true"/g)||[]).length,2);
+  assert.equal((fake.innerHTML.match(/data-pole-case=/g)||[]).length,id==="electromagnet"?3:0);
+ }
+ A.action("book-topic","electromagnet");assert(fake.innerHTML.includes('data-target="board-poles"')&&fake.innerHTML.includes('data-target="compass"')&&fake.innerHTML.includes('data-lesson="5-3"'));
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電磁石の条件制御チャレンジ"'));assert.equal(JSON.stringify([...stored.entries()]),poleInquiryBefore);
+ console.log("OK: electromagnet poles, signed current, switch off, fair test pairs, links and storage isolation");

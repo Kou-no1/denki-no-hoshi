@@ -793,6 +793,23 @@ async function main(){
    await group.locator('[data-action="book-topic"][data-target="galvanometer"]').click();await waitVisible(page,"#book-quiz");assert.equal(await group.count(),0);
   }
   console.log("OK: motor direction answer reveal, stopped condition, related topic and responsive layout");
+  // Electromagnet: valid control pairs, pole reversal, no answer initially visible and responsive diagrams.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","electromagnet");await waitVisible(page,"#book-quiz");
+   const fair=page.locator('[aria-label="電磁石の条件制御チャレンジ"]'),group=page.locator('[aria-label="電磁石の極と電流の向き"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   for(const [kind,pair] of [["turns","AB"],["current","AC"]]){
+    const c=fair.locator('[data-coil-fair="'+kind+'"]');assert.equal(await c.locator("details").getAttribute("open"),null);
+    await c.locator("summary").click();assert(await c.locator('[data-fair-valid="true"]').isVisible());assert.equal(await c.locator('[data-fair-valid="true"]').getAttribute("data-fair-pair"),pair);await noOverflow(page,"fair coil test "+kind+" "+width);
+   }
+   for(const [state,left,right] of [["forward","N","S"],["reverse","S","N"],["off","none","none"]]){
+    const c=group.locator('[data-pole-case="'+state+'"]');assert.equal(await c.locator("details").getAttribute("open"),null);assert(!(await c.locator("svg").isVisible()));
+    await c.locator("summary").click();assert(await c.locator("svg").isVisible());assert.equal(await c.locator("svg").getAttribute("data-pole-left"),left);assert.equal(await c.locator("svg").getAttribute("data-pole-right"),right);await noOverflow(page,"pole inquiry "+state+" "+width);
+   }
+   await group.locator("[data-pole-explanation] summary").click();await noOverflow(page,"pole explanation "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await group.locator('[data-action="book-topic"][data-target="compass"]').click();await waitVisible(page,"#book-quiz");assert.equal(await group.count(),0);
+  }
+  console.log("OK: fair coil comparisons, pole reversal and no current, related topic and responsive layout");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
