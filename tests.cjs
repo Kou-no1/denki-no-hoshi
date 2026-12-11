@@ -1061,3 +1061,15 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(DV.draftRegionExport(editAsset,editItem,[removedRegions[0],removedRegions[0]]),null);
  assert.equal(DV.draftRegionExport(editAsset,EB.get("battery"),removedRegions),null);
  console.log("OK: apparatus-only region coordinates, nonmutating edits, exact revision/hash and draft-only export");
+
+ // Electromagnet exterior r1: exact image only; do not infer magnetic poles from an unpowered exterior.
+ const electromagnetDraft={...draftEntry,id:"electromagnet",kind:"exterior",revision:1,sha256:"fbe91a5e7c40ef307bc81eb1d325329d62c107f5640ee201eded5ab55e8802d3",regions:[{part:0,x:.55,y:.40,zoom:2},{part:1,x:.20,y:.48,zoom:2}]};
+ const electromagnetReview=DV.draftReviewNote(electromagnetDraft);
+ assert(electromagnetReview&&electromagnetReview.kind==="exterior");
+ assert.equal(Object.keys(electromagnetReview.labels).length,2);
+ assert(electromagnetReview.note.includes("N極・S極の位置候補は設定しない"));
+ assert(DV.draftRegionLabel(electromagnetDraft,EB.get("electromagnet"),0).includes("コイル巻線"));
+ assert(DV.draftReviewHTML(electromagnetDraft,EB.get("electromagnet")).includes("極"));
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...electromagnetDraft,...patch}),null);
+ assert(!DV.validBookAsset(electromagnetDraft));
+ console.log("OK: electromagnet exterior exact-image draft triage; magnetic poles not identified");

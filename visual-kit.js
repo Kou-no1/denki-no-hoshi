@@ -42,6 +42,7 @@ const DenkiVisual=(function visualFactory(){
 
  // Visual triage notes are bound to exact draft bytes, not scientific approvals.
  const draftReviewNotes={
+  "electromagnet":{"kind":"exterior","sha256":"fbe91a5e7c40ef307bc81eb1d325329d62c107f5640ee201eded5ab55e8802d3","labels":{"0":"銅色のコイル巻線の表現","1":"露出した鉄心の外形"},"note":"コイルの巻線を表した銅色の領域と、露出した鉄心の外形の2候補。画像は通電状態や磁極を示さない。N極・S極の位置候補は設定しない。巻線の連続性、絶縁被膜、材質・寸法・定格・端末処理は未確認。実物の製作・配線指示ではない。"},
   "motor":{kind:"cutaway",sha256:"45f5a2ba1b3ddfa9b5d1e62a215c2db20a251c54571c9af0be9783ba9b557e81",labels:{0:"固定磁石を表した領域",1:"回転子の銅色巻線",2:"回転軸"},note:"小型ブラシ付き直流モーターの機能的な切り欠き例。固定磁石・巻線・軸を観察できる。整流子とブラシの正確な接触関係、巻線の接続、材質・寸法・定格は未確認。実物を分解しない。"},
   "bulb":{kind:"exterior",sha256:"a101605dee0c233aade1141d50dd049c9c098d107378cd0279fa24a8d55a46ba",labels:{0:"フィラメント",1:"ガラス球",2:"底部接点（ねじ状の口金とは別）"},note:"ガラス越しのフィラメント、ねじ状口金、底部接点を観察できる。口金内の配線は見えない。寸法・定格・材質・機種は特定しない。"},
   "battery":{kind:"exterior",sha256:"1bcb25bbabb1c426de9c834d7adac518a387dbf51092221ce849466900f1ed26",labels:{0:"突起のあるプラス端子の表現（反対側端子の面は見えない）",2:"外装"},note:"一般的な円筒形乾電池の外観イメージ。反対側の端子面と内部の電極・電解質は確認できない。実物の極性は表示で確かめる。定格・寸法・実機を特定しない。分解・短絡をしない。"},
