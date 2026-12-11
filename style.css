@@ -1227,3 +1227,43 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 
 .home-quick-card .mission-thumbnail .dv-art{min-width:26px;min-height:26px;width:min(100%,max(26px,calc(48px * var(--dv-aspect))))}
 .mission-visual-card .mission-thumbnail .dv-art{min-width:26px;min-height:26px}
+
+/* Distinguish shared apparatus photographs by the action; previews are user-initiated and finite. */
+.mission-choice-wrap{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mission-choice-wrap>.mission-visual-card{flex:1;width:100%;min-width:0}
+.mission-visual-card .mission-thumbnail{position:relative}
+.mission-cue{position:absolute;right:4px;bottom:4px;max-width:calc(100% - 8px);padding:3px 6px;border:1px solid #a4bec5;border-radius:5px;background:#fff;color:#2c596b;font-size:12px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.mission-preview-button{min-height:44px;width:100%;border:1px solid #abc2c8;background:#fff;border-radius:8px;color:#315c6d;font-size:13px;font-weight:700;padding:4px}
+.mission-preview-button:hover{background:#edf5f4;border-color:#598b9b}
+.mission-preview-dialog{width:min(520px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #a6bec5;border-radius:14px;padding:14px;color:var(--ink);background:var(--white);box-shadow:0 14px 40px #22394636}
+.mission-preview-dialog::backdrop{background:#22394688}
+.mp-header{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
+.mp-header h2{font-size:clamp(19px,4vw,25px);line-height:1.5;margin:3px 0 8px}
+.mp-close{min-width:44px;min-height:44px;font-size:24px;line-height:1}
+.mp-steps{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);gap:5px;align-items:center}
+.mp-step{min-width:0;display:grid;justify-items:center;gap:7px;background:#f3f8f7;border:1px solid #b8cbd0;border-radius:10px;padding:8px;text-align:center}
+.mp-step-number{width:25px;height:25px;background:#dce9e7;border-radius:50%;font-weight:bold;color:#315c6d}
+.mp-step strong{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.mp-symbol{height:88px;display:grid;place-items:center;min-width:0;max-width:100%;font-size:clamp(16px,4vw,27px);font-weight:800;line-height:1.4;color:#28566a;overflow-wrap:anywhere}
+.mp-graphic{display:block;width:100%;max-width:160px;height:auto;aspect-ratio:160/110}
+.mp-arrow{text-align:center;color:#397f8f;font-weight:bold}
+.mp-note{margin:9px 0}
+.mp-actions{display:flex;flex-wrap:wrap;gap:7px}
+.mp-actions>button{flex:1 1 145px;min-height:48px}
+.mp-after{animation:mp-reveal 1.15s ease-out both}
+.mp-spin{transform-origin:80px 57px;animation:mp-spin 1.45s ease-in-out both}
+.mp-spin.mp-reverse{animation-direction:reverse}
+.mp-lift{animation:mp-lift 1.15s ease-out both}
+.mp-magnet{animation:mp-magnet 1.15s ease-out both}
+.mp-brighten{animation:mp-bright 1.15s ease-out both}
+.mp-fill{transform-origin:25px 88px;animation:mp-fill 1.15s ease-out both}
+@keyframes mp-reveal{from{opacity:.48}to{opacity:1}}
+@keyframes mp-spin{from{rotate:0deg}to{rotate:360deg}}
+@keyframes mp-lift{from{translate:0 20px}to{translate:0 0}}
+@keyframes mp-magnet{from{translate:-18px 0}to{translate:0 0}}
+@keyframes mp-bright{from{opacity:.22}to{opacity:.85}}
+@keyframes mp-fill{from{scale:0 1}to{scale:1 1}}
+.mp-steps.motion-paused *{animation:none!important}
+@media(prefers-reduced-motion:reduce){.mp-steps *{animation:none!important}}
+@media(max-width:580px){.mission-cue{font-size:10px;padding:3px 4px}.mission-preview-button{font-size:12px}.mp-step{padding:5px}.mp-step strong{font-size:12px}.mp-symbol{height:70px}}
+@media print{.mission-preview-button,.mission-preview-dialog{display:none!important}}

@@ -999,6 +999,22 @@ async function main(){
    await click(page,"back");await noOverflow(page,"image led course "+width);
   }
   console.log("OK: quick launch, mission illustration links, touch size and course-first layout");
+  // Preview buttons never replace the direct launch and are keyboard-accessible.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await page.locator('.grade-entry[data-course="g6"]').click();
+   const cards=page.locator(".mission-list .mission-visual-card"),buttons=page.locator(".mission-preview-button"),dialog=page.locator("#mission-preview-dialog");
+   assert.equal(await cards.count(),4);assert.equal(await buttons.count(),4);assert.equal(await cards.locator(".mission-cue").count(),4);assert(!(await dialog.isVisible()));
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const trigger=page.locator('[data-action="mission-preview-open"][data-target="6-1"]');await trigger.click();
+   assert(await dialog.isVisible());assert.equal(await dialog.locator(".mp-step").count(),2);assert.equal(await dialog.locator(".mp-graphic").count(),2);
+   assert.equal(await dialog.locator(".mp-after").evaluate(el=>getComputedStyle(el).animationName),"none");
+   await click(page,"mission-preview-replay","6-1");assert(await dialog.isVisible());await noOverflow(page,"mission preview "+width);
+   await page.keyboard.press("Escape");assert(!(await dialog.isVisible()));assert(await trigger.evaluate(el=>el===document.activeElement));
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await click(page,"mission-preview-open","6-2");await dialog.locator('[data-lesson="6-2"]').click();await waitVisible(page,"#lab-apparatus-svg");
+   assert.equal(await page.locator("#lab-apparatus").getAttribute("data-apparatus"),"solar");assert.equal(await dialog.count(),0);
+  }
+  console.log("OK: preview dialog, reduced motion, replay, Escape focus and direct lesson navigation");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

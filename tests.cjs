@@ -8,7 +8,7 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,missionVisual,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,lampComparison,lampElapsed,placementCandidate,findPlacement,addBoardPart,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,missionVisual,missionPreviewSpec,missionPreviewMarkup,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,lampComparison,lampElapsed,placementCandidate,findPlacement,addBoardPart,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -1568,3 +1568,12 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.home();assert(fake.innerHTML.includes('class="home-quick-grid"'));assert.equal((fake.innerHTML.match(/class="home-quick-card"/g)||[]).length,4);
  for(const c of N.order){A.coursePage(c);assert.equal((fake.innerHTML.match(/mission-card mission-visual-card/g)||[]).length,n.ids(c).length);assert(fake.innerHTML.indexOf('class="mission-list"')<fake.innerHTML.indexOf('id="visual-demo"'));}
  console.log("OK: all 39 visual mission choices, quick launches and mission-first course order");
+
+ // All mission thumbnails have explicit cues and accessible two-step previews.
+ for(const l of D.lessons){
+  const s=A.missionPreviewSpec(l.id);assert(s&&s.cue&&s.from&&s.to&&s.first&&s.second,l.id+" preview specification");
+  const h=A.missionPreviewMarkup(l.id);assert(h.includes('id="mission-preview-title"'));assert(h.includes('data-lesson="'+l.id+'"'));assert.equal((h.match(/class="mp-step /g)||[]).length,2);assert(h.includes("操作のイメージ・模式図"));
+ }
+ assert.equal(A.missionPreviewSpec("unknown"),null);assert.equal(A.missionPreviewMarkup("unknown"),"");
+ for(const c of N.order){A.coursePage(c);assert.equal((fake.innerHTML.match(/data-mission-cue=/g)||[]).length,n.ids(c).length);assert.equal((fake.innerHTML.match(/data-action="mission-preview-open"/g)||[]).length,n.ids(c).length);assert(fake.innerHTML.includes('id="mission-preview-dialog"'));}
+ console.log("OK: 39 distinct operation cues, preview links and valid lesson IDs");
