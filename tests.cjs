@@ -8,7 +8,7 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,lampComparison,lampElapsed,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,lampComparison,lampElapsed,placementCandidate,findPlacement,addBoardPart,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -1544,3 +1544,16 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(A.lampElapsed(1,500,10,120),6);assert.equal(A.lampElapsed(119,1000,10,120),120);
  A.begin(D.lessons.find(l=>l.id==="6-4"));assert(fake.innerHTML.includes('id="lab-lamp-panel"'));assert.equal((fake.innerHTML.match(/data-lamp-card=/g)||[]).length,2);
  console.log("OK: lamp durations, independent remaining energy, exact off thresholds and playback speed");
+
+ // Palette drop validates the real board, no overlap on drag or tap fallback.
+ A.begin(D.lessons.find(l=>l.id==="3-1"));
+ const placementBefore=A.getBoard();assert.equal(A.placementCandidate("switch",{x:90,y:85}).valid,false);
+ assert.equal(A.placementCandidate("switch",{x:220,y:220}).valid,true);assert.equal(A.placementCandidate("missing",{x:220,y:220}),null);
+ assert.equal(A.placementCandidate("bulb",{x:0,y:0},[],[]).y,55);assert.equal(A.placementCandidate("coil",{x:999,y:999},[],[]).x,432);
+ assert.equal(A.addBoardPart("switch",{x:90,y:85}),false);assert.equal(placementBefore.parts.length,2);assert.equal(A.addBoardPart("motor",{x:220,y:220}),false);
+ assert.equal(A.addBoardPart("switch",{x:220,y:220}),true);assert.equal(A.getBoard().parts.length,3);assert.equal(A.getBoard().wires.length,0);assert.equal(A.getBoard().parts[2].closed,false);
+ A.action("undo");assert.equal(A.getBoard().parts.length,2);
+ const auto=A.findPlacement("switch");assert(auto&&auto.valid);assert.equal(A.addBoardPart("switch"),true);assert.equal(A.getBoard().parts.length,3);
+ const packed=[];for(let y=55;y<=245;y+=5)for(let x=50;x<=430;x+=5)packed.push({id:"x"+x+":"+y,type:"switch",x,y});assert.equal(A.findPlacement("switch",packed,[]),null);
+ A.begin(D.lessons.find(l=>l.id==="5-3"));assert.equal(A.placementCandidate("battery",{x:390,y:218}).valid,false);
+ console.log("OK: palette placement boundaries, fixed obstacles, overlap rejection, tap fallback and undo");

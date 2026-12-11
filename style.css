@@ -1147,3 +1147,20 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .lab-lamp-speeds button[aria-pressed=true]{background:#28566a;color:#fff;border-color:#28566a}
 @media(max-width:390px){.lab-lamp-card{padding:6px}.lab-lamp-card h4{font-size:15px}.lab-lamp-time strong{font-size:20px}.lab-lamp-energy{font-size:12px}}
 @media print{.lab-lamp-speeds{display:none!important}}
+
+/* Direct palette placement: ghost, check/cross and explicit status, no mutation before drop. */
+.circuit-sidebar .palette-tile{touch-action:none;cursor:grab;user-select:none}
+.circuit-sidebar .palette-tile.palette-dragging{opacity:.55;cursor:grabbing}
+#palette-ghost-layer,#palette-ghost-layer *{pointer-events:none!important}
+#circuit.palette-drop-active{outline:2px dashed #568c9b;outline-offset:-2px}
+.palette-drop-mark{fill:#edf8f5;stroke:#2a777d;stroke-width:2}
+.palette-drop-check,.palette-drop-cross{fill:none;stroke:#2a777d;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.palette-ghost .palette-drop-cross{display:none}
+.palette-ghost.invalid .palette-drop-mark{fill:#fff1ec;stroke:#a74e41}
+.palette-ghost.invalid .palette-drop-check{display:none}
+.palette-ghost.invalid .palette-drop-cross{display:block;stroke:#a74e41}
+.palette-drag-preview{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-115%);display:flex;align-items:center;gap:5px;max-width:170px;background:#fff;border:2px solid #628e9d;border-radius:10px;box-shadow:0 4px 12px #243c4c24;padding:7px;font-size:13px}
+.palette-drag-preview[hidden],.palette-drop-status[hidden]{display:none!important}
+.palette-drop-status{position:relative;margin:5px 0 0;padding:5px 9px;border:1px solid #b9cdd1;border-radius:7px;background:#edf5f5;color:#244859;font-size:13px;font-weight:700}
+@media(max-width:759px){.circuit-sidebar .palette-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.circuit-sidebar .palette-tile{min-height:62px;overflow-wrap:anywhere}.palette-help{margin-top:5px}}
+@media print{#palette-ghost-layer,.palette-drag-preview,.palette-drop-status{display:none!important}}

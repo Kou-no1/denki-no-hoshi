@@ -953,6 +953,25 @@ async function main(){
    await noOverflow(page,"lamp time comparison "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: real LED and bulb clock, off thresholds, pause, speed change and condition reset");
+  // Direct toolbox-to-board placement, visible ghost, invalid drop, cancel and keyboard fallback.
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await page.locator('.grade-entry[data-course="g3"]').click();await page.locator('.mission-list [data-lesson="3-1"]').first().click();await waitVisible(page,"#circuit");
+   await page.locator(".palette-section").evaluate(el=>el.scrollIntoView({block:"start",behavior:"instant"}));
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const tile=page.locator('.palette-tile[data-add="switch"]'),count=()=>page.locator("#circuit [data-part-instance]").count();
+   const point=async(x,y)=>page.locator("#circuit").evaluate((el,p)=>{const q=el.createSVGPoint();q.x=p[0];q.y=p[1];const v=q.matrixTransform(el.getScreenCTM());return {x:v.x,y:v.y}},[x,y]);
+   const drag=async(x,y)=>{const r=await tile.boundingBox(),b=await point(x,y);await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:10});};
+   assert.equal(await count(),2);
+   await drag(220,220);assert.equal(await page.locator("#palette-ghost-layer .palette-ghost").count(),1);assert.equal(await page.locator("#palette-ghost-layer .palette-ghost.invalid").count(),0);assert.equal(await count(),2);await page.mouse.up();assert.equal(await count(),3);
+   assert.equal(await page.locator('#circuit [data-part-instance] .component[aria-pressed="false"]').count(),1);
+   await page.locator('.board-quick-tools [data-action="undo"]').click();assert.equal(await count(),2);
+   await page.locator(".palette-section").evaluate(el=>el.scrollIntoView({block:"start",behavior:"instant"}));
+   await drag(90,85);assert.equal(await page.locator("#palette-ghost-layer .palette-ghost.invalid").count(),1);await page.mouse.up();assert.equal(await count(),2);
+   await drag(220,220);await page.keyboard.press("Escape");await page.mouse.up();assert.equal(await count(),2);assert.equal(await page.locator("#palette-ghost-layer .palette-ghost").count(),0);
+   await tile.focus();await page.keyboard.press("Enter");assert.equal(await count(),3);
+   await noOverflow(page,"palette drop "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: direct palette placement, no-overlap, cancellation, undo and keyboard fallback");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
