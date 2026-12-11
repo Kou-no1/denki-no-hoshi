@@ -972,6 +972,20 @@ async function main(){
    await noOverflow(page,"palette drop "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: direct palette placement, no-overlap, cancellation, undo and keyboard fallback");
+  // Activity-first layout: optional art is absent until opened, stays synced and clears on close.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await page.locator('.grade-entry[data-course="g6"]').click();await page.locator('.mission-list [data-lesson="6-3"]').first().click();await waitVisible(page,"#lab-charge-panel");
+   const stage=page.locator(".lab-direct-stage"),support=page.locator("#lab-support"),body=page.locator("#lab-support-content"),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   assert.equal(await support.getAttribute("open"),null);assert.equal(await body.locator(".dv-lab-panel").count(),0);assert(await stage.locator("#lab-charge-panel").isVisible());assert(await stage.locator('[data-lab-control="t"]').isVisible());assert(await stage.locator("#lab-result .readout").isVisible());
+   const cols=await stage.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length);assert.equal(cols,width===320?1:2);
+   await support.locator("summary").click();await body.locator(".dv-lab-panel").waitFor({state:"visible"});assert.equal(await body.locator(".graph-panel").count(),1);
+   await click(page,"lab-preset","t:6");assert((await body.locator(".dv-charge").textContent()).includes("6"));
+   await support.locator("summary").click();await page.waitForFunction(()=>document.querySelector("#lab-support-content").innerHTML==="");
+   assert(await action(page,"clear-record").isDisabled());await click(page,"record");assert(!(await action(page,"clear-record").isDisabled()));assert((await page.locator("#lab-record-count").textContent()).includes("1"));await click(page,"lab-preset","t:2");await click(page,"record");assert.equal(await page.locator("#observations tbody tr").count(),2);
+   const memo=page.locator(".reflection-memo");assert.equal(await memo.getAttribute("open"),null);await memo.locator("summary").click();await page.locator("#memo").fill("QA memo");await page.locator('[data-quiz="0"]').click();assert.equal(await page.locator("#memo").inputValue(),"QA memo");assert(await page.locator("#memo").isVisible());
+   await noOverflow(page,"compact direct lab "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: compact stage, lazy support, live graph, recording and reflection memo");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
@@ -1011,7 +1025,7 @@ async function main(){
     counts.courses++;
     for(const lesson of lessons){
      await page.locator('.mission-list [data-lesson="'+lesson+'"]').first().click();await waitVisible(page,"#workspace");await noOverflow(page,"mission "+lesson+" "+width);counts.images+=await checkArt("mission "+lesson);
-     if(width===1280)await capture("mission-"+lesson,"#workspace");const ops=page.locator(".program-operator button");if(await ops.count()){assert.equal(await ops.count(),2);await ops.nth(0).click();assert.equal(await ops.nth(0).getAttribute("aria-pressed"),"true");await ops.nth(1).click();assert.equal(await ops.nth(1).getAttribute("aria-pressed"),"true")}
+     if(width===1280)await capture("mission-"+lesson,"#workspace");const detail=page.locator("#lab-support");if(await detail.count()){await detail.locator("summary").click();await waitVisible(page,"#lab-support-content .dv-lab-panel");counts.images+=await checkArt("mission support "+lesson);await noOverflow(page,"mission support "+lesson+" "+width);}const ops=page.locator(".program-operator button");if(await ops.count()){assert.equal(await ops.count(),2);await ops.nth(0).click();assert.equal(await ops.nth(0).getAttribute("aria-pressed"),"true");await ops.nth(1).click();assert.equal(await ops.nth(1).getAttribute("aria-pressed"),"true")}
      const controls=page.locator("#workspace input[data-lab]");if(await controls.count()){const first=controls.first();const max=await first.getAttribute("max");await setRange(page,"#workspace input[data-lab]",Number(max)).catch(async()=>{await first.evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input",{bubbles:true}))})});await checkArt("mission changed "+lesson);await noOverflow(page,"changed mission "+lesson)}
      counts.missions++;await click(page,"back");await waitVisible(page,".mission-list");
     }

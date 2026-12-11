@@ -404,7 +404,7 @@ for(const t of IL.tasks)assert(DV.taskArt(t.id).includes('data-visual-id="'+t.id
 assert(sw.includes('"./assets/course-illustrations.png?v=0.7.0"'));
 console.log("OK: explicit image crops, all 8 interactive course demos, 27 topic visuals, five invention concepts");
 
-for(const l of D.lessons.filter(l=>l.kind==="lab")){const ex=E[l.experiment],s=Object.fromEntries(ex.controls.map(c=>[c.key,c.start]));const h=DV.labVisual(l.experiment,s,ex.calc(s),"");assert(h.includes("dv-lab-"),l.id+" lab visual");A.begin(l);assert(fake.innerHTML.includes("dv-lab-"))}
+for(const l of D.lessons.filter(l=>l.kind==="lab")){const ex=E[l.experiment],s=Object.fromEntries(ex.controls.map(c=>[c.key,c.start]));const h=DV.labVisual(l.experiment,s,ex.calc(s),"");assert(h.includes("dv-lab-"),l.id+" lab visual");A.begin(l);const direct=["generator","solar","induction","charge","coil","coilCurrent","energy"].includes(l.experiment);assert.equal(fake.innerHTML.includes('id="lab-support"'),direct);assert.equal(fake.innerHTML.includes("dv-lab-"),!direct);assert(fake.innerHTML.includes('id="lab-result"'));if(direct)assert(fake.innerHTML.includes('id="lab-support-content"></div>'))}
 console.log("OK: all 17 lab visual panels");
 
 A.begin(D.lessons.find(l=>l.id==="m-7"));assert(fake.innerHTML.includes("電流：手前向き（⊙）"));assert(fake.innerHTML.includes("92l-5 8m5-8 5 8"));console.log("OK: magnetic field illustration follows right-hand rule for current toward viewer");
@@ -1557,3 +1557,7 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  const packed=[];for(let y=55;y<=245;y+=5)for(let x=50;x<=430;x+=5)packed.push({id:"x"+x+":"+y,type:"switch",x,y});assert.equal(A.findPlacement("switch",packed,[]),null);
  A.begin(D.lessons.find(l=>l.id==="5-3"));assert.equal(A.placementCandidate("battery",{x:390,y:218}).valid,false);
  console.log("OK: palette placement boundaries, fixed obstacles, overlap rejection, tap fallback and undo");
+
+ // Compact labs keep direct controls and results, deferring only supporting art.
+ for(const l of D.lessons.filter(l=>l.kind==="lab")){A.begin(l);assert(fake.innerHTML.includes('id="lab-record-count"'));assert(fake.innerHTML.includes('data-action="clear-record" disabled'));assert(fake.innerHTML.includes('id="observations"></div>'));assert(fake.innerHTML.includes('class="lab-disclosure reflection-memo"'));}
+ console.log("OK: compact direct stage, deferred supporting art and record affordances");

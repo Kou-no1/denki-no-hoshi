@@ -1164,3 +1164,32 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .palette-drop-status{position:relative;margin:5px 0 0;padding:5px 9px;border:1px solid #b9cdd1;border-radius:7px;background:#edf5f5;color:#244859;font-size:13px;font-weight:700}
 @media(max-width:759px){.circuit-sidebar .palette-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.circuit-sidebar .palette-tile{min-height:62px;overflow-wrap:anywhere}.palette-help{margin-top:5px}}
 @media print{#palette-ghost-layer,.palette-drag-preview,.palette-drop-status{display:none!important}}
+
+/* Activity-first layout: direct apparatus and choices in one workspace, supporting illustrations on demand. */
+.lesson-activity-head{margin:5px 0 14px;padding-bottom:10px}
+.lesson-activity-head h1{font-size:clamp(26px,3.5vw,38px);margin:3px 0 5px}
+.lab-goal-tag{display:inline-block;background:#dcebe7;border-radius:6px;padding:2px 7px;margin-right:4px;white-space:nowrap}
+.lab-touch-experiment .goal-line{margin-bottom:9px;line-height:1.6}
+.lab-direct-stage{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"apparatus controls" "result result";gap:12px;align-items:start}
+.lab-direct-stage>*{min-width:0}
+.lab-direct-stage .lab-stage-apparatus{grid-area:apparatus}
+.lab-direct-stage .lab-touch-controls{grid-area:controls}
+.lab-direct-stage #lab-result{grid-area:result;border-top:1px solid #c5d5d7;padding:8px 0 0}
+.lab-direct-stage .lab-apparatus{margin:0}
+.lab-direct-stage .lab-apparatus-body{grid-template-columns:1fr;gap:6px}
+.lab-direct-stage .lab-apparatus-readout{grid-template-columns:1fr 1fr;align-items:center;gap:5px}
+.lab-direct-stage .lab-apparatus-readout strong{font-size:clamp(23px,3vw,32px)}
+.lab-direct-stage .lab-apparatus-readout>button{grid-column:1/-1}
+.lab-direct-stage #lab-result .readout{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px 12px;padding:6px 0}
+.lab-direct-stage #lab-result .readout strong{font-size:clamp(22px,3vw,30px)}
+.lab-direct-stage #lab-result .readout p{margin:0;font-size:13px}
+.lab-direct-stage #lab-result .bars{margin:4px 0 0}
+.lab-disclosure{border:1px solid #b9cdd1;border-radius:9px;background:#f7faf9;padding:0 11px;margin:9px 0}
+.lab-disclosure summary{min-height:44px;line-height:1.7;padding:11px 0;color:#305764}
+.lab-disclosure[open] summary{border-bottom:1px solid #cddadd;margin-bottom:8px}
+#lab-support-content{padding:0 0 9px;min-width:0}
+.lab-record-count{align-self:center;font-size:13px;color:#526b75;font-variant-numeric:tabular-nums}
+.lab-record-actions{margin-top:10px}
+#observations:empty{display:none}
+@media(max-width:850px){.lab-direct-stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"apparatus" "controls" "result";gap:10px}.lab-direct-stage .lab-apparatus-heading h3{font-size:18px}}
+@media print{.lab-direct-stage{display:block}.lab-direct-stage .lab-stage-apparatus{margin-bottom:8px}.lab-record-count{display:none}.lab-disclosure{background:white}}

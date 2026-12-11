@@ -553,11 +553,11 @@ function backupCancel(){
  function free(){begin({id:"free",course:"free",kind:"board",title:"自由実験室",desc:"部品を追加し、端子を2つ選んでつなごう。回路を保存して発明アルバムに残そう。",parts:[{id:"b",type:"battery",x:100,y:100,value:3},{id:"l",type:"bulb",x:355,y:100,value:10}],wires:[]})}
  function footer(){
   if(lesson.id==="free")return "";
-  return `<section class="reflection"><h2>実験して、考えよう</h2><p>${lesson.question}</p><div class="choices">${lesson.options.map((q,i)=>`<button class="choice ${quiz===i?"chosen":""}" data-quiz="${i}" aria-pressed="${quiz===i}">${String.fromCharCode(65+i)}. ${esc(q)}</button>`).join("")}</div><label for="memo">実験メモ（任意）</label><textarea id="memo" rows="2" placeholder="きづいたことを かこう">${esc(pred??"")}</textarea><div class="actions"><button class="primary" data-action="check">ミッションクリアを確認</button><button class="secondary" data-action="hint">ヒント ${hint?"▲":"▼"}</button></div>${hint?`<p class="hint">${esc(lesson.hint)}</p>`:""}<p role="status" class="feedback">${esc(feedback)}</p>${completed[lesson.id]?'<button class="secondary" data-action="next">次のミッションへ →</button>':""}</section>`;
+  return `<section class="reflection"><h2>実験して、考えよう</h2><p>${lesson.question}</p><div class="choices">${lesson.options.map((q,i)=>`<button class="choice ${quiz===i?"chosen":""}" data-quiz="${i}" aria-pressed="${quiz===i}">${String.fromCharCode(65+i)}. ${esc(q)}</button>`).join("")}</div><details class="lab-disclosure reflection-memo" ${pred?"open":""}><summary>実験メモ（任意）</summary><label for="memo">気づいたこと</label><textarea id="memo" rows="2" placeholder="きづいたことを かこう">${esc(pred??"")}</textarea></details><div class="actions"><button class="primary" data-action="check">ミッションクリアを確認</button><button class="secondary" data-action="hint">ヒント ${hint?"▲":"▼"}</button></div>${hint?`<p class="hint">${esc(lesson.hint)}</p>`:""}<p role="status" class="feedback">${esc(feedback)}</p>${completed[lesson.id]?'<button class="secondary" data-action="next">次のミッションへ →</button>':""}</section>`;
  }
  function renderLesson(){
   const focus=document.activeElement?.dataset?.keep;
-  setPage(`<div class="lesson-nav"><button class="back" data-action="back">← ${course==="free"?"コース一覧":"ミッション一覧"}</button><span class="tiny">${courseInfo()?.[1]??"自由研究"}　${completed[lesson.id]?"✓ 完了":""}</span></div><header class="lesson-head"><p class="eyebrow">${lesson.id==="free"?"FREE EXPERIMENT":"MISSION "+lesson.id.toUpperCase()}</p><h1>${lesson.title}</h1><p>${lesson.desc}</p></header>${course==="free"?labDemo(course):""}<section id="workspace">${lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML()}</section>${ElectricityBook.worksheetLessonLink(lesson.id)}${footer()}${realWorldHTML()}<div class="actions print-actions"><button class="secondary" data-action="print">🖨 実験記録を印刷 / PDF</button></div>`);
+  setPage(`<div class="lesson-nav"><button class="back" data-action="back">← ${course==="free"?"コース一覧":"ミッション一覧"}</button><span class="tiny">${courseInfo()?.[1]??"自由研究"}　${completed[lesson.id]?"✓ 完了":""}</span></div><header class="lesson-head lesson-activity-head"><p class="eyebrow">${lesson.id==="free"?"FREE EXPERIMENT":"MISSION "+lesson.id.toUpperCase()}</p><h1>${lesson.title}</h1><p>${lesson.desc}</p></header>${course==="free"?labDemo(course):""}<section id="workspace">${lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML()}</section>${ElectricityBook.worksheetLessonLink(lesson.id)}${footer()}${realWorldHTML()}<div class="actions print-actions"><button class="secondary" data-action="print">🖨 実験記録を印刷 / PDF</button></div>`);
   if(focus)app.querySelector(`[data-keep="${focus}"]`)?.focus({preventScroll:true});
   if(lesson.kind==="program")updateProgram();
  }
@@ -1132,7 +1132,7 @@ function backupCancel(){
   card?.querySelectorAll("[data-lab-choice]").forEach(el=>el.setAttribute("aria-pressed",String(Number(el.dataset.labValue)===value)));
   card?.querySelectorAll("[data-lab-step]").forEach(el=>{el.disabled=Number(el.dataset.labDir)<0?value<=c.min:value>=c.max});
   const result=$("#lab-result");if(result){result.innerHTML=annotate(labResult(ex,ex.calc(labState)));DenkiVisual.hydrate(result)}
-  paintApparatus();paintChargePanel();paintCranePanel();paintLampPanel();
+  paintApparatus();paintChargePanel();paintCranePanel();paintLampPanel();syncLabSupport();
  }
  function labButtonAction(name,target){
   if(lesson?.kind!=="lab")return;
@@ -1379,21 +1379,48 @@ function backupCancel(){
   const button=$("#lab-lamp-panel [data-target='toggle']");button.disabled=!lampTrial.started||done;button.innerHTML=rubyText(lampClock?"一時停止":"再開");
   for(const v of [1,10])$("#lab-lamp-panel [data-target='"+v+"']").setAttribute("aria-pressed",String(lampTrial.speed===v));
  }
- function labHTML(){
-  const ex=Experiments[lesson.experiment],z=ex.calc(labState);
-  return `<div class="experiment lab-touch-experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p>${directLabMarkup(lesson.experiment)}${lesson.experiment==="charge"?chargePanel():["coil","coilCurrent"].includes(lesson.experiment)?cranePanel():lesson.experiment==="energy"?lampPanel():""}<div class="lab-touch-layout"><div class="lab-touch-controls"><h3>条件をえらぶ</h3><div class="controls">${ex.controls.map(labControlHTML).join("")}</div></div><div id="lab-result">${labResult(ex,z)}</div></div><div class="lab-record-actions"><button class="primary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button></div><div id="observations">${observationHTML()}</div><details><summary>実験のヒント</summary><p>まず予想して、条件を一つだけ変えよう。変える前と後を記録して比べてみよう。</p></details></div><details><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
+ // Keep the apparatus and its conditions together; optional supporting art is loaded on demand.
+ function hasDirectLab(id){return [...directLabKinds,"charge","coil","coilCurrent","energy"].includes(id)}
+ function labSupportHTML(ex,z){
+  const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
+  return DenkiVisual.labVisual(lesson.experiment,labState,z,labArt(ex.kind,z,clipCount))+(z.graph?graph(z.graph):"");
  }
  function labResult(ex,z){
-  const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
-  return `${DenkiVisual.labVisual(lesson.experiment,labState,z,labArt(ex.kind,z,clipCount))}<div class="readout"><span>${esc(z.label)}</span><strong>${typeof z.value==="number"?num(z.value,4):esc(z.value)} <small>${esc(z.unit)}</small></strong>${z.extra?`<p>${esc(z.extra)}</p>`:""}${clipCount===null?"":`<p>くっつく数の目安：${clipCount} / 4 個</p>`}</div>${z.bars?`<div class="bars">${z.bars.map(([k,v])=>`<div><span>${k} ${num(v)}秒</span><i style="width:${v/Math.max(...z.bars.map(b=>b[1]))*100}%"></i></div>`).join("")}</div>`:""}${z.graph?graph(z.graph):""}`}
+  const direct=hasDirectLab(lesson.experiment),clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
+  const reading=`<div class="readout"><span>${esc(z.label)}</span><strong>${typeof z.value==="number"?num(z.value,4):esc(z.value)} <small>${esc(z.unit)}</small></strong>${z.extra?`<p>${esc(z.extra)}</p>`:""}${clipCount===null?"":`<p>くっつく数の目安：${clipCount} / 4 個</p>`}</div>`;
+  const bars=z.bars?`<div class="bars">${z.bars.map(([k,v])=>`<div><span>${k} ${num(v)}秒</span><i style="width:${v/Math.max(...z.bars.map(b=>b[1]))*100}%"></i></div>`).join("")}</div>`:"";
+  return direct?reading+bars:reading+labSupportHTML(ex,z)+bars;
+ }
+ function syncLabSupport(){
+  const detail=$("#lab-support"),body=$("#lab-support-content");
+  if(!detail||!body||lesson?.kind!=="lab"||!hasDirectLab(lesson.experiment))return;
+  if(!detail.open){if(body.innerHTML)body.innerHTML="";return}
+  const ex=Experiments[lesson.experiment];
+  body.innerHTML=annotate(labSupportHTML(ex,ex.calc(labState)));DenkiVisual.hydrate(body);
+ }
+ function labHTML(){
+  const ex=Experiments[lesson.experiment],z=ex.calc(labState),direct=hasDirectLab(lesson.experiment);
+  const apparatus=directLabMarkup(lesson.experiment)||(lesson.experiment==="charge"?chargePanel():["coil","coilCurrent"].includes(lesson.experiment)?cranePanel():lesson.experiment==="energy"?lampPanel():"");
+  const controls=`<div class="lab-touch-controls"><h3>条件をえらぶ</h3><div class="controls">${ex.controls.map(labControlHTML).join("")}</div></div>`;
+  const result=`<div id="lab-result">${labResult(ex,z)}</div>`;
+  const stage=direct?`<div class="lab-direct-stage"><div class="lab-stage-apparatus">${apparatus}</div>${controls}${result}</div>`:`<div class="lab-touch-layout">${controls}${result}</div>`;
+  const support=direct?`<details id="lab-support" class="lab-disclosure"><summary>${z.graph?"グラフ・器具の写真と解説":"器具の写真・くわしい解説"}</summary><div id="lab-support-content"></div></details>`:"";
+  return `<div class="experiment lab-touch-experiment ${direct?"has-direct-stage":""}"><p class="goal-line"><span class="lab-goal-tag">めあて</span> ${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p>${stage}<div class="lab-record-actions"><button class="primary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record" ${observations.length?"":"disabled"}>記録を消す</button><span class="lab-record-count" id="lab-record-count">${observations.length} 件</span></div><div id="observations">${observationHTML()}</div>${support}<details class="lab-disclosure"><summary>実験のヒント</summary><p>まず予想して、条件を一つだけ変えよう。変える前と後を記録して比べてみよう。</p></details></div><details class="lab-disclosure"><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
+ }
+ function paintLabRecords(){
+  const box=$("#observations"),count=$("#lab-record-count"),clear=$("#workspace [data-action='clear-record']");
+  if(box)box.innerHTML=annotate(observationHTML());
+  if(count)count.innerHTML=rubyText(observations.length+" 件");
+  if(clear)clear.disabled=!observations.length;
+ }
  function comparisonHTML(){
   const ex=Experiments[lesson.experiment],last=observations.slice(-2),r=LearningNav.compare(ex.controls,last[0],last[1]);
-  if(r.kind==="missing")return '<p class="compare-tip">条件Aと条件Bを記録すると、変えた条件を確認できるよ。</p>';
+  if(r.kind==="missing")return observations.length?'<p class="compare-tip">条件を一つ変えて、もう一度記録しよう。</p>':"";
   const label=r.changed.map(c=>c.label).join("・");
   const msg=r.kind==="controlled"?`変えた条件は「${label}」だけ。結果A：${last[0].result} → 結果B：${last[1].result}。どんな変化があったかな？`:r.kind==="same"?"2回とも同じ条件だよ。一つだけ条件を変えて記録しよう。":`変えた条件が複数（${label}）あるよ。一つずつ変えて、結果をくらべよう。`;
   return `<p class="compare-result" role="status">${esc(msg)}</p>`;
  }
- function observationHTML(){return comparisonHTML()+(observations.length?`<div class="table-scroll"><table><thead><tr>${Experiments[lesson.experiment].controls.map(c=>`<th>${esc(c.label)}</th>`).join("")}<th>結果</th></tr></thead><tbody>${observations.map(o=>`<tr>${Experiments[lesson.experiment].controls.map(c=>`<td>${esc(o.state[c.key])} ${c.unit}</td>`).join("")}<td>${esc(o.result)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="tiny">条件を変える前と後を記録して比べよう。</p>')}
+ function observationHTML(){return comparisonHTML()+(observations.length?`<div class="table-scroll"><table><thead><tr>${Experiments[lesson.experiment].controls.map(c=>`<th>${esc(c.label)}</th>`).join("")}<th>結果</th></tr></thead><tbody>${observations.map(o=>`<tr>${Experiments[lesson.experiment].controls.map(c=>`<td>${esc(o.state[c.key])} ${c.unit}</td>`).join("")}<td>${esc(o.result)}</td></tr>`).join("")}</tbody></table></div>`:'' )}
  const video={light:"https://microbit.org/ja/projects/make-it-code-it/nightlight/",temp:"https://microbit.org/ja/get-started/features/sensors/",sound:"https://microbit.org/ja/projects/make-it-code-it/clap-lights/",button:"https://microbit.org/ja/projects/make-it-code-it/",blink:"https://microbit.org/ja/projects/make-it-code-it/"};
  function config(){const p=lesson.program;return {light:["明るさ",0,255,"input.lightLevel()"],temp:["温度",0,50,"input.temperature()"],sound:["音の大きさ",0,255,"input.soundLevel()"],button:["ボタンA",0,1,"input.buttonIsPressed(Button.A)"],blink:["待ち時間",100,2000,""]}[p]}
  function programOn(value=progState.sensor){return ElectricityBook.programLEDOn(lesson.program,progState,value,Date.now()-blinkStart)}
@@ -1433,7 +1460,7 @@ function backupCancel(){
  }
  function save(){if(albums.length>=80){notify("回路作品が80件あります。既存の作品は削除しません。バックアップを保存して、不要な作品を自分で整理してね。");return}const name=prompt(rubyEnabled()?"かいろの なまえ":"回路の名前",lesson.title);if(!name?.trim())return;const a={name:name.trim().slice(0,60),date:new Date().toLocaleDateString("ja-JP"),parts:clone(parts),wires:clone(wires)};const next=[a,...albums];if(write("albums",next)){albums=next;notify("発明アルバムに保存したよ！")}else notify("保存できません。別の画面で記録を変更していないか、保存設定を確認してください。既存の記録は上書きしません。")}
  function check(){const ok=lesson.kind==="board"?boardGoal():lesson.kind==="lab"?Experiments[lesson.experiment].goal(labState):programGoal();if(!ok)feedback="まだ実験の目標に届いていないよ。ヒントを見て条件を見直そう。";else if(quiz!==lesson.answer)feedback="実験は成功！ 理解チェックの答えも考えてみよう。";else {completed[lesson.id]={date:new Date().toISOString(),memo:pred??""};const stored=write("completed",completed);feedback=stored?"🎉 ミッションクリア！ 研究記録に追加したよ。":"ミッションクリア！ このブラウザには保存できなかったよ。"}refreshFooter()}
- function refreshFooter(){const r=$(".reflection");if(r)r.outerHTML=annotate(footer())}
+ function refreshFooter(){const r=$(".reflection");if(r){const memoOpen=!!r.querySelector?.(".reflection-memo")?.open;r.outerHTML=annotate(footer());const m=$(".reflection-memo");if(m&&memoOpen)m.open=true}}
  function action(name,target=selected){
   switch(name){
    case "lab-preset":case "lab-step":labButtonAction(name,target);break;
@@ -1541,8 +1568,8 @@ function backupCancel(){
    case "move":if(boardMode==="move"){cancelMove()}else if(startMove(selected)){updateWorkspace()}break;
    case "hint":hint=!hint;refreshFooter();break;case "check":check();break;
    case "next":{const next=learning.after(lesson.id,completed);next?begin(learning.lesson(next)):coursePage(course);break}
-   case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();$("#observations").innerHTML=annotate(observationHTML());break}
-   case "clear-record":if(observations.length&&!confirm("比較の記録を消しますか？"))break;observations=[];$("#observations").innerHTML=annotate(observationHTML());break;
+   case "record":{const z=Experiments[lesson.experiment].calc(labState);observations.push({state:{...labState},result:(typeof z.value==="number"?num(z.value,4):z.value)+" "+z.unit});if(observations.length>30)observations.shift();paintLabRecords();break}
+   case "clear-record":if(observations.length&&!confirm("比較の記録を消しますか？"))break;observations=[];paintLabRecords();break;
    case "blink":progState.enabled=!progState.enabled;blinkStart=Date.now();stopBlink();if(progState.enabled)blinkTimer=setInterval(updateProgram,60);updateWorkspace();break;
    case "button-a":if(lesson.program==="button"){progState.sensor=progState.sensor?0:1;updateProgram()}break;
    case "copy-code":if(navigator.clipboard)navigator.clipboard.writeText(codeText()).then(()=>notify("コードをコピーしたよ！"),()=>notify("コード欄から手動でコピーしてね。"));else notify("コード欄から手動でコピーしてね。");break;
@@ -1596,6 +1623,11 @@ function backupCancel(){
  app.addEventListener("pointerup",e=>{if(!finishPalettePointer(e)&&!finishCranePointer(e)&&!finishApparatusPointer(e)&&!finishTerminalPointer(e)&&!finishPartPointer(e))finishWireDrag(e)});
  app.addEventListener("pointercancel",e=>{if(!finishPalettePointer(e,true)&&!finishCranePointer(e,true)&&!finishApparatusPointer(e,true)&&!finishTerminalPointer(e,true)&&!finishPartPointer(e,true))finishWireDrag(e,true)});
  document.addEventListener?.("keydown",e=>{if(e.key==="Escape"){if(paletteDrag){e.preventDefault();finishPalettePointer({pointerId:paletteDrag.pointer},true)}else if(craneDrag){e.preventDefault();finishCranePointer({pointerId:craneDrag.pointer},true)}else if(apparatusDrag){e.preventDefault();finishApparatusPointer({pointerId:apparatusDrag.pointer},true)}else if(confirmWire!==null){e.preventDefault();closeWireConfirm()}else if(boardMode==="move"){e.preventDefault();cancelMove()}else if(terminalDrag){e.preventDefault();finishTerminalPointer({pointerId:terminalDrag.pointer},true)}else if(lesson?.kind==="board"&&pending){e.preventDefault();clearBoardConnection()}}});
+ app.addEventListener("toggle",e=>{if(e.target.id==="lab-support"&&e.target===$("#lab-support"))syncLabSupport()},true);
+ // The print snapshot includes optional support without permanently expanding the screen UI.
+ let printSupport=null;
+ window.addEventListener?.("beforeprint",()=>{const d=$("#lab-support");if(d&&!d.open){printSupport=d;d.open=true;syncLabSupport()}});
+ window.addEventListener?.("afterprint",()=>{if(printSupport&&printSupport===$("#lab-support")){printSupport.open=false;syncLabSupport()}printSupport=null});
  app.addEventListener("cancel",e=>{if(e.target.id==="wire-confirm-dialog"){e.preventDefault();closeWireConfirm()}},true);
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
