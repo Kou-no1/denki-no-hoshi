@@ -819,10 +819,21 @@ async function main(){
    await nav.locator('[data-target="capacitor"]').click();await waitVisible(page,"#book-quiz");
    const cap=page.locator('[aria-label="コンデンサーの充電と放電"]');assert(!(await cap.locator(".ea-energy-curve").isVisible()));await cap.locator("summary").first().click();assert(await cap.locator(".ea-energy-curve").isVisible());assert.equal(await cap.locator("[data-energy-curve]").count(),2);assert.equal(await cap.locator("[data-charge-time]").count(),4);await noOverflow(page,"grade6 capacitor "+width);
    await nav.locator('[data-target="led"]').click();await waitVisible(page,"#book-quiz");
-   const use=page.locator('[aria-label="同じエネルギーで点灯時間を比較"]');assert(!(await use.locator("[data-energy-duration]").first().isVisible()));await use.locator("summary").click();assert.deepEqual(await use.locator("[data-energy-duration] b").allTextContents(),["120 秒","20 秒"]);await noOverflow(page,"grade6 energy "+width);
+   const use=page.locator('[aria-label="同じエネルギーで点灯時間を比較"]');assert(!(await use.locator("[data-energy-duration]").first().isVisible()));await use.locator("summary").click();assert.deepEqual(await use.locator("[data-energy-duration] b").evaluateAll(els=>els.map(el=>{const n=el.cloneNode(true);n.querySelectorAll("rt,rp").forEach(x=>x.remove());return n.textContent})),["120 秒","20 秒"]);await noOverflow(page,"grade6 energy "+width);
    await nav.locator('[data-target="solar"]').click();await waitVisible(page,"#book-quiz");assert.equal(await nav.count(),1);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: grade-6 energy learning path and responsive charts");
+  // Middle-school comparison: reveal graphs and measurements, verify layout and navigation.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","ohm");await waitVisible(page,"#book-quiz");
+   const ohm=page.locator('[aria-label="オームの法則のグラフ比較"]'),net=page.locator('[aria-label="抵抗器の直列と並列の比較"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   assert(!(await ohm.locator("svg").isVisible()));await ohm.locator("summary").click();assert(await ohm.locator("svg").isVisible());assert.equal(await ohm.locator("[data-ohm-line]").count(),2);assert.equal(await ohm.locator("[data-ohm-voltage]").count(),4);await noOverflow(page,"ohm graph "+width);
+   for(const [kind,value] of [["series","30.00 Ω"],["parallel","6.67 Ω"]]){
+    const c=net.locator('[data-network-case="'+kind+'"]');assert(await c.locator("svg").isVisible());assert(!(await c.locator("[data-network-equivalent]").isVisible()));await c.locator("summary").click();assert.equal(await c.locator("[data-network-equivalent]").textContent(),value);await noOverflow(page,"resistor network "+kind+" "+width);
+   }
+   await ohm.locator('[data-target="resistor"]').click();await waitVisible(page,"#book-quiz");assert.equal(await net.count(),1);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: middle school Ohm comparison, series/parallel measurement, links and responsive layout");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

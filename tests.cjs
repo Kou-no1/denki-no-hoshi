@@ -1454,3 +1454,18 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.action("book-topic","solar");assert(fake.innerHTML.includes('aria-label="電気をつくる・ためる・使う"')&&fake.innerHTML.includes('data-target="lab-solar"'));
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電気をつくる・ためる・使う"'));assert.equal(JSON.stringify([...stored.entries()]),grade6Before);
  console.log("OK: grade-6 generator, charge/discharge, LED duration and storage isolation");
+
+ // Middle school: ideal fixed-terminal-voltage comparison versus actual DC circuit solver.
+ const ohmCompare=EB.ohmComparisonModel();assert.deepEqual(Array.from(ohmCompare,r=>r.resistance),[10,20]);for(const r of ohmCompare)for(const p of r.points)assert(near(p.current,p.voltage/r.resistance));
+ assert(EB.ohmComparisonDiagram().includes('data-ohm-line="10"')&&EB.ohmComparisonDiagram().includes('data-ohm-line="20"'));
+ for(const [kind,expected] of [["series",30],["parallel",20/3]]){
+  const z=EB.resistorNetworkModel(kind),r=z.load;assert(!z.warning);assert(near(z.equivalent,expected));assert(near(z.totalCurrent,6/(expected+.15)));assert(near(z.terminalVoltage,z.totalCurrent*expected));
+  assert(r.every(p=>near(p.current,p.voltage/p.resistance)));
+  if(kind==="series"){assert(near(r[0].current,r[1].current));assert(near(r[0].voltage+r[1].voltage,z.terminalVoltage));}else{assert(near(r[0].voltage,r[1].voltage));assert(near(r[0].current+r[1].current,z.totalCurrent));}
+  assert(EB.resistorNetworkDiagram(kind).includes('data-network-diagram="'+kind+'"'));
+ }
+ assert.equal(EB.resistorNetworkModel("bad"),null);assert.equal(EB.resistorNetworkDiagram("bad"),"");
+ const middleBefore=JSON.stringify([...stored.entries()]);
+ for(const id of ["ohm","resistor"]){A.action("book-topic",id);assert(fake.innerHTML.includes('aria-label="オームの法則のグラフ比較"'));assert(fake.innerHTML.includes('aria-label="抵抗器の直列と並列の比較"'));assert.equal((fake.innerHTML.match(/data-network-case=/g)||[]).length,2);assert(fake.innerHTML.includes('data-lesson="m-4"')&&fake.innerHTML.includes('data-lesson="m-5"'));}
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="抵抗器の直列と並列の比較"'));assert.equal(JSON.stringify([...stored.entries()]),middleBefore);
+ console.log("OK: Ohm graph, series/parallel KCL KVL, source internal resistance, storage isolation");

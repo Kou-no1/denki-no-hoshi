@@ -1055,7 +1055,7 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-energy-stage-icon{font-size:28px;line-height:1.05;color:#27566a}
 .ea-energy-stage>span:last-child{font-size:13px}
 .ea-energy-cases>.ea-meter-exercise{display:grid;gap:4px;text-align:center}
-.ea-energy-bar-row{display:grid;grid-template-columns:minmax(65px,auto) minmax(0,1fr) minmax(48px,auto);gap:6px;align-items:center;font-variant-numeric:tabular-nums}
-.ea-energy-bar-row>b{text-align:right}
-.ea-energy-bar-row .ea-sheet-bar-track span[style="width:0%"]{border:0}
-@media(max-width:360px){.ea-energy-bar-row{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:4px;font-size:13px}}
+.ea-grade6-bar-row{display:grid;grid-template-columns:minmax(65px,auto) minmax(0,1fr) minmax(48px,auto);gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+.ea-grade6-bar-row>b{text-align:right}
+.ea-grade6-bar-row .ea-sheet-bar-track span[style="width:0%"]{border:0}
+@media(max-width:360px){.ea-grade6-bar-row{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:4px;font-size:13px}}
