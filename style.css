@@ -1108,7 +1108,7 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .lab-apparatus-heading h3{font-size:19px;margin:0}
 .lab-apparatus-heading p{font-size:14px;margin:0;color:#416471}
 .lab-apparatus-body{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:12px;align-items:center;margin-top:8px}
-#lab-apparatus-svg{display:block;width:100%;height:auto;max-width:520px;touch-action:pan-y;user-select:none}
+#lab-apparatus-svg{display:block;width:100%;height:auto;max-width:520px;touch-action:none;user-select:none}
 #lab-apparatus-svg [data-apparatus-drag],#lab-apparatus-svg [data-apparatus-drag] *{touch-action:none;cursor:grab}
 #lab-apparatus-svg [data-apparatus-drag]:active,#lab-apparatus-svg [data-apparatus-drag]:active *{cursor:grabbing}
 .lab-apparatus-readout{display:grid;gap:5px;justify-items:center;text-align:center;min-width:0;padding:8px;background:#fff;border-radius:10px;border:1px solid #c0d2d5}

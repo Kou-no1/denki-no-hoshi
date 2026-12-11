@@ -905,7 +905,7 @@ async function main(){
    await openLab("mid","m-8");await move(94,88);await page.mouse.down();await page.waitForTimeout(60);await move(145,88);await page.mouse.up();assert(Number(await page.locator("#lab-range-speed").inputValue())>0);
    await move(145,88);await page.mouse.down();await page.waitForTimeout(60);await move(65,88);await page.mouse.up();assert(Number(await page.locator("#lab-range-speed").inputValue())<0);
    await click(page,"lab-apparatus-stop");assert.equal(await page.locator("#lab-range-speed").inputValue(),"0");
-   await move(65,88);await page.mouse.down();await page.waitForTimeout(60);await move(120,88);await page.keyboard.press("Escape");await page.mouse.up();assert.equal(await page.locator("#lab-range-speed").inputValue(),"0");assert.equal(await page.locator("#lab-magnet-handle").getAttribute("transform"),"translate(65 88)");
+   const beforePose=await page.locator("#lab-magnet-handle").getAttribute("transform");await move(65,88);await page.mouse.down();await page.waitForTimeout(60);await move(120,88);await page.keyboard.press("Escape");await page.mouse.up();assert.equal(await page.locator("#lab-range-speed").inputValue(),"0");assert.equal(await page.locator("#lab-magnet-handle").getAttribute("transform"),beforePose);
    await noOverflow(page,"direct induction "+width);
   }
   console.log("OK: direct crank, light control, magnet movement, model synchronization and Escape cancellation");

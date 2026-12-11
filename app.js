@@ -1081,7 +1081,7 @@ function backupCancel(){
   const hit=e.target.closest("[data-apparatus-drag]"),svg=hit?.closest("#lab-apparatus-svg");if(!svg)return false;
   const kind=lesson.experiment,p=apparatusPoint(e,svg);if(!p)return false;
   const key=kind==="generator"?"rpm":kind==="solar"?"sun":"speed",angle=Math.atan2(p.y-88,p.x-111);
-  apparatusDrag={kind,key,svg,pointer:e.pointerId,initial:labState[key],initialPose:{...apparatusPose},x:p.x,angle,time:e.timeStamp};
+  apparatusDrag={kind,key,svg,pointer:e.pointerId,initial:labState[key],initialPose:{...apparatusPose},x:apparatusPose.magnetX,gripOffset:apparatusPose.magnetX-p.x,angle,time:e.timeStamp};
   try{svg.setPointerCapture(e.pointerId)}catch{}
   e.preventDefault();if(kind==="solar")applyLabValue(key,apparatusSolar(p.x));return true;
  }
@@ -1095,7 +1095,7 @@ function backupCancel(){
    const next=Math.atan2(p.y-88,p.x-111),delta=angleDelta(d.angle,next);
    if(dt>=20){apparatusPose.angle+=delta;const v=apparatusValue(d.kind,delta,dt);if(v!==null)applyLabValue(d.key,v);d.angle=next;d.time=e.timeStamp;}
   }else{
-   const x=Math.max(54,Math.min(155,p.x)),delta=x-d.x;
+   const x=Math.max(54,Math.min(155,Math.round((p.x+d.gripOffset)*100)/100)),delta=x-d.x;
    if(dt>=20){apparatusPose.magnetX=x;const v=apparatusValue(d.kind,delta,dt);if(v!==null)applyLabValue(d.key,v);d.x=x;d.time=e.timeStamp;}
   }
   paintApparatus();return true;
