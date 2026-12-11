@@ -779,6 +779,20 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: battery connection diagrams, answer reveal, relative bars and reciprocal topic");
+  // Motor inquiry: hidden results, explicit direction, worksheet and actual mission links.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","motor");await waitVisible(page,"#book-quiz");
+   const group=page.locator('[aria-label="モーターと電流の向きの比較"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   for(const [state,dir] of [["forward","clockwise"],["reverse","counterclockwise"],["off","stop"]]){
+    const c=group.locator('[data-motor-case="'+state+'"]');assert.equal(await c.locator("details").getAttribute("open"),null);assert(!(await c.locator("svg").isVisible()));
+    await c.locator("summary").click();assert(await c.locator("svg").isVisible());assert.equal(await c.locator("svg").getAttribute("data-motor-direction"),dir);
+    await noOverflow(page,"motor direction "+state+" "+width);
+   }
+   await group.locator("[data-motor-explanation] summary").click();await noOverflow(page,"motor explanation "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await group.locator('[data-action="book-topic"][data-target="galvanometer"]').click();await waitVisible(page,"#book-quiz");assert.equal(await group.count(),0);
+  }
+  console.log("OK: motor direction answer reveal, stopped condition, related topic and responsive layout");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

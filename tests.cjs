@@ -1393,3 +1393,24 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.action("book-topic","bulb");assert(!fake.innerHTML.includes('aria-label="乾電池の数とつなぎ方の比較"'));
  assert.equal(JSON.stringify([...stored.entries()]),cellsBefore);
  console.log("OK: three battery configurations, independent circuit values, common bar scale and storage isolation");
+
+ // Motor direction inquiry: same circuit and signed current as the existing worksheet.
+ const motorInquiryCases=["forward","reverse","off"].map(s=>EB.motorInquiryModel(s));
+ assert.deepEqual(Array.from(motorInquiryCases,c=>c.direction),["clockwise","counterclockwise","stop"]);
+ assert(motorInquiryCases.every(c=>!c.warning));
+ assert(near(motorInquiryCases[0].current,1.5/(8+.15)));
+ assert(near(motorInquiryCases[1].current,-motorInquiryCases[0].current));
+ assert(near(motorInquiryCases[2].current,0));
+ assert.equal(JSON.stringify(motorInquiryCases[0].parts),JSON.stringify(motorInquiryCases[1].parts));
+ assert.equal(JSON.stringify(motorInquiryCases[0].wires),JSON.stringify(EB.worksheetBoardModel("board-motor",0).wires));
+ assert.equal(JSON.stringify(motorInquiryCases[1].wires),JSON.stringify(EB.worksheetBoardModel("board-motor",1).wires));
+ assert.equal(motorInquiryCases[2].wires.length,1);
+ for(const c of motorInquiryCases)assert(EB.motorInquiryDiagram(c.state).includes('data-motor-direction="'+c.direction+'"'));
+ assert.equal(EB.motorInquiryModel("bad"),null);assert.equal(EB.motorInquiryDiagram("bad"),"");
+ const motorInquiryBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","motor");assert(fake.innerHTML.includes('aria-label="モーターと電流の向きの比較"'));
+ assert.equal((fake.innerHTML.match(/data-motor-case=/g)||[]).length,3);
+ assert(fake.innerHTML.includes('data-lesson="4-4"')&&fake.innerHTML.includes('data-target="board-motor"')&&fake.innerHTML.includes('data-target="galvanometer"'));
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="モーターと電流の向きの比較"'));
+ assert.equal(JSON.stringify([...stored.entries()]),motorInquiryBefore);
+ console.log("OK: signed motor current, direction and stop, worksheet parity, links and storage isolation");
