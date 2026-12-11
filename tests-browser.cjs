@@ -715,6 +715,23 @@ async function main(){
    assert.equal(await group.count(),0);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: compass direction predictions, responsive diagrams and linked electromagnet");
+  // Coil inquiry: result graphs stay closed until reveal, and share the same relative scale.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","coil");await waitVisible(page,"#book-quiz");
+   const group=page.locator('[aria-label="コイルと電磁石の条件比較"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   for(const [kind,values] of [["turns",[20,60]],["current",[20,80]]]){
+    const card=group.locator('[data-coil-comparison="'+kind+'"]');assert.equal(await card.locator("details").getAttribute("open"),null);
+    await card.locator("summary").click();assert(await card.locator("figure").isVisible());
+    const bars=await card.locator(".ea-sheet-bar-track span").evaluateAll(els=>els.map(el=>parseFloat(el.style.width)));
+    assert.deepEqual(bars,values);
+    await noOverflow(page,"coil comparison "+kind+" "+width);
+    await card.locator("summary").click();assert.equal(await card.locator("details").getAttribute("open"),null);
+   }
+   await group.locator('[data-action="book-topic"][data-target="electromagnet"]').click();await waitVisible(page,"#book-quiz");
+   assert.equal(await group.count(),1);assert.equal(await group.locator("[data-coil-comparison]").count(),2);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: controlled coil predictions, relative bars, reciprocal topic and responsive layout");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

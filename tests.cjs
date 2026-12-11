@@ -1296,3 +1296,27 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),compassBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="方位磁針と合成磁界"'));
  console.log("OK: compass exterior, field superposition, three direction predictions and storage isolation");
+
+ // Air-core coil exact-image review and one-variable-at-a-time comparisons.
+ const coilDraft={...draftEntry,id:"coil",kind:"exterior",revision:1,sha256:"66ca62b2c552728481fad46f82aaf878065f24048c7fca58c22b01b0cadac5e5",regions:[{part:0,x:.56,y:.39,zoom:3},{part:1,x:.25,y:.48,zoom:2},{part:2,x:.934,y:.725,zoom:3}]};
+ const coilReview=DV.draftReviewNote(coilDraft);assert(coilReview&&coilReview.kind==="exterior");assert.equal(Object.keys(coilReview.labels).length,3);
+ assert(coilReview.note.includes("巻数・導線の連続性・絶縁皮膜"));
+ assert(DV.draftRegionLabel(coilDraft,EB.get("coil"),1).includes("空洞"));
+ assert.equal(DV.draftRegionExport(coilDraft,EB.get("coil"),coilDraft.regions).entry.regions.length,3);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"detail"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...coilDraft,...patch}),null);
+ assert(!DV.validBookAsset(coilDraft));
+ const turnCmp=EB.coilComparison("turns"),currentCmp=EB.coilComparison("current");
+ assert.deepEqual(Array.from(turnCmp.cases,c=>c.value),[20,60]);assert.deepEqual(Array.from(currentCmp.cases,c=>c.value),[20,80]);
+ assert(turnCmp.cases.every(c=>c.current===.5));assert(currentCmp.cases.every(c=>c.turns===100));
+ for(const m of [turnCmp,currentCmp])for(const c of m.cases){assert.equal(c.width,c.value/m.max*100);assert(c.width>=0&&c.width<=100);}
+ assert.equal(EB.coilComparison("invalid"),null);
+ const coilBefore=JSON.stringify([...stored.entries()]);
+ for(const id of ["coil","electromagnet"]){
+  A.action("book-topic",id);assert(fake.innerHTML.includes('aria-label="コイルと電磁石の条件比較"'));
+  assert.equal((fake.innerHTML.match(/data-coil-comparison=/g)||[]).length,2);
+  assert(fake.innerHTML.includes('data-target="lab-coil"')&&fake.innerHTML.includes('data-target="lab-coil-current"'));
+  assert(fake.innerHTML.includes("https://www.nier.go.jp/edsc/edp/data/zenkokugakuryoku/kyoka_archive/surveys/2025/elementary/science/major-questions/2/questions/3/"));
+ }
+ assert.equal(JSON.stringify([...stored.entries()]),coilBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="コイルと電磁石の条件比較"'));
+ console.log("OK: coil draft, controlled comparisons with existing experiments, relative scales and no storage writes");
