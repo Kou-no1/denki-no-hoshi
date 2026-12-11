@@ -1106,3 +1106,26 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),capBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="コンデンサーの種類と構造"'));
  console.log("OK: capacitor draft, dielectric caution and source-based structure explanation");
+
+ // LED transparent package: exact image regions and caution about polarity.
+ const ledDraft={...draftEntry,id:"led",kind:"detail",revision:1,sha256:"a64013e7facb73826f56e13f94b5b905592ccd1a1aee2072f2340f65cf803d21",regions:[{part:0,x:.24,y:.32,zoom:3},{part:1,x:.75,y:.74,zoom:2},{part:2,x:.15,y:.16,zoom:2}]};
+ const ledReview=DV.draftReviewNote(ledDraft);
+ assert(ledReview&&ledReview.kind==="detail");
+ assert.equal(Object.keys(ledReview.labels).length,3);
+ assert(ledReview.note.includes("極性を断定しない"));
+ assert(DV.draftRegionLabel(ledDraft,EB.get("led"),0).includes("発光チップ"));
+ assert(DV.draftRegionLabel(ledDraft,EB.get("led"),1).includes("極性は未確認"));
+ assert.equal(DV.draftRegionExport(ledDraft,EB.get("led"),ledDraft.regions).entry.regions.length,3);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"exterior"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...ledDraft,...patch}),null);
+ assert(!DV.validBookAsset(ledDraft));
+ const ledBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","led");
+ assert(fake.innerHTML.includes('aria-label="LEDの種類と構造"'));
+ const ledPlain=fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>|<rp>[\s\S]*?<\/rp>/g,"").replace(/<[^>]*>/g,"");
+ assert(ledPlain.includes("接続ワイヤが光るのではなく"));
+ assert(ledPlain.includes("端子の長さや生成画像の見た目だけで極性を決めない"));
+ assert(fake.innerHTML.includes("https://www.tlt.co.jp/tlt/lighting_design/proposal/led_basics/led_types.htm"));
+ assert.equal(JSON.stringify([...stored.entries()]),ledBefore);
+ A.action("book-topic","battery");
+ assert(!fake.innerHTML.includes('aria-label="LEDの種類と構造"'));
+ console.log("OK: LED transparent detail draft, package explanation, polarity caution and unchanged storage");
