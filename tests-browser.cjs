@@ -909,6 +909,31 @@ async function main(){
    await noOverflow(page,"direct induction "+width);
   }
   console.log("OK: direct crank, light control, magnet movement, model synchronization and Escape cancellation");
+  // Play/pause the real charge clock and move the crane with both buttons and a pointer.
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});
+   const openNewLab=async(grade,id)=>{await openHome();await page.locator('.grade-entry[data-course="'+grade+'"]').click();await page.locator('.mission-list [data-lesson="'+id+'"]').first().click();await waitVisible(page,"#lab-result")};
+   await openNewLab("g6","6-3");let before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"lab-charge-play","charge");await page.waitForFunction(()=>Number(document.querySelector("#lab-range-t").value)>=.5);
+   await click(page,"lab-charge-play","toggle");const elapsed=await page.locator("#lab-range-t").inputValue();assert(Number(elapsed)>=.5);await page.waitForTimeout(650);assert.equal(await page.locator("#lab-range-t").inputValue(),elapsed);
+   assert(Number(await page.locator("#lab-charge-fill").getAttribute("width"))>0);
+   await click(page,"lab-charge-play","discharge");assert.equal(await page.locator('[data-lab-control="mode"] [data-target="mode:1"]').getAttribute("aria-pressed"),"true");await page.waitForFunction(()=>Number(document.querySelector("#lab-range-t").value)>=.5);
+   await click(page,"lab-preset","t:6");await page.waitForTimeout(600);assert.equal(await page.locator("#lab-range-t").inputValue(),"6");
+   assert(Math.abs(Number(await page.locator("#lab-charge-fill").getAttribute("width"))-260*Math.exp(-3))<1e-6);
+   await click(page,"lab-charge-play","reset");assert.equal(await page.locator("#lab-range-t").inputValue(),"0");assert.equal(await page.locator("#lab-charge-fill").getAttribute("width"),"260");
+   await noOverflow(page,"charge playback "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await openNewLab("g5","5-1");before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"lab-preset","n:200");assert.equal(await page.locator("#lab-crane-count").textContent(),"0 / 4");await click(page,"lab-crane-move","lower");assert.equal(await page.locator("#lab-crane-count").textContent(),"4 / 4");
+   await click(page,"lab-crane-move","lift");assert.equal(await page.locator("#lab-crane-magnet").getAttribute("transform"),"translate(160 55)");
+   await click(page,"lab-preset","n:40");assert.equal(await page.locator("#lab-crane-count").textContent(),"1 / 4");await click(page,"lab-preset","n:200");assert.equal(await page.locator("#lab-crane-count").textContent(),"1 / 4");
+   await page.locator("#lab-crane-svg").scrollIntoViewIfNeeded();
+   const pos=async(y)=>page.locator("#lab-crane-svg").evaluate((el,y)=>{const p=el.createSVGPoint();p.x=160;p.y=y;const q=p.matrixTransform(el.getScreenCTM());return {x:q.x,y:q.y}},y);
+   const a=await pos(55),b=await pos(113);await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:8});await page.mouse.up();assert.equal(await page.locator("#lab-crane-count").textContent(),"4 / 4");
+   await click(page,"lab-crane-move","reset");assert.equal(await page.locator("#lab-crane-count").textContent(),"0 / 4");
+   await noOverflow(page,"coil crane "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await openNewLab("g5","5-2");await click(page,"lab-preset","i:1");await click(page,"lab-crane-move","lower");assert.equal(await page.locator("#lab-crane-count").textContent(),"4 / 4");await noOverflow(page,"current crane "+width);
+  }
+  console.log("OK: charge clock playback and manual pause, independent crane pickup, lift, drag and storage");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

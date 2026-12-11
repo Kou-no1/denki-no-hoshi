@@ -1118,3 +1118,12 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .lab-apparatus>.tiny{margin:7px 0 0}
 @media(max-width:600px){.lab-apparatus{padding:8px}.lab-apparatus-body{grid-template-columns:1fr;gap:7px}.lab-apparatus-readout{grid-template-columns:1fr 1fr;align-items:center;gap:6px}.lab-apparatus-readout>button{min-height:44px}}
 @media print{.lab-apparatus{break-inside:avoid;background:#fff}.lab-apparatus-readout>button{display:none!important}}
+
+/* Hands-on charge playback and crane controls. */
+#lab-charge-svg,#lab-crane-svg{display:block;width:100%;max-width:520px;height:auto;user-select:none}
+#lab-crane-svg{touch-action:none}
+#lab-crane-svg [data-crane-drag],#lab-crane-svg [data-crane-drag] *{cursor:grab}
+#lab-crane-svg [data-crane-drag]:active,#lab-crane-svg [data-crane-drag]:active *{cursor:grabbing}
+.lab-play-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.lab-play-controls button{flex:1 1 120px;min-height:48px;font-size:15px}
+@media print{.lab-play-controls{display:none!important}}

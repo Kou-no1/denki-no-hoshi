@@ -8,7 +8,7 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -1526,3 +1526,13 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  }
  A.begin(D.lessons.find(l=>l.id==="5-1"));assert(!fake.innerHTML.includes('id="lab-apparatus"'));
  console.log("OK: direct apparatus gesture conversion, range snapping, rendering and model limits");
+
+ // Timed playback uses the original range and crane only collects at the tray.
+ assert.equal(A.chargeElapsed(0,499),0);assert.equal(A.chargeElapsed(0,500),.5);assert.equal(A.chargeElapsed(2,1200),3);assert.equal(A.chargeElapsed(8,9000),10);
+ let crane=A.craneNext({y:55,attached:0},90,3);assert.equal(crane.attached,0);
+ crane=A.craneNext(crane,113,3);assert.equal(crane.attached,3);crane=A.craneNext(crane,55,3);assert.equal(crane.attached,3);
+ crane=A.craneNext(crane,55,1);assert.equal(crane.attached,1);crane=A.craneNext(crane,55,4);assert.equal(crane.attached,1);
+ crane=A.craneNext(crane,113,4);assert.equal(crane.attached,4);assert.equal(A.craneNext(crane,200,4).y,113);
+ for(const id of ["5-1","5-2"]){A.begin(D.lessons.find(l=>l.id===id));assert(fake.innerHTML.includes('id="lab-crane-panel"'));assert(fake.innerHTML.includes('id="lab-crane-magnet"'));}
+ A.begin(D.lessons.find(l=>l.id==="6-3"));assert(fake.innerHTML.includes('id="lab-charge-panel"'));assert(fake.innerHTML.includes('data-target="discharge"'));
+ console.log("OK: charge timeline limits, crane pickup, lift, release and separate conditions");

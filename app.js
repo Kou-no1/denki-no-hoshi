@@ -188,6 +188,7 @@
  let movePreview=null,partDrag=null,ignorePartClickUntil=0,confirmWire=null;
  let terminalDrag=null,ignoreTerminalClickUntil=0;
  let apparatusDrag=null,apparatusPose={angle:0,magnetX:94};
+ let chargeClock=null,chargeTicking=false,craneState={y:55,attached:0},craneDrag=null;
  const isSchool=()=>course?.startsWith("g");
  const rubyEnabled=()=>!course||course==="free"||course==="code"||isSchool();
  const annotate=html=>rubyEnabled()?Ruby.decorate(html):html;
@@ -199,7 +200,7 @@
  function setPage(html,autoRuby=true){app.innerHTML=autoRuby?annotate(html):html;DenkiVisual.hydrate(app);window.scrollTo(0,0)}
  function focusPageTitle(){const h=app.querySelector("h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
- function resetNav(){stopBlink();closeSerial();movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
+ function resetNav(){stopBlink();stopChargeClock(false);craneState={y:55,attached:0};craneDrag=null;closeSerial();movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
  const visualDemoSelections={},miniInquirySessions={};
  function labDemo(id){return DenkiVisual.demo(id,visualDemoSelections[id]??(id==="mid"?1:0),miniInquirySessions[id])}
  function miniInquiryAction(kind,target){
@@ -541,7 +542,7 @@ function backupCancel(){
  function begin(l,recordNavigation=true){
    if(!l)return home();
    if(recordNavigation&&l.id!=="free")saveNavigation({course:l.course,last:l.id});
-  stopBlink();closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
+  stopBlink();stopChargeClock(false);craneState={y:55,attached:0};craneDrag=null;closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
   if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires);if(["3-4","3-5"].includes(l.id))selected=parts.find(p=>p.type==="conductor")?.id??null}
   if(l.kind==="lab")labState=Object.fromEntries(Experiments[l.experiment].controls.map(c=>[c.key,c.start]));
   if(l.kind==="program"){const s=l.program;progState={sensor:s==="temp"?20:s==="button"?0:120,threshold:s==="temp"?28:100,op:s==="light"?">":"<",delay:600,enabled:false}}
@@ -1023,7 +1024,9 @@ function backupCancel(){
  function applyLabValue(key,raw){
   if(lesson?.kind!=="lab")return;
   const ex=Experiments[lesson.experiment],c=ex.controls.find(c=>c.key===key),value=labSnap(c,raw);
-  if(value===null||labState[key]===value)return;
+  if(value===null)return;
+  if(lesson.experiment==="charge"&&chargeClock&&!chargeTicking)stopChargeClock();
+  if(labState[key]===value)return;
   labState[key]=value;
   const out=$("#out-"+key),range=$("#lab-range-"+key),card=app.querySelector('[data-lab-control="'+key+'"]');
   if(out)out.innerHTML=rubyText(key==="mode"?labChoiceLabel(lesson.experiment,c,value):String(value)+(c.unit?" "+c.unit:""));
@@ -1031,7 +1034,7 @@ function backupCancel(){
   card?.querySelectorAll("[data-lab-choice]").forEach(el=>el.setAttribute("aria-pressed",String(Number(el.dataset.labValue)===value)));
   card?.querySelectorAll("[data-lab-step]").forEach(el=>{el.disabled=Number(el.dataset.labDir)<0?value<=c.min:value>=c.max});
   const result=$("#lab-result");if(result){result.innerHTML=annotate(labResult(ex,ex.calc(labState)));DenkiVisual.hydrate(result)}
-  paintApparatus();
+  paintApparatus();paintChargePanel();paintCranePanel();
  }
  function labButtonAction(name,target){
   if(lesson?.kind!=="lab")return;
@@ -1107,13 +1110,113 @@ function backupCancel(){
   return true;
  }
  function stopApparatus(){if(lesson?.kind==="lab"&&["generator","induction"].includes(lesson.experiment))applyLabValue(lesson.experiment==="generator"?"rpm":"speed",0)}
+ // The clock advances the existing independent charge/discharge model in 0.5 s steps.
+ function chargeElapsed(start,elapsed){
+  return Math.max(0,Math.min(10,Math.floor((start+Math.max(0,elapsed)/1000+1e-9)*2)/2));
+ }
+ function stopChargeClock(paint=true){
+  if(chargeClock){clearInterval(chargeClock.timer);chargeClock=null}
+  if(paint)paintChargePanel();
+ }
+ function startChargeClock(){
+  if(lesson?.experiment!=="charge"||chargeClock||labState.t>=10)return;
+  const clock={lesson,start:labState.t,at:Date.now(),timer:null};chargeClock=clock;
+  clock.timer=setInterval(()=>{
+   if(chargeClock!==clock)return;
+   if(lesson!==clock.lesson||!$("#lab-charge-panel")){stopChargeClock(false);return}
+   const t=chargeElapsed(clock.start,Date.now()-clock.at);
+   chargeTicking=true;try{applyLabValue("t",t)}finally{chargeTicking=false}
+   if(t>=10)stopChargeClock();
+  },100);
+  paintChargePanel();
+ }
+ function chargeAction(target){
+  if(lesson?.experiment!=="charge")return;
+  if(target==="toggle"){if(chargeClock)stopChargeClock();else startChargeClock();return}
+  if(!["charge","discharge","reset"].includes(target))return;
+  stopChargeClock(false);
+  if(target!=="reset")applyLabValue("mode",target==="charge"?0:1);
+  applyLabValue("t",0);
+  if(target==="reset")paintChargePanel();else startChargeClock();
+ }
+ function chargePanel(){
+  const z=Experiments.charge.calc(labState),mode=labState.mode?"放電":"充電";
+  return `<section class="lab-apparatus" id="lab-charge-panel"><div class="lab-apparatus-heading"><h3>電気をためる・使う</h3><p>ボタンを押して、電圧の変化を見よう</p></div><div class="lab-apparatus-body"><svg id="lab-charge-svg" viewBox="0 0 320 176" role="img" aria-label="コンデンサーの電極と電圧の目安"><rect x="1" y="1" width="318" height="174" rx="10" fill="#f4f9f8" stroke="#bccfd1"/><path d="M32 51H111M209 51H288" fill="none" stroke="#587b89" stroke-width="3"/><rect x="110" y="29" width="18" height="75" rx="3" fill="#be7565" stroke="#9b574a"/><rect x="192" y="29" width="18" height="75" rx="3" fill="#5687a4" stroke="#416c88"/><rect x="150" y="29" width="20" height="75" fill="#e7e3d7" stroke="#c1b7a2" stroke-dasharray="3 3"/><g id="lab-charge-signs" opacity="${z.ratio}"><g fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">${[45,65,85].map(y=>'<text x="119" y="'+y+'">+</text><text x="201" y="'+y+'">−</text>').join("")}</g></g><text x="160" y="119" font-size="11" text-anchor="middle" fill="#315466">電極に分かれて蓄えられる電荷（模式図）</text><rect x="30" y="131" width="260" height="19" rx="6" fill="#dce7e8"/><rect id="lab-charge-fill" x="30" y="131" width="${260*z.ratio}" height="19" rx="6" fill="#33899a"/><text x="30" y="165" font-size="11" fill="#315466">0 V</text><text x="290" y="165" font-size="11" text-anchor="end" fill="#315466">3 V</text></svg><div class="lab-apparatus-readout"><span id="lab-charge-mode">${mode}</span><strong id="lab-charge-voltage">${num(z.value,3)} V</strong><span id="lab-charge-time">${labState.t.toFixed(1)} 秒</span><span id="lab-charge-status" role="status">${chargeClock?"実験中":labState.t>=10?"終了":"停止中"}</span><button class="secondary" type="button" data-action="lab-charge-play" data-target="toggle" ${labState.t>=10?"disabled":""}>${chargeClock?"一時停止":"再開"}</button></div></div><div class="lab-play-controls"><button class="primary" type="button" data-action="lab-charge-play" data-target="charge">＋ 充電を始める</button><button class="secondary" type="button" data-action="lab-charge-play" data-target="discharge">− 放電を始める</button><button class="secondary" type="button" data-action="lab-charge-play" data-target="reset">↶ 最初に戻す</button></div><p class="tiny">充電は0 V、放電は3 Vから始まる別々の実験。10秒まで進むモデルで、実物の安全な放電を保証する数値ではないよ。</p></section>`;
+ }
+ function paintChargePanel(){
+  if(lesson?.experiment!=="charge"||!$("#lab-charge-panel"))return;
+  const z=Experiments.charge.calc(labState);
+  $("#lab-charge-voltage").textContent=num(z.value,3)+" V";
+  $("#lab-charge-mode").innerHTML=rubyText(labState.mode?"放電":"充電");
+  $("#lab-charge-time").innerHTML=rubyText(labState.t.toFixed(1)+" 秒");
+  const status=$("#lab-charge-status"),statusText=chargeClock?"実験中":labState.t>=10?"終了":"停止中";
+  if(status.dataset.state!==statusText){status.dataset.state=statusText;status.innerHTML=rubyText(statusText)}
+  $("#lab-charge-fill").setAttribute("width",String(260*z.ratio));$("#lab-charge-signs").setAttribute("opacity",String(z.ratio));
+  const button=$("#lab-charge-panel [data-target='toggle']");
+  if(button){button.disabled=labState.t>=10;button.innerHTML=rubyText(chargeClock?"一時停止":"再開")}
+ }
+ // The tray only supplies new clips when the magnet is lowered.
+ function craneNext(state,y,capacity){
+  const nextY=Math.max(55,Math.min(113,Math.round(y))),max=Math.max(0,Math.min(4,Math.round(capacity)));
+  const attached=nextY>=110||state.y>=110?max:Math.min(state.attached,max);
+  return {y:nextY,attached};
+ }
+ function craneCapacity(){return attachedIronCount(Experiments[lesson.experiment].calc(labState).ratio)}
+ function craneSet(y){
+  if(!["coil","coilCurrent"].includes(lesson?.experiment)||!Number.isFinite(y))return;
+  craneState=craneNext(craneState,y,craneCapacity());paintCranePanel();
+ }
+ function craneClips(){
+  return Array.from({length:4},(_,i)=>{const x=120+i*27,y=i<craneState.attached?craneState.y+29:150;return `<g class="crane-clip" data-crane-clip="${i}" transform="translate(${x} ${y})"><rect x="-5" y="-9" width="10" height="20" rx="5" stroke="#536d79" stroke-width="2" fill="none"/><path d="M0 7V-4Q0-8 2-4V4" stroke="#536d79" stroke-width="1.5" fill="none"/></g>`}).join("");
+ }
+ function craneWindings(){
+  const n=lesson.experiment==="coil"?labState.n:100,count=Math.max(3,Math.round(n/12));
+  return Array.from({length:count},(_,i)=>'<ellipse cx="'+(-47+94*i/(count-1))+'" cy="0" rx="4" ry="17" fill="none" stroke="#b47a43" stroke-width="2.5"/>').join("");
+ }
+ function cranePanel(){
+  const key=lesson.experiment==="coil"?"n":"i",capacity=craneCapacity(),z=Experiments[lesson.experiment].calc(labState);
+  return `<section class="lab-apparatus" id="lab-crane-panel"><div class="lab-apparatus-heading"><h3>電磁石クレーン</h3><p>下ろして、鉄クリップを持ち上げよう</p></div><div class="lab-apparatus-body"><svg id="lab-crane-svg" viewBox="0 0 320 180" role="img" aria-label="電磁石を上下に動かす。下のボタンでも操作できる。"><rect x="1" y="1" width="318" height="178" rx="10" fill="#f4f9f8" stroke="#bccfd1"/><path d="M34 22H269V39" fill="none" stroke="#758d98" stroke-width="7" stroke-linejoin="round"/><path d="M34 22V157" stroke="#758d98" stroke-width="9"/><rect x="20" y="155" width="28" height="9" rx="3" fill="#647d88"/><path id="lab-crane-rope" d="M160 22V${craneState.y-19}" stroke="#6c7d85" stroke-width="4"/><g id="lab-crane-magnet" transform="translate(160 ${craneState.y})" data-crane-drag="1"><rect x="-60" y="-24" width="120" height="50" rx="9" fill="#e1eeee" stroke="#86a8b0"/><rect x="-53" y="-9" width="106" height="18" rx="4" fill="#8299a5" stroke="#597582"/><g id="lab-crane-windings">${craneWindings()}</g></g><rect x="99" y="163" width="124" height="6" rx="3" fill="#8ca1aa"/><g id="lab-crane-clips">${craneClips()}</g><path d="M289 57V115M282 64L289 57L296 64M282 108L289 115L296 108" fill="none" stroke="#42899d" stroke-width="2.5" stroke-linecap="round"/></svg><div class="lab-apparatus-readout"><span>拾ったクリップ</span><strong id="lab-crane-count">${craneState.attached} / 4</strong><span id="lab-crane-capacity">くっつく数の目安 ${capacity} 個</span><span id="lab-crane-condition">${labState[key]} ${key==="n"?"回":"A"} ／ ${num(z.value)}（相対値）</span></div></div><div class="lab-play-controls"><button class="primary" data-action="lab-crane-move" data-target="lower" type="button">↓ 下ろす</button><button class="secondary" data-action="lab-crane-move" data-target="lift" type="button">↑ 持ち上げる</button><button class="secondary" data-action="lab-crane-move" data-target="reset" type="button">↶ 戻す</button></div><p class="tiny">巻き数と電流は一つずつ変えよう。クリップの個数は磁力の相対モデルから計算した目安で、実物の吸着力・距離を測るものではないよ。</p></section>`;
+ }
+ function paintCranePanel(){
+  if(!["coil","coilCurrent"].includes(lesson?.experiment)||!$("#lab-crane-panel"))return;
+  const key=lesson.experiment==="coil"?"n":"i",z=Experiments[lesson.experiment].calc(labState),capacity=craneCapacity();
+  craneState=craneNext(craneState,craneState.y,capacity);
+  $("#lab-crane-rope").setAttribute("d","M160 22V"+(craneState.y-19));
+  $("#lab-crane-magnet").setAttribute("transform","translate(160 "+craneState.y+")");
+  $("#lab-crane-windings").innerHTML=craneWindings();
+  $("#lab-crane-clips").innerHTML=craneClips();
+  $("#lab-crane-count").textContent=craneState.attached+" / 4";
+  $("#lab-crane-capacity").innerHTML=rubyText("くっつく数の目安 "+capacity+" 個");
+  $("#lab-crane-condition").innerHTML=rubyText(labState[key]+" "+(key==="n"?"回":"A")+" ／ "+num(z.value)+"（相対値）");
+ }
+ function craneAction(target){
+  if(!["coil","coilCurrent"].includes(lesson?.experiment))return;
+  if(target==="lower")craneSet(113);else if(target==="lift")craneSet(55);
+  else if(target==="reset"){craneState={y:55,attached:0};paintCranePanel()}
+ }
+ function beginCranePointer(e){
+  if(!["coil","coilCurrent"].includes(lesson?.experiment)||craneDrag||e.button>0||e.isPrimary===false)return false;
+  const hit=e.target.closest("[data-crane-drag]"),svg=hit?.closest("#lab-crane-svg");if(!svg)return false;
+  const p=apparatusPoint(e,svg);if(!p)return false;
+  craneDrag={svg,pointer:e.pointerId,offset:craneState.y-p.y,initial:{...craneState}};
+  try{svg.setPointerCapture(e.pointerId)}catch{}e.preventDefault();return true;
+ }
+ function trackCranePointer(e){
+  const d=craneDrag;if(!d||d.pointer!==e.pointerId)return false;
+  const p=apparatusPoint(e,d.svg);if(p){e.preventDefault();craneSet(p.y+d.offset)}return true;
+ }
+ function finishCranePointer(e,cancel=false){
+  const d=craneDrag;if(!d||d.pointer!==e.pointerId)return false;
+  craneDrag=null;try{if(d.svg.hasPointerCapture(e.pointerId))d.svg.releasePointerCapture(e.pointerId)}catch{}
+  if(cancel){craneState=d.initial;paintCranePanel()}return true;
+ }
  function labHTML(){
   const ex=Experiments[lesson.experiment],z=ex.calc(labState);
-  return `<div class="experiment lab-touch-experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p>${directLabMarkup(lesson.experiment)}<div class="lab-touch-layout"><div class="lab-touch-controls"><h3>条件をえらぶ</h3><div class="controls">${ex.controls.map(labControlHTML).join("")}</div></div><div id="lab-result">${labResult(ex,z)}</div></div><div class="lab-record-actions"><button class="primary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button></div><div id="observations">${observationHTML()}</div><details><summary>実験のヒント</summary><p>まず予想して、条件を一つだけ変えよう。変える前と後を記録して比べてみよう。</p></details></div><details><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
+  return `<div class="experiment lab-touch-experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p>${directLabMarkup(lesson.experiment)}${lesson.experiment==="charge"?chargePanel():["coil","coilCurrent"].includes(lesson.experiment)?cranePanel():""}<div class="lab-touch-layout"><div class="lab-touch-controls"><h3>条件をえらぶ</h3><div class="controls">${ex.controls.map(labControlHTML).join("")}</div></div><div id="lab-result">${labResult(ex,z)}</div></div><div class="lab-record-actions"><button class="primary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button></div><div id="observations">${observationHTML()}</div><details><summary>実験のヒント</summary><p>まず予想して、条件を一つだけ変えよう。変える前と後を記録して比べてみよう。</p></details></div><details><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
  }
  function labResult(ex,z){
   const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
-  return `${DenkiVisual.labVisual(lesson.experiment,labState,z,labArt(ex.kind,z,clipCount))}<div class="readout"><span>${esc(z.label)}</span><strong>${typeof z.value==="number"?num(z.value,4):esc(z.value)} <small>${esc(z.unit)}</small></strong>${z.extra?`<p>${esc(z.extra)}</p>`:""}${clipCount===null?"":`<p>${attachedIronLabel(clipCount)}</p>`}</div>${z.bars?`<div class="bars">${z.bars.map(([k,v])=>`<div><span>${k} ${num(v)}秒</span><i style="width:${v/Math.max(...z.bars.map(b=>b[1]))*100}%"></i></div>`).join("")}</div>`:""}${z.graph?graph(z.graph):""}`}
+  return `${DenkiVisual.labVisual(lesson.experiment,labState,z,labArt(ex.kind,z,clipCount))}<div class="readout"><span>${esc(z.label)}</span><strong>${typeof z.value==="number"?num(z.value,4):esc(z.value)} <small>${esc(z.unit)}</small></strong>${z.extra?`<p>${esc(z.extra)}</p>`:""}${clipCount===null?"":`<p>くっつく数の目安：${clipCount} / 4 個</p>`}</div>${z.bars?`<div class="bars">${z.bars.map(([k,v])=>`<div><span>${k} ${num(v)}秒</span><i style="width:${v/Math.max(...z.bars.map(b=>b[1]))*100}%"></i></div>`).join("")}</div>`:""}${z.graph?graph(z.graph):""}`}
  function comparisonHTML(){
   const ex=Experiments[lesson.experiment],last=observations.slice(-2),r=LearningNav.compare(ex.controls,last[0],last[1]);
   if(r.kind==="missing")return '<p class="compare-tip">条件Aと条件Bを記録すると、変えた条件を確認できるよ。</p>';
@@ -1166,6 +1269,8 @@ function backupCancel(){
   switch(name){
    case "lab-preset":case "lab-step":labButtonAction(name,target);break;
    case "lab-apparatus-stop":stopApparatus();break;
+   case "lab-charge-play":chargeAction(target);break;
+   case "lab-crane-move":craneAction(target);break;
    case "program-operator":if(lesson?.kind==="program"&&["lt","gt"].includes(target)){progState.op=target==="lt"?"<":">";updateWorkspace()}break;
     case "visual-demo-step":visualDemoStep(target);break;
     case "mini-inquiry-predict":miniInquiryAction("predict",target);break;
@@ -1296,14 +1401,14 @@ function backupCancel(){
   if(d.boardBg&&boardMode==="move"&&selected){const candidate=moveCandidate(selected,pointAt(e));if(!commitMove(candidate)){movePreview=candidate;paintMovePreview()}return}
  });
  app.addEventListener("pointerdown",e=>{
-  if(beginApparatusPointer(e)||beginTerminalPointer(e)||beginPartPointer(e))return;
+  if(beginCranePointer(e)||beginApparatusPointer(e)||beginTerminalPointer(e)||beginPartPointer(e))return;
   const group=e.target.closest("[data-wire]");if(!group||e.button>0||lesson?.kind!=="board"||confirmWire!==null)return;
   const p=pointAt(e);if(!p)return;const i=+group.dataset.wire,bend=e.target.dataset.bend;const w=wires[i];if(!w)return;
   wireDrag={i,bend:bend===undefined?null:+bend,start:p,startClient:[e.clientX,e.clientY],pointer:e.pointerId,group,original:clone(w),draft:null,moved:false};
   try{group.setPointerCapture(e.pointerId)}catch{}
  });
  app.addEventListener("pointermove",e=>{
-  if(trackApparatusPointer(e)||trackTerminalPointer(e)||trackPartPointer(e))return;
+  if(trackCranePointer(e)||trackApparatusPointer(e)||trackTerminalPointer(e)||trackPartPointer(e))return;
   const d=wireDrag;if(!d||e.pointerId!==d.pointer)return;
   if(!d.moved&&Math.hypot(e.clientX-d.startClient[0],e.clientY-d.startClient[1])<5)return;
   const p=pointAt(e);if(!p||wireBlockedAt(p))return;d.moved=true;e.preventDefault();
@@ -1318,9 +1423,9 @@ function backupCancel(){
   try{d.group.releasePointerCapture(e.pointerId)}catch{}
   if(d.moved){ignoreWireClickUntil=Date.now()+400;if(!cancel&&d.draft){checkpoint();wires[d.i]=d.draft;wireSelected=d.i;wireEditing=false;selected=null;pending=null;wirePoints=[];boardMode="wire"}updateWorkspace()}
  }
- app.addEventListener("pointerup",e=>{if(!finishApparatusPointer(e)&&!finishTerminalPointer(e)&&!finishPartPointer(e))finishWireDrag(e)});
- app.addEventListener("pointercancel",e=>{if(!finishApparatusPointer(e,true)&&!finishTerminalPointer(e,true)&&!finishPartPointer(e,true))finishWireDrag(e,true)});
- document.addEventListener?.("keydown",e=>{if(e.key==="Escape"){if(apparatusDrag){e.preventDefault();finishApparatusPointer({pointerId:apparatusDrag.pointer},true)}else if(confirmWire!==null){e.preventDefault();closeWireConfirm()}else if(boardMode==="move"){e.preventDefault();cancelMove()}else if(terminalDrag){e.preventDefault();finishTerminalPointer({pointerId:terminalDrag.pointer},true)}else if(lesson?.kind==="board"&&pending){e.preventDefault();clearBoardConnection()}}});
+ app.addEventListener("pointerup",e=>{if(!finishCranePointer(e)&&!finishApparatusPointer(e)&&!finishTerminalPointer(e)&&!finishPartPointer(e))finishWireDrag(e)});
+ app.addEventListener("pointercancel",e=>{if(!finishCranePointer(e,true)&&!finishApparatusPointer(e,true)&&!finishTerminalPointer(e,true)&&!finishPartPointer(e,true))finishWireDrag(e,true)});
+ document.addEventListener?.("keydown",e=>{if(e.key==="Escape"){if(craneDrag){e.preventDefault();finishCranePointer({pointerId:craneDrag.pointer},true)}else if(apparatusDrag){e.preventDefault();finishApparatusPointer({pointerId:apparatusDrag.pointer},true)}else if(confirmWire!==null){e.preventDefault();closeWireConfirm()}else if(boardMode==="move"){e.preventDefault();cancelMove()}else if(terminalDrag){e.preventDefault();finishTerminalPointer({pointerId:terminalDrag.pointer},true)}else if(lesson?.kind==="board"&&pending){e.preventDefault();clearBoardConnection()}}});
  app.addEventListener("cancel",e=>{if(e.target.id==="wire-confirm-dialog"){e.preventDefault();closeWireConfirm()}},true);
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
