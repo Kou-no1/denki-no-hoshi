@@ -934,6 +934,25 @@ async function main(){
    await openNewLab("g5","5-2");await click(page,"lab-preset","i:1");await click(page,"lab-crane-move","lower");assert.equal(await page.locator("#lab-crane-count").textContent(),"4 / 4");await noOverflow(page,"current crane "+width);
   }
   console.log("OK: charge clock playback and manual pause, independent crane pickup, lift, drag and storage");
+  // Watch the actual lamps turn off, pause, change speed and reset on narrow/wide screens.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await page.locator('.grade-entry[data-course="g6"]').click();await page.locator('.mission-list [data-lesson="6-4"]').first().click();await waitVisible(page,"#lab-lamp-panel");
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const led=page.locator('[data-lamp-card="led"]'),bulb=page.locator('[data-lamp-card="bulb"]');
+   await click(page,"lab-preset","energy:1");assert.equal(await led.getAttribute("data-on"),"false");
+   await click(page,"lab-energy-play","1");assert.equal(await page.locator('#lab-lamp-panel [data-target="1"]').getAttribute("aria-pressed"),"true");
+   await click(page,"lab-energy-play","start");assert.equal(await led.getAttribute("data-on"),"true");assert.equal(await bulb.getAttribute("data-on"),"true");
+   await click(page,"lab-energy-play","toggle");const paused=await page.locator("#lab-lamp-time").textContent();await page.waitForTimeout(250);assert.equal(await page.locator("#lab-lamp-time").textContent(),paused);
+   await click(page,"lab-energy-play","10");await click(page,"lab-energy-play","toggle");
+   await page.waitForFunction(()=>document.querySelector('[data-lamp-card="bulb"]').dataset.on==="false");
+   assert.equal(await led.getAttribute("data-on"),"true");assert(await bulb.locator("[data-lamp-duration]").isVisible());
+   await page.waitForFunction(()=>document.querySelector('[data-lamp-card="led"]').dataset.on==="false");
+   assert.equal(await led.locator("[data-lamp-energy]").textContent(),"0.00 J");assert(await led.locator("[data-lamp-duration]").isVisible());
+   await click(page,"lab-energy-play","reset");assert.equal(await led.locator("[data-lamp-energy]").textContent(),"1.00 J");assert(!(await led.locator("[data-lamp-duration]").isVisible()));
+   await click(page,"lab-energy-play","start");await click(page,"lab-preset","energy:6");assert.equal(await led.getAttribute("data-on"),"false");assert.equal(await led.locator("[data-lamp-energy]").textContent(),"6.00 J");
+   await noOverflow(page,"lamp time comparison "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: real LED and bulb clock, off thresholds, pause, speed change and condition reset");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

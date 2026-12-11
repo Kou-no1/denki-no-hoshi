@@ -189,6 +189,7 @@
  let terminalDrag=null,ignoreTerminalClickUntil=0;
  let apparatusDrag=null,apparatusPose={angle:0,magnetX:94};
  let chargeClock=null,chargeTicking=false,craneState={y:55,attached:0},craneDrag=null;
+ let lampClock=null,lampTrial={t:0,started:false,speed:10};
  const isSchool=()=>course?.startsWith("g");
  const rubyEnabled=()=>!course||course==="free"||course==="code"||isSchool();
  const annotate=html=>rubyEnabled()?Ruby.decorate(html):html;
@@ -200,7 +201,7 @@
  function setPage(html,autoRuby=true){app.innerHTML=autoRuby?annotate(html):html;DenkiVisual.hydrate(app);window.scrollTo(0,0)}
  function focusPageTitle(){const h=app.querySelector("h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}}
  function stopBlink(){if(blinkTimer){clearInterval(blinkTimer);blinkTimer=null}}
- function resetNav(){stopBlink();stopChargeClock(false);craneState={y:55,attached:0};craneDrag=null;closeSerial();movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
+ function resetNav(){stopBlink();stopChargeClock(false);resetLampTrial(false,true);craneState={y:55,attached:0};craneDrag=null;closeSerial();movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;boardMode="wire";lesson=null;selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;feedback=""}
  const visualDemoSelections={},miniInquirySessions={};
  function labDemo(id){return DenkiVisual.demo(id,visualDemoSelections[id]??(id==="mid"?1:0),miniInquirySessions[id])}
  function miniInquiryAction(kind,target){
@@ -542,7 +543,7 @@ function backupCancel(){
  function begin(l,recordNavigation=true){
    if(!l)return home();
    if(recordNavigation&&l.id!=="free")saveNavigation({course:l.course,last:l.id});
-  stopBlink();stopChargeClock(false);craneState={y:55,attached:0};craneDrag=null;closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
+  stopBlink();stopChargeClock(false);resetLampTrial(false,true);craneState={y:55,attached:0};craneDrag=null;closeSerial();lesson=l;course=l.course;feedback="";selected=null;pending=null;wireSelected=null;wirePoints=[];wireEditing=false;schematic=course==="mid"||course==="high";boardMode="wire";movePreview=null;partDrag=null;terminalDrag=null;ignoreTerminalClickUntil=0;apparatusDrag=null;apparatusPose={angle:0,magnetX:94};confirmWire=null;observations=[];quiz=null;pred=null;hint=false;undoStack=[];
   if(l.kind==="board"){parts=clone(l.parts);wires=clone(l.wires);if(["3-4","3-5"].includes(l.id))selected=parts.find(p=>p.type==="conductor")?.id??null}
   if(l.kind==="lab")labState=Object.fromEntries(Experiments[l.experiment].controls.map(c=>[c.key,c.start]));
   if(l.kind==="program"){const s=l.program;progState={sensor:s==="temp"?20:s==="button"?0:120,threshold:s==="temp"?28:100,op:s==="light"?">":"<",delay:600,enabled:false}}
@@ -1027,6 +1028,7 @@ function backupCancel(){
   if(value===null)return;
   if(lesson.experiment==="charge"&&chargeClock&&!chargeTicking)stopChargeClock();
   if(labState[key]===value)return;
+  if(lesson.experiment==="energy")resetLampTrial(false);
   labState[key]=value;
   const out=$("#out-"+key),range=$("#lab-range-"+key),card=app.querySelector('[data-lab-control="'+key+'"]');
   if(out)out.innerHTML=rubyText(key==="mode"?labChoiceLabel(lesson.experiment,c,value):String(value)+(c.unit?" "+c.unit:""));
@@ -1034,7 +1036,7 @@ function backupCancel(){
   card?.querySelectorAll("[data-lab-choice]").forEach(el=>el.setAttribute("aria-pressed",String(Number(el.dataset.labValue)===value)));
   card?.querySelectorAll("[data-lab-step]").forEach(el=>{el.disabled=Number(el.dataset.labDir)<0?value<=c.min:value>=c.max});
   const result=$("#lab-result");if(result){result.innerHTML=annotate(labResult(ex,ex.calc(labState)));DenkiVisual.hydrate(result)}
-  paintApparatus();paintChargePanel();paintCranePanel();
+  paintApparatus();paintChargePanel();paintCranePanel();paintLampPanel();
  }
  function labButtonAction(name,target){
   if(lesson?.kind!=="lab")return;
@@ -1210,9 +1212,80 @@ function backupCancel(){
   craneDrag=null;try{if(d.svg.hasPointerCapture(e.pointerId))d.svg.releasePointerCapture(e.pointerId)}catch{}
   if(cancel){craneState=d.initial;paintCranePanel()}return true;
  }
+ // Equal independent energy budgets, using the exact duration model of lesson 6-4.
+ function lampComparison(energy,t,started=true){
+  const durations=Experiments.energy.calc({energy}).bars;
+  const time=Math.max(0,t);
+  return durations.map(([name,duration],i)=>{
+   const power=energy/duration,remaining=Math.max(0,energy-power*time);
+   return {id:i===0?"led":"bulb",name,power,duration,remaining,ratio:remaining/energy,on:started&&time<duration};
+  });
+ }
+ function lampElapsed(start,ms,speed,end){
+  return Math.min(end,Math.max(0,start+Math.max(0,ms)/1000*speed));
+ }
+ function lampEnd(){return Math.max(...Experiments.energy.calc(labState).bars.map(b=>b[1]))}
+ function stopLampClock(paint=true){
+  if(lampClock){clearInterval(lampClock.timer);lampClock=null}
+  if(paint)paintLampPanel();
+ }
+ function resetLampTrial(paint=true,resetSpeed=false){
+  stopLampClock(false);lampTrial={t:0,started:false,speed:resetSpeed?10:lampTrial.speed};
+  if(paint)paintLampPanel();
+ }
+ function startLampClock(){
+  if(lesson?.experiment!=="energy"||lampClock||lampTrial.t>=lampEnd())return;
+  lampTrial.started=true;
+  const clock={lesson,start:lampTrial.t,speed:lampTrial.speed,at:Date.now(),timer:null};lampClock=clock;
+  clock.timer=setInterval(()=>{
+   if(lampClock!==clock)return;
+   if(lesson!==clock.lesson||!$("#lab-lamp-panel")){stopLampClock(false);return}
+   const end=lampEnd();lampTrial.t=lampElapsed(clock.start,Date.now()-clock.at,clock.speed,end);
+   if(lampTrial.t>=end)stopLampClock();else paintLampPanel();
+  },80);
+  paintLampPanel();
+ }
+ function lampAction(target){
+  if(lesson?.experiment!=="energy")return;
+  if(target==="reset"){resetLampTrial();return}
+  if(target==="start"){resetLampTrial(false);startLampClock();return}
+  if(target==="toggle"){if(lampClock)stopLampClock();else startLampClock();return}
+  if(target==="1"||target==="10"){
+   const running=!!lampClock;stopLampClock(false);lampTrial.speed=Number(target);
+   if(running)startLampClock();else paintLampPanel();
+  }
+ }
+ function lampIcon(id,on){
+  const led=id==="led";
+  return `<svg class="lab-lamp-icon" viewBox="0 0 150 112" role="img" aria-label="${led?"LED":"豆電球"}"><g data-lamp-glow="${id}" opacity="${on?1:0}" fill="#f9d475">${Array.from({length:8},(_,i)=>'<path d="M75 7V20" stroke="#edbb48" stroke-width="3" stroke-linecap="round" transform="rotate('+(i*45)+' 75 51)"/>').join("")}<circle cx="75" cy="51" r="36" opacity=".3"/></g>${led?'<path d="M57 77V45a18 18 0 0 1 36 0v32Z" fill="#dce7e9" stroke="#638591" stroke-width="2"/><path d="M53 77H97V83H53Z" fill="#a1b4bc"/><path d="M63 83V106M87 83V99" stroke="#536d79" stroke-width="3"/><path d="M65 70V54L85 54V70" fill="none" stroke="#80959f" stroke-width="2"/><path data-lamp-lit="'+id+'" d="M59 73V45a16 16 0 0 1 32 0v28Z" fill="#f6d26a" opacity="'+(on?".85":"0")+'"/>':'<path d="M61 84V76C61 66 45 64 45 46A30 30 0 1 1 105 46C105 64 89 66 89 76V84Z" fill="#e7edef" stroke="#748d97" stroke-width="2"/><path d="M61 84H89V100H61Z" fill="#8296a2"/><path d="M61 89H89M61 94H89" stroke="#cfdbdf" stroke-width="2"/><path d="M71 83V53L66 45H84L79 53V83" fill="none" stroke="#8199a4" stroke-width="2"/><path data-lamp-lit="'+id+'" d="M61 79V76C61 66 47 64 47 46A28 28 0 1 1 103 46C103 64 89 66 89 76V79Z" fill="#f6d26a" opacity="'+(on?".85":"0")+'"/>'}</svg>`;
+ }
+ function lampStatus(z){return !lampTrial.started?"準備完了":z.on?"点灯中":"消灯"}
+ function lampPanel(){
+  const cases=lampComparison(labState.energy,lampTrial.t,lampTrial.started),done=lampTrial.t>=lampEnd();
+  return `<section class="lab-apparatus" id="lab-lamp-panel"><div class="lab-apparatus-heading"><h3>どちらが長く光るかな？</h3><p>同じエネルギーで、同時にスタート！</p></div><div class="lab-lamp-time"><span>経過時間</span><strong id="lab-lamp-time">${lampTrial.t.toFixed(1)} 秒</strong><span id="lab-lamp-state" role="status">${lampClock?"実験中":done?"実験終了":lampTrial.started?"一時停止中":"準備完了"}</span></div><div class="lab-lamp-pair">${cases.map(z=>`<section class="lab-lamp-card" data-lamp-card="${z.id}" data-on="${z.on}"><h4>${z.name}</h4>${lampIcon(z.id,z.on)}<strong data-lamp-status="${z.id}">${lampStatus(z)}</strong><div class="lab-lamp-energy"><span>残りのエネルギー</span><b data-lamp-energy="${z.id}">${z.remaining.toFixed(2)} J</b></div><div class="lab-lamp-track"><div data-lamp-bar="${z.id}" style="width:${z.ratio*100}%"></div></div><p>消費電力 ${z.power.toFixed(2)} W</p><p data-lamp-duration="${z.id}" ${lampTrial.started&&!z.on?"":"hidden"}>消灯：${num(z.duration,1)} 秒</p></section>`).join("")}</div><div class="lab-play-controls"><button type="button" class="primary" data-action="lab-energy-play" data-target="start">▶ 同時に点灯</button><button type="button" class="secondary" data-action="lab-energy-play" data-target="toggle" ${!lampTrial.started||done?"disabled":""}>${lampClock?"一時停止":"再開"}</button><button type="button" class="secondary" data-action="lab-energy-play" data-target="reset">↶ 戻す</button></div><div class="lab-lamp-speeds" role="group" aria-label="時間の進み方"><span>時間の進み方</span>${[1,10].map(v=>`<button type="button" class="secondary" data-action="lab-energy-play" data-target="${v}" aria-pressed="${lampTrial.speed===v}">${v===1?"実時間":"10倍速"}</button>`).join("")}</div><p class="tiny">LEDと豆電球にそれぞれ同じ量のエネルギーを与え、同じ明るさ・一定の消費電力を仮定したモデル。10倍速でも表示は実験内の経過秒数。実物の点灯時間や明るさは器具によって異なる。</p></section>`;
+ }
+ function paintLampPanel(){
+  if(lesson?.experiment!=="energy"||!$("#lab-lamp-panel"))return;
+  const cases=lampComparison(labState.energy,lampTrial.t,lampTrial.started),done=lampTrial.t>=lampEnd();
+  $("#lab-lamp-time").innerHTML=rubyText(lampTrial.t.toFixed(1)+" 秒");
+  const state=$("#lab-lamp-state"),status=lampClock?"実験中":done?"実験終了":lampTrial.started?"一時停止中":"準備完了";
+  if(state.dataset.state!==status){state.dataset.state=status;state.innerHTML=rubyText(status)}
+  for(const z of cases){
+   const card=$('[data-lamp-card="'+z.id+'"]');card.dataset.on=String(z.on);
+   $('[data-lamp-glow="'+z.id+'"]').setAttribute("opacity",z.on?"1":"0");
+   $('[data-lamp-lit="'+z.id+'"]').setAttribute("opacity",z.on?".85":"0");
+   const label=$('[data-lamp-status="'+z.id+'"]'),value=lampStatus(z);
+   if(label.dataset.state!==value){label.dataset.state=value;label.innerHTML=rubyText(value)}
+   $('[data-lamp-energy="'+z.id+'"]').textContent=z.remaining.toFixed(2)+" J";
+   $('[data-lamp-bar="'+z.id+'"]').style.width=(z.ratio*100)+"%";
+   const duration=$('[data-lamp-duration="'+z.id+'"]');duration.hidden=!lampTrial.started||z.on;duration.innerHTML=rubyText("消灯："+num(z.duration,1)+" 秒");
+  }
+  const button=$("#lab-lamp-panel [data-target='toggle']");button.disabled=!lampTrial.started||done;button.innerHTML=rubyText(lampClock?"一時停止":"再開");
+  for(const v of [1,10])$("#lab-lamp-panel [data-target='"+v+"']").setAttribute("aria-pressed",String(lampTrial.speed===v));
+ }
  function labHTML(){
   const ex=Experiments[lesson.experiment],z=ex.calc(labState);
-  return `<div class="experiment lab-touch-experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p>${directLabMarkup(lesson.experiment)}${lesson.experiment==="charge"?chargePanel():["coil","coilCurrent"].includes(lesson.experiment)?cranePanel():""}<div class="lab-touch-layout"><div class="lab-touch-controls"><h3>条件をえらぶ</h3><div class="controls">${ex.controls.map(labControlHTML).join("")}</div></div><div id="lab-result">${labResult(ex,z)}</div></div><div class="lab-record-actions"><button class="primary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button></div><div id="observations">${observationHTML()}</div><details><summary>実験のヒント</summary><p>まず予想して、条件を一つだけ変えよう。変える前と後を記録して比べてみよう。</p></details></div><details><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
+  return `<div class="experiment lab-touch-experiment"><p class="goal-line">クリア目標：${esc(labTargets[lesson.id]??"条件を変えて観察しよう")}</p>${directLabMarkup(lesson.experiment)}${lesson.experiment==="charge"?chargePanel():["coil","coilCurrent"].includes(lesson.experiment)?cranePanel():lesson.experiment==="energy"?lampPanel():""}<div class="lab-touch-layout"><div class="lab-touch-controls"><h3>条件をえらぶ</h3><div class="controls">${ex.controls.map(labControlHTML).join("")}</div></div><div id="lab-result">${labResult(ex,z)}</div></div><div class="lab-record-actions"><button class="primary" data-action="record">＋ 今の条件を記録</button><button class="secondary" data-action="clear-record">記録を消す</button></div><div id="observations">${observationHTML()}</div><details><summary>実験のヒント</summary><p>まず予想して、条件を一つだけ変えよう。変える前と後を記録して比べてみよう。</p></details></div><details><summary>しくみと計算モデル</summary><p>${esc(ex.model)}</p></details>`;
  }
  function labResult(ex,z){
   const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
@@ -1271,6 +1344,7 @@ function backupCancel(){
    case "lab-apparatus-stop":stopApparatus();break;
    case "lab-charge-play":chargeAction(target);break;
    case "lab-crane-move":craneAction(target);break;
+   case "lab-energy-play":lampAction(target);break;
    case "program-operator":if(lesson?.kind==="program"&&["lt","gt"].includes(target)){progState.op=target==="lt"?"<":">";updateWorkspace()}break;
     case "visual-demo-step":visualDemoStep(target);break;
     case "mini-inquiry-predict":miniInquiryAction("predict",target);break;
