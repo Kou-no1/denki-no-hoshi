@@ -1047,3 +1047,15 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-meter-exercise figcaption{font-size:15px;margin-bottom:6px}
 .ea-meter-scale{display:block;width:100%;height:auto;max-width:460px;margin:0 auto}
 .ea-meter-exercise .ea-magnet-prompt{margin-bottom:0}
+
+/* Grade 6: compact and readable at school tablet and phone widths. */
+.ea-energy-stages,.ea-energy-cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin:10px 0}
+.ea-energy-stage{display:grid;gap:4px;justify-items:center;text-align:center;min-width:0;min-height:92px;border:2px solid #7196a1;border-radius:12px;background:#edf5f5;color:#244859;padding:9px 6px;overflow-wrap:anywhere}
+.ea-energy-stage[aria-current=page]{border-color:#28566a;background:#dbeaec}
+.ea-energy-stage-icon{font-size:28px;line-height:1.05;color:#27566a}
+.ea-energy-stage>span:last-child{font-size:13px}
+.ea-energy-cases>.ea-meter-exercise{display:grid;gap:4px;text-align:center}
+.ea-energy-bar-row{display:grid;grid-template-columns:minmax(65px,auto) minmax(0,1fr) minmax(48px,auto);gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+.ea-energy-bar-row>b{text-align:right}
+.ea-energy-bar-row .ea-sheet-bar-track span[style="width:0%"]{border:0}
+@media(max-width:360px){.ea-energy-bar-row{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:4px;font-size:13px}}

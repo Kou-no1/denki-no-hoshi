@@ -1439,3 +1439,18 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.action("book-topic","electromagnet");assert(fake.innerHTML.includes('data-target="board-poles"')&&fake.innerHTML.includes('data-target="compass"')&&fake.innerHTML.includes('data-lesson="5-3"'));
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電磁石の条件制御チャレンジ"'));assert.equal(JSON.stringify([...stored.entries()]),poleInquiryBefore);
  console.log("OK: electromagnet poles, signed current, switch off, fair test pairs, links and storage isolation");
+
+ // Grade 6 independent numeric checks and cross-topic navigation.
+ const grade6Gen=EB.grade6EnergyModel("generator");assert.deepEqual(Array.from(grade6Gen,c=>c.value),[0,1,2]);assert(grade6Gen.every(c=>c.max===3));
+ const grade6Charge=EB.grade6EnergyModel("charge");for(const c of grade6Charge){assert(near(c.charge,3*(1-Math.exp(-c.t/2))));assert(near(c.discharge,3*Math.exp(-c.t/2)));assert(near(c.charge+c.discharge,3));}
+ assert.equal(grade6Charge[0].charge,0);assert.equal(grade6Charge[0].discharge,3);
+ const chargeSVG=EB.chargeComparisonDiagram();assert(chargeSVG.includes('data-energy-curve="charge"')&&chargeSVG.includes('data-energy-curve="discharge"')&&chargeSVG.includes('stroke-dasharray="6 4"'));
+ const grade6Use=EB.grade6EnergyModel("energy");assert.equal(grade6Use.energy,6);assert.deepEqual(Array.from(grade6Use.items,c=>c.seconds),[120,20]);assert(near(grade6Use.items[0].power,.05)&&near(grade6Use.items[1].power,.3));
+ assert.equal(EB.grade6EnergyModel("bad"),null);
+ const grade6Before=JSON.stringify([...stored.entries()]);
+ for(const [id,label,lesson,sheet] of [["generator","手回し発電の速さと電圧","6-1","lab-generator"],["capacitor","コンデンサーの充電と放電","6-3","lab-charge"],["led","同じエネルギーで点灯時間を比較","6-4","lab-energy"],["bulb","同じエネルギーで点灯時間を比較","6-4","lab-energy"]]){
+  A.action("book-topic",id);assert(fake.innerHTML.includes('aria-label="電気をつくる・ためる・使う"'));assert(fake.innerHTML.includes('aria-label="'+label+'"'));assert(fake.innerHTML.includes('data-lesson="'+lesson+'"')&&fake.innerHTML.includes('data-target="'+sheet+'"'));
+ }
+ A.action("book-topic","solar");assert(fake.innerHTML.includes('aria-label="電気をつくる・ためる・使う"')&&fake.innerHTML.includes('data-target="lab-solar"'));
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電気をつくる・ためる・使う"'));assert.equal(JSON.stringify([...stored.entries()]),grade6Before);
+ console.log("OK: grade-6 generator, charge/discharge, LED duration and storage isolation");

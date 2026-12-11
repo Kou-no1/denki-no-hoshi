@@ -810,6 +810,19 @@ async function main(){
    await group.locator('[data-action="book-topic"][data-target="compass"]').click();await waitVisible(page,"#book-quiz");assert.equal(await group.count(),0);
   }
   console.log("OK: fair coil comparisons, pole reversal and no current, related topic and responsive layout");
+  // Grade-6 energy path: hidden results, navigation, responsive charts and unchanged storage.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","generator");await waitVisible(page,"#book-quiz");
+   const nav=page.locator('[aria-label="電気をつくる・ためる・使う"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const gen=page.locator('[aria-label="手回し発電の速さと電圧"]');assert.equal(await gen.locator("[data-generator-case]").count(),3);assert(!(await gen.locator("[data-generator-result]").first().isVisible()));await gen.locator("summary").click();
+   assert.deepEqual(await gen.locator("[data-generator-result] b").allTextContents(),["0.0 V","1.0 V","2.0 V"]);await noOverflow(page,"grade6 generator "+width);
+   await nav.locator('[data-target="capacitor"]').click();await waitVisible(page,"#book-quiz");
+   const cap=page.locator('[aria-label="コンデンサーの充電と放電"]');assert(!(await cap.locator(".ea-energy-curve").isVisible()));await cap.locator("summary").first().click();assert(await cap.locator(".ea-energy-curve").isVisible());assert.equal(await cap.locator("[data-energy-curve]").count(),2);assert.equal(await cap.locator("[data-charge-time]").count(),4);await noOverflow(page,"grade6 capacitor "+width);
+   await nav.locator('[data-target="led"]').click();await waitVisible(page,"#book-quiz");
+   const use=page.locator('[aria-label="同じエネルギーで点灯時間を比較"]');assert(!(await use.locator("[data-energy-duration]").first().isVisible()));await use.locator("summary").click();assert.deepEqual(await use.locator("[data-energy-duration] b").allTextContents(),["120 秒","20 秒"]);await noOverflow(page,"grade6 energy "+width);
+   await nav.locator('[data-target="solar"]').click();await waitVisible(page,"#book-quiz");assert.equal(await nav.count(),1);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: grade-6 energy learning path and responsive charts");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
