@@ -1469,3 +1469,22 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  for(const id of ["ohm","resistor"]){A.action("book-topic",id);assert(fake.innerHTML.includes('aria-label="オームの法則のグラフ比較"'));assert(fake.innerHTML.includes('aria-label="抵抗器の直列と並列の比較"'));assert.equal((fake.innerHTML.match(/data-network-case=/g)||[]).length,2);assert(fake.innerHTML.includes('data-lesson="m-4"')&&fake.innerHTML.includes('data-lesson="m-5"'));}
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="抵抗器の直列と並列の比較"'));assert.equal(JSON.stringify([...stored.entries()]),middleBefore);
  console.log("OK: Ohm graph, series/parallel KCL KVL, source internal resistance, storage isolation");
+
+ // Middle school: power/energy units, signed induction, waveform and distance comparisons.
+ const midPower=EB.middleEnergyModel("power");
+ assert.deepEqual(Array.from(midPower,c=>c.power),[1.5,3,1.5]);assert.deepEqual(Array.from(midPower,c=>c.joules),[900,1800,1800]);assert.deepEqual(Array.from(midPower,c=>c.wh),[.25,.5,.5]);
+ for(const c of midPower){assert(near(c.power,c.v*c.i));assert(near(c.joules,c.wh*3600));}
+ const midInd=EB.middleEnergyModel("induction");assert.deepEqual(Array.from(midInd,c=>c.voltage),[-1,0,1,2]);
+ for(const c of midInd)assert(EB.inductionInquiryDiagram(c.speed).includes('data-induction-voltage="'+c.voltage+'"'));
+ assert.equal(EB.inductionInquiryDiagram(9),"");
+ const midAC=EB.middleEnergyModel("ac");
+ for(const c of midAC){assert(near(c.rms,c.f?5/Math.sqrt(2):5));assert.equal(c.period,c.f?1/c.f:null);assert(c.points.every(([t,v])=>near(v,c.f?5*Math.sin(2*Math.PI*c.f*t):5)));assert(EB.acInquiryDiagram(c.f).includes('data-ac-wave="'+c.f+'"'));}
+ assert.equal(EB.acInquiryDiagram(2),"");
+ const midField=EB.middleEnergyModel("magnet");assert.deepEqual(Array.from(midField,c=>c.field),[10,20,5]);for(const c of midField)assert(near(c.field,20*c.i/c.d));
+ assert.equal(EB.middleEnergyModel("bad"),null);
+ const midEnergyBefore=JSON.stringify([...stored.entries()]);
+ for(const [id,label,lesson] of [["power","電力と電力量の条件比較","m-6"],["induction","電磁誘導の速さと向き","m-8"],["ac","直流と交流の波形比較","m-9"],["compass","直線電流と距離の磁界比較","m-7"]]){
+  A.action("book-topic",id);assert(fake.innerHTML.includes('aria-label="'+label+'"'));assert(fake.innerHTML.includes('data-lesson="'+lesson+'"'));
+ }
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電力と電力量の条件比較"'));assert.equal(JSON.stringify([...stored.entries()]),midEnergyBefore);
+ console.log("OK: middle-school power and energy, signed induction, AC waveforms and straight-wire field");

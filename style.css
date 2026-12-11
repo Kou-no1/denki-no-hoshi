@@ -1059,3 +1059,8 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .ea-grade6-bar-row>b{text-align:right}
 .ea-grade6-bar-row .ea-sheet-bar-track span[style="width:0%"]{border:0}
 @media(max-width:360px){.ea-grade6-bar-row{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:4px;font-size:13px}}
+
+/* Scoped middle-school comparison bars. */
+.eb-mid-bar{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(58px,auto);align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.eb-mid-bar>b{text-align:right}
+.eb-mid-bar .ea-sheet-bar-track span[style="width:0%"]{border:0}

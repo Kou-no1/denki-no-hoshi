@@ -834,6 +834,21 @@ async function main(){
    await ohm.locator('[data-target="resistor"]').click();await waitVisible(page,"#book-quiz");assert.equal(await net.count(),1);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: middle school Ohm comparison, series/parallel measurement, links and responsive layout");
+  // Middle-school quantitative inquiries: hidden answers, numeric checks and mobile layout.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","power");await waitVisible(page,"#book-quiz");
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const power=page.locator('[aria-label="電力と電力量の条件比較"]');assert(!(await power.locator("[data-mid-power]").first().isVisible()));await power.locator("summary").click();
+   assert.deepEqual(await power.locator("[data-mid-power] b").allTextContents(),["1.5 W","3.0 W","1.5 W"]);assert.deepEqual(await power.locator("[data-mid-wh] b").allTextContents(),["0.25 Wh","0.50 Wh","0.50 Wh"]);await noOverflow(page,"mid power "+width);
+   await click(page,"book-back");await click(page,"book-topic","induction");await waitVisible(page,"#book-quiz");
+   const ind=page.locator('[aria-label="電磁誘導の速さと向き"]');
+   for(const [speed,v] of [[-5,-1],[0,0],[5,1],[10,2]]){const c=ind.locator('[data-induction-case="'+speed+'"]');assert(!(await c.locator("svg").isVisible()));await c.locator("summary").click();assert(await c.locator("svg").isVisible());assert.equal(await c.locator("svg").getAttribute("data-induction-voltage"),String(v));await noOverflow(page,"induction "+speed+" "+width);}
+   await ind.locator('[data-target="ac"]').click();await waitVisible(page,"#book-quiz");const ac=page.locator('[aria-label="直流と交流の波形比較"]');
+   for(const f of [0,1,3]){const c=ac.locator('[data-ac-case="'+f+'"]');assert(!(await c.locator("svg").isVisible()));await c.locator("summary").click();assert(await c.locator("svg").isVisible());assert.equal(await c.locator("svg").getAttribute("data-ac-wave"),String(f));await noOverflow(page,"ac "+f+" "+width);}
+   await click(page,"book-back");await click(page,"book-topic","compass");await waitVisible(page,"#book-quiz");const field=page.locator('[aria-label="直線電流と距離の磁界比較"]');assert(!(await field.locator("[data-mid-field]").first().isVisible()));await field.locator("summary").click();assert.deepEqual(await field.locator("[data-mid-field] b").allTextContents(),["10 μT","20 μT","5 μT"]);await noOverflow(page,"straight wire field "+width);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: middle-school power, induction, AC and magnetic field responsive inquiries");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
