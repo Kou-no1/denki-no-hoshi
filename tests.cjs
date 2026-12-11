@@ -8,7 +8,7 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,missionVisual,missionPreviewSpec,missionPreviewMarkup,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,lampComparison,lampElapsed,placementCandidate,findPlacement,addBoardPart,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,missionGoalState,labGraphView,setLab:s=>{labState=s},codeText,Routing,missionVisual,missionPreviewSpec,missionPreviewMarkup,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,lampComparison,lampElapsed,placementCandidate,findPlacement,addBoardPart,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -1577,3 +1577,23 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(A.missionPreviewSpec("unknown"),null);assert.equal(A.missionPreviewMarkup("unknown"),"");
  for(const c of N.order){A.coursePage(c);assert.equal((fake.innerHTML.match(/data-mission-cue=/g)||[]).length,n.ids(c).length);assert.equal((fake.innerHTML.match(/data-action="mission-preview-open"/g)||[]).length,n.ids(c).length);assert(fake.innerHTML.includes('id="mission-preview-dialog"'));}
  console.log("OK: 39 distinct operation cues, preview links and valid lesson IDs");
+
+ // The live goal and the explicit completion predicate are identical, and the status never writes records.
+ for(const l of D.lessons){
+  A.begin(l);const before=JSON.stringify([...stored.entries()]);
+  assert(fake.innerHTML.includes('id="mission-live"'),l.id+" status");
+  if(l.kind==="board"){A.setBoard(...solutions[l.id](l));assert.equal(A.missionGoalState(),"ready",l.id);}
+  if(l.kind==="lab"){
+   const ex=E[l.experiment],initial=Object.fromEntries(ex.controls.map(c=>[c.key,c.start]));
+   assert.equal(A.missionGoalState(),ex.goal(initial)?"ready":"try");
+   const max=Object.fromEntries(ex.controls.map(c=>[c.key,c.max]));A.setLab(max);assert.equal(A.missionGoalState(),ex.goal(max)?"ready":"try");
+  }
+  if(l.kind==="program"){A.setProg({sensor:0,threshold:l.program==="temp"?28:100,op:l.program==="light"?"<":">",delay:600,enabled:true});assert.equal(A.missionGoalState(),"ready",l.id);}
+  assert.equal(JSON.stringify([...stored.entries()]),before,l.id+" status no write");
+ }
+ A.begin(D.lessons.find(l=>l.id==="3-1"));A.setBoard([p("b","battery",1.5),p("l","bulb",10)],[["b:a","b:b"]]);assert.equal(A.missionGoalState(),"warning");
+ for(const mode of [0,1])for(const t of [0,2,10]){const s={t,mode},z=E.charge.calc(s),v=A.labGraphView("charge",s,z);assert.equal(v.yMin,0);assert.equal(v.yMax,3);assert.equal(v.marker.x,t);assert(near(v.marker.y,mode?3*Math.exp(-t/2):3*(1-Math.exp(-t/2))));}
+ const rcState={r:5,cap:1000},rcZ=E.rc.calc(rcState),rcView=A.labGraphView("rc",rcState,rcZ);assert.equal(rcView.marker.x,5);assert(near(rcView.marker.y,5*(1-Math.exp(-1))));
+ for(const f of [10,50,200]){const s={f,r:5},z=E.rlc.calc(s),v=A.labGraphView("rlc",s,z);assert.equal(v.marker.x,f);assert(near(v.marker.y,5/Math.hypot(5,2*Math.PI*f*.1-1/(2*Math.PI*f*.0001))));assert.equal(v.yMax,1);}
+ assert.equal(A.labGraphView("ac",{},{}).yMin,-10);assert.equal(A.labGraphView("ac",{},{}).yMax,10);
+ console.log("OK: all 39 live goal predicates, warning precedence, no progress writes and graph markers");

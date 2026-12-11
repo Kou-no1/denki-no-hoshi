@@ -666,13 +666,42 @@ function backupCancel(){
   renderLesson();
  }
  function free(){begin({id:"free",course:"free",kind:"board",title:"自由実験室",desc:"部品を追加し、端子を2つ選んでつなごう。回路を保存して発明アルバムに残そう。",parts:[{id:"b",type:"battery",x:100,y:100,value:3},{id:"l",type:"bulb",x:355,y:100,value:10}],wires:[]})}
+ // Live achievement uses the same predicate as explicit completion and never saves progress.
+ function missionGoalState(){
+  if(!lesson||lesson.id==="free")return "none";
+  if(lesson.kind==="board"){
+   const result=Circuit.solve(parts,wires);
+   if(result.warning)return "warning";
+   return boardGoal(result)?"ready":"try";
+  }
+  if(lesson.kind==="lab")return Experiments[lesson.experiment].goal(labState)?"ready":"try";
+  if(lesson.kind==="program")return programGoal()?"ready":"try";
+  return "none";
+ }
+ function missionGoalLabel(state){
+  return state==="ready"?"✓ めあて達成！":state==="warning"?"！ 配線を見直そう":"○ ためしてみよう";
+ }
+ function missionGoalHTML(){
+  const state=missionGoalState();if(state==="none")return "";
+  return `<section class="mission-live" id="mission-live" data-goal-state="${state}" aria-label="今の実験の状態"><span class="mission-live-text" id="mission-live-status" role="status" aria-live="polite">${missionGoalLabel(state)}</span><button type="button" class="mission-check-jump" data-action="mission-reflect">理解チェックへ ↓</button></section>`;
+ }
+ function refreshMissionGoal(){
+  const live=$("#mission-live");if(!live)return;
+  const state=missionGoalState();if(live.dataset.goalState===state)return;
+  live.dataset.goalState=state;
+  const text=$("#mission-live-status");if(text)text.innerHTML=rubyText(missionGoalLabel(state));
+ }
+ function jumpToReflection(){
+  const target=$("#mission-reflection-title");if(!target)return;
+  target.focus({preventScroll:true});target.scrollIntoView({block:"start",behavior:"instant"});
+ }
  function footer(){
   if(lesson.id==="free")return "";
-  return `<section class="reflection"><h2>実験して、考えよう</h2><p>${lesson.question}</p><div class="choices">${lesson.options.map((q,i)=>`<button class="choice ${quiz===i?"chosen":""}" data-quiz="${i}" aria-pressed="${quiz===i}">${String.fromCharCode(65+i)}. ${esc(q)}</button>`).join("")}</div><details class="lab-disclosure reflection-memo" ${pred?"open":""}><summary>実験メモ（任意）</summary><label for="memo">気づいたこと</label><textarea id="memo" rows="2" placeholder="きづいたことを かこう">${esc(pred??"")}</textarea></details><div class="actions"><button class="primary" data-action="check">ミッションクリアを確認</button><button class="secondary" data-action="hint">ヒント ${hint?"▲":"▼"}</button></div>${hint?`<p class="hint">${esc(lesson.hint)}</p>`:""}<p role="status" class="feedback">${esc(feedback)}</p>${completed[lesson.id]?'<button class="secondary" data-action="next">次のミッションへ →</button>':""}</section>`;
+  return `<section class="reflection"><h2 id="mission-reflection-title" tabindex="-1">実験して、考えよう</h2><p>${lesson.question}</p><div class="choices">${lesson.options.map((q,i)=>`<button class="choice ${quiz===i?"chosen":""}" data-quiz="${i}" aria-pressed="${quiz===i}">${String.fromCharCode(65+i)}. ${esc(q)}</button>`).join("")}</div><details class="lab-disclosure reflection-memo" ${pred?"open":""}><summary>実験メモ（任意）</summary><label for="memo">気づいたこと</label><textarea id="memo" rows="2" placeholder="きづいたことを かこう">${esc(pred??"")}</textarea></details><div class="actions"><button class="primary" data-action="check">ミッションクリアを確認</button><button class="secondary" data-action="hint">ヒント ${hint?"▲":"▼"}</button></div>${hint?`<p class="hint">${esc(lesson.hint)}</p>`:""}<p role="status" class="feedback">${esc(feedback)}</p>${completed[lesson.id]?'<button class="secondary" data-action="next">次のミッションへ →</button>':""}</section>`;
  }
  function renderLesson(){
   const focus=document.activeElement?.dataset?.keep;
-  setPage(`<div class="lesson-nav"><button class="back" data-action="back">← ${course==="free"?"コース一覧":"ミッション一覧"}</button><span class="tiny">${courseInfo()?.[1]??"自由研究"}　${completed[lesson.id]?"✓ 完了":""}</span></div><header class="lesson-head lesson-activity-head"><p class="eyebrow">${lesson.id==="free"?"FREE EXPERIMENT":"MISSION "+lesson.id.toUpperCase()}</p><h1>${lesson.title}</h1><p>${lesson.desc}</p></header>${course==="free"?labDemo(course):""}<section id="workspace">${lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML()}</section>${ElectricityBook.worksheetLessonLink(lesson.id)}${footer()}${realWorldHTML()}<div class="actions print-actions"><button class="secondary" data-action="print">🖨 実験記録を印刷 / PDF</button></div>`);
+  setPage(`<div class="lesson-nav"><button class="back" data-action="back">← ${course==="free"?"コース一覧":"ミッション一覧"}</button><span class="tiny">${courseInfo()?.[1]??"自由研究"}　${completed[lesson.id]?"✓ 完了":""}</span></div><header class="lesson-head lesson-activity-head"><p class="eyebrow">${lesson.id==="free"?"FREE EXPERIMENT":"MISSION "+lesson.id.toUpperCase()}</p><h1>${lesson.title}</h1><p>${lesson.desc}</p></header>${missionGoalHTML()}${course==="free"?labDemo(course):""}<section id="workspace">${lesson.kind==="board"?boardHTML():lesson.kind==="lab"?labHTML():programHTML()}</section>${ElectricityBook.worksheetLessonLink(lesson.id)}${footer()}${realWorldHTML()}<div class="actions print-actions"><button class="secondary" data-action="print">🖨 実験記録を印刷 / PDF</button></div>`);
   if(focus)app.querySelector(`[data-keep="${focus}"]`)?.focus({preventScroll:true});
   if(lesson.kind==="program")updateProgram();
  }
@@ -1141,6 +1170,7 @@ function backupCancel(){
   if(focus)node.querySelector(`[data-keep="${focus}"]`)?.focus({preventScroll:true});
   animatePolarityMotion(before);
   if(lesson.kind==="program")updateProgram();
+  refreshMissionGoal();
  }
  function connected(a,b){const stack=[a],seen=new Set();while(stack.length){const x=stack.pop();if(x===b)return true;if(seen.has(x))continue;seen.add(x);for(const [s,t] of wires){if(s===x)stack.push(t);if(t===x)stack.push(s)}}return false}
  function across(a,b){return connected(a+":a",b+":a")&&connected(a+":b",b+":b")||connected(a+":a",b+":b")&&connected(a+":b",b+":a")}
@@ -1165,8 +1195,8 @@ function backupCancel(){
   }
   return across(first.id,load.id)&&first.value===second.value&&Math.abs(voltage-first.value)<.1;
  }
- function boardGoal(){
-  const {results,warning}=Circuit.solve(parts,wires),g=lesson.goal;if(!g||warning)return false;
+ function boardGoal(solved=Circuit.solve(parts,wires)){
+  const {results,warning}=solved,g=lesson.goal;if(!g||warning)return false;
   const i=id=>Math.abs(results[id]?.current??0),v=id=>Math.abs(results[id]?.voltage??0),near=(a,b,d=.01)=>Math.abs(a-b)<d;
   const R=parts.find(p=>p.id==="r"),S=parts.find(p=>p.id==="r2");
   switch(g.type){
@@ -1182,10 +1212,20 @@ function backupCancel(){
    case "kirchhoff":return across("b","r")&&across("b","r2")&&i("r")>.01&&i("r2")>.01&&near(i("b"),i("r")+i("r2"),.001)&&R?.value===10&&S?.value===20;
   }return false;
  }
- function graph(g){
- const pts=g.points,xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(0,...ys),maxY=Math.max(.0001,...ys),X=x=>60+(x-minX)/(maxX-minX||1)*440,Y=y=>224-(y-minY)/(maxY-minY||1)*192;
- return `<div class="graph-panel dv-full-graph"><h3>${esc(g.label)}</h3><svg class="graph dv-chart" viewBox="0 0 530 270" role="img" aria-label="${esc(g.label+"："+g.x+" と "+g.y)}"><rect x="60" y="32" width="440" height="192" rx="4" fill="#fff"/>${[0,.25,.5,.75,1].map(t=>{const y=minY+(maxY-minY)*t,x=minX+(maxX-minX)*t;return `<path d="M60 ${Y(y)}H500M${X(x)} 32V224" class="dv-gridline"/><text x="49" y="${Y(y)+5}" text-anchor="end">${num(y,3)}</text><text x="${X(x)}" y="245" text-anchor="middle">${num(x,2)}</text>`}).join("")}<path d="M60 32V224H500M60 ${Y(0)}H500" class="dv-axis"/><path d="${pts.map(([x,y],i)=>`${i?"L":"M"}${X(x)} ${Y(y)}`).join(" ")}" class="dv-plot"/><text x="10" y="18">${esc(kana(g.y))}</text><text x="500" y="263" text-anchor="end">${esc(kana(g.x))}</text></svg></div>`;
-}
+ // Stable physical axes across trials and markers calculated from the active model.
+ function labGraphView(id,s,z){
+  if(id==="charge")return {yMin:0,yMax:3,marker:{x:s.t,y:z.value,label:"現在の電圧"}};
+  if(id==="ac")return {yMin:-10,yMax:10};
+  if(id==="rc")return {yMin:0,yMax:5,marker:{x:z.value,y:5*(1-Math.exp(-1)),label:"時定数 τ"}};
+  if(id==="rlc")return {yMin:0,yMax:1,marker:{x:s.f,y:z.value,label:"現在の電流"}};
+  return {};
+ }
+ function graph(g,view={}){
+  const pts=g.points,xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=view.yMin??Math.min(0,...ys),maxY=view.yMax??Math.max(.0001,...ys),X=x=>60+(x-minX)/(maxX-minX||1)*440,Y=y=>224-(y-minY)/(maxY-minY||1)*192;
+  const m=view.marker,show=!!m&&m.x>=minX&&m.x<=maxX&&m.y>=minY&&m.y<=maxY;
+  const marker=show?`<g class="lab-graph-marker" data-marker-x="${m.x}" data-marker-y="${m.y}"><path d="M${X(m.x)} 224V${Y(m.y)}H60" stroke="#a46c32" stroke-width="1.6" stroke-dasharray="4 4" fill="none"/><circle cx="${X(m.x)}" cy="${Y(m.y)}" r="5.5" fill="#ba793b" stroke="white" stroke-width="1.5"/></g>`:"";
+  return `<div class="graph-panel dv-full-graph" data-graph-y-min="${minY}" data-graph-y-max="${maxY}"><h3>${esc(g.label)}</h3><svg class="graph dv-chart" viewBox="0 0 530 270" role="img" aria-label="${esc(g.label+"："+g.x+" と "+g.y+(show?"、"+m.label+" "+num(m.x,3)+" / "+num(m.y,3):""))}"><rect x="60" y="32" width="440" height="192" rx="4" fill="#fff"/>${[0,.25,.5,.75,1].map(t=>{const y=minY+(maxY-minY)*t,x=minX+(maxX-minX)*t;return `<path d="M60 ${Y(y)}H500M${X(x)} 32V224" class="dv-gridline"/><text x="49" y="${Y(y)+5}" text-anchor="end">${num(y,3)}</text><text x="${X(x)}" y="245" text-anchor="middle">${num(x,2)}</text>`}).join("")}<path d="M60 32V224H500M60 ${Y(0)}H500" class="dv-axis"/><path d="${pts.map(([x,y],i)=>`${i?"L":"M"}${X(x)} ${Y(y)}`).join(" ")}" class="dv-plot"/>${marker}<text x="10" y="18">${esc(kana(g.y))}</text><text x="500" y="263" text-anchor="end">${esc(kana(g.x))}</text></svg>${show?`<p class="lab-graph-key"><span aria-hidden="true">●</span> ${esc(m.label)}：${num(m.x,3)}（${esc(g.x)}） / ${num(m.y,3)}（${esc(g.y)}）</p>`:""}</div>`;
+ }
  function labArt(kind,z,clipCount){
   const s=labState,ratio=Math.max(0,Math.min(1,z.ratio??0));let body="";
   if(kind==="coil"||kind==="transformer"){
@@ -1247,7 +1287,7 @@ function backupCancel(){
   card?.querySelectorAll("[data-lab-choice]").forEach(el=>el.setAttribute("aria-pressed",String(Number(el.dataset.labValue)===value)));
   card?.querySelectorAll("[data-lab-step]").forEach(el=>{el.disabled=Number(el.dataset.labDir)<0?value<=c.min:value>=c.max});
   const result=$("#lab-result");if(result){result.innerHTML=annotate(labResult(ex,ex.calc(labState)));DenkiVisual.hydrate(result)}
-  paintApparatus();paintChargePanel();paintCranePanel();paintLampPanel();syncLabSupport();
+  paintApparatus();paintChargePanel();paintCranePanel();paintLampPanel();syncLabSupport();refreshMissionGoal();
  }
  function labButtonAction(name,target){
   if(lesson?.kind!=="lab")return;
@@ -1498,7 +1538,7 @@ function backupCancel(){
  function hasDirectLab(id){return [...directLabKinds,"charge","coil","coilCurrent","energy"].includes(id)}
  function labSupportHTML(ex,z){
   const clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
-  return DenkiVisual.labVisual(lesson.experiment,labState,z,labArt(ex.kind,z,clipCount))+(z.graph?graph(z.graph):"");
+  return DenkiVisual.labVisual(lesson.experiment,labState,z,labArt(ex.kind,z,clipCount))+(z.graph?graph(z.graph,labGraphView(lesson.experiment,labState,z)):"");
  }
  function labResult(ex,z){
   const direct=hasDirectLab(lesson.experiment),clipCount=["coil","coilCurrent"].includes(lesson.experiment)?attachedIronCount(z.ratio):null;
@@ -1554,6 +1594,7 @@ function backupCancel(){
   if(lesson?.kind!=="program")return;
   const on=programOn();app.querySelectorAll(".micro-led").forEach(e=>e.setAttribute("fill",on?"#f75c5c":"#4c5358"));if($("#program-status"))$("#program-status").innerHTML=rubyText(on?"● LED 点灯":"○ LED 消灯");
   if($("#sensorout"))$("#sensorout").textContent=progState.sensor;if($("#sensor"))$("#sensor").value=progState.sensor;if($("#threshold-out"))$("#threshold-out").textContent=progState.threshold;if($("#delay-out"))$("#delay-out").textContent=progState.delay+"ms";if($("#code"))$("#code").textContent=codeText();
+  refreshMissionGoal();
  }
  function programGoal(){const p=lesson.program,s=progState;return p==="blink"?s.enabled:p==="button"?programOn(1)&&!programOn(0):p==="light"?programOn(0)&&!programOn(255):p==="temp"?!programOn(15)&&programOn(40):!programOn(10)&&programOn(240)}
  async function closeSerial(){
@@ -1574,10 +1615,11 @@ function backupCancel(){
   resetNav();course=null;setPage(`${homeLink()}<header class="lesson-head"><h1>発明アルバム</h1><p>このブラウザに保存した回路</p></header>${albums.length?albums.map((a,i)=>`<div class="album-row"><span><b>${esc(a.name)}</b><small>${esc(a.date)}・${a.parts.length}部品</small></span><button class="secondary" data-album="${i}">開く</button><button class="danger" data-delete-album="${i}">削除</button></div>`).join(""):"<p>まだ回路がないよ。実験室で保存しよう。</p>"}`);
  }
  function save(){if(albums.length>=80){notify("回路作品が80件あります。既存の作品は削除しません。バックアップを保存して、不要な作品を自分で整理してね。");return}const name=prompt(rubyEnabled()?"かいろの なまえ":"回路の名前",lesson.title);if(!name?.trim())return;const a={name:name.trim().slice(0,60),date:new Date().toLocaleDateString("ja-JP"),parts:clone(parts),wires:clone(wires)};const next=[a,...albums];if(write("albums",next)){albums=next;notify("発明アルバムに保存したよ！")}else notify("保存できません。別の画面で記録を変更していないか、保存設定を確認してください。既存の記録は上書きしません。")}
- function check(){const ok=lesson.kind==="board"?boardGoal():lesson.kind==="lab"?Experiments[lesson.experiment].goal(labState):programGoal();if(!ok)feedback="まだ実験の目標に届いていないよ。ヒントを見て条件を見直そう。";else if(quiz!==lesson.answer)feedback="実験は成功！ 理解チェックの答えも考えてみよう。";else {completed[lesson.id]={date:new Date().toISOString(),memo:pred??""};const stored=write("completed",completed);feedback=stored?"🎉 ミッションクリア！ 研究記録に追加したよ。":"ミッションクリア！ このブラウザには保存できなかったよ。"}refreshFooter()}
+ function check(){if(!lesson||lesson.id==="free")return;const ok=missionGoalState()==="ready";if(!ok)feedback="まだ実験の目標に届いていないよ。ヒントを見て条件を見直そう。";else if(quiz!==lesson.answer)feedback="実験は成功！ 理解チェックの答えも考えてみよう。";else {completed[lesson.id]={date:new Date().toISOString(),memo:pred??""};const stored=write("completed",completed);feedback=stored?"🎉 ミッションクリア！ 研究記録に追加したよ。":"ミッションクリア！ このブラウザには保存できなかったよ。"}refreshFooter()}
  function refreshFooter(){const r=$(".reflection");if(r){const memoOpen=!!r.querySelector?.(".reflection-memo")?.open;r.outerHTML=annotate(footer());const m=$(".reflection-memo");if(m&&memoOpen)m.open=true}}
  function action(name,target=selected){
   switch(name){
+   case "mission-reflect":jumpToReflection();break;
    case "mission-preview-open":openMissionPreview(target);break;
    case "mission-preview-replay":openMissionPreview(target,true);break;
    case "mission-preview-close":closeMissionPreview();break;

@@ -1267,3 +1267,15 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 @media(prefers-reduced-motion:reduce){.mp-steps *{animation:none!important}}
 @media(max-width:580px){.mission-cue{font-size:10px;padding:3px 4px}.mission-preview-button{font-size:12px}.mp-step{padding:5px}.mp-step strong{font-size:12px}.mp-symbol{height:70px}}
 @media print{.mission-preview-button,.mission-preview-dialog{display:none!important}}
+
+/* A live, non-persistent status separates the current experiment from saved completion. */
+.mission-live{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:6px 8px;border:1px solid #c1d1d5;border-radius:10px;background:#f0f6f6;color:#315867}
+.mission-live-text{font-size:15px;font-weight:800;line-height:1.5}
+.mission-live[data-goal-state=ready]{background:#edf5ea;border-color:#89b39b;color:#305e42}
+.mission-live[data-goal-state=warning]{background:#fff1e9;border-color:#c98d77;color:#883e2c}
+.mission-check-jump{min-height:44px;border:1px solid #a2bac2;border-radius:8px;background:white;color:#315867;padding:6px 11px;font-size:13px;font-weight:700}
+#mission-reflection-title{scroll-margin-top:12px}
+.lab-graph-key{font-size:13px;color:#315867;line-height:1.6;margin:4px 0 0;overflow-wrap:anywhere}
+.lab-graph-key>span{color:#a46c32}
+@media(max-width:375px){.mission-live{padding:5px;gap:4px}.mission-live-text{font-size:13px}.mission-check-jump{font-size:12px;padding:5px 7px}}
+@media print{.mission-live{display:none!important}}

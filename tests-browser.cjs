@@ -1015,6 +1015,22 @@ async function main(){
    assert.equal(await page.locator("#lab-apparatus").getAttribute("data-apparatus"),"solar");assert.equal(await dialog.count(),0);
   }
   console.log("OK: preview dialog, reduced motion, replay, Escape focus and direct lesson navigation");
+  // Live goal status changes with actual operations, but only explicit completion saves a record.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await page.locator('.grade-entry[data-course="g6"]').click();await page.locator('.mission-list [data-lesson="6-3"]').first().click();await waitVisible(page,"#mission-live");
+   const live=page.locator("#mission-live"),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   assert.equal(await live.getAttribute("data-goal-state"),"try");await click(page,"lab-preset","t:6");assert.equal(await live.getAttribute("data-goal-state"),"ready");
+   await page.locator("#lab-support summary").click();const marker=page.locator("#lab-support-content .lab-graph-marker");await marker.waitFor({state:"visible"});assert.equal(await marker.getAttribute("data-marker-x"),"6");assert(Math.abs(Number(await marker.getAttribute("data-marker-y"))-3*(1-Math.exp(-3)))<1e-6);
+   await click(page,"lab-preset","mode:1");assert(Math.abs(Number(await marker.getAttribute("data-marker-y"))-3*Math.exp(-3))<1e-6);assert.equal(await page.locator("#lab-support-content .graph-panel").getAttribute("data-graph-y-max"),"3");
+   await click(page,"lab-preset","t:2");assert.equal(await live.getAttribute("data-goal-state"),"try");
+   await click(page,"mission-reflect");assert(await page.locator("#mission-reflection-title").evaluate(el=>el===document.activeElement));assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);await noOverflow(page,"live charge goal "+width);
+   await openHome();await page.locator('.grade-entry[data-course="g3"]').click();await page.locator('.mission-list [data-lesson="3-1"]').first().click();await waitVisible(page,"#mission-live");
+   assert.equal(await live.getAttribute("data-goal-state"),"try");for(const t of ["b:a","b:b"]){await page.locator('#circuit [data-terminal="'+t+'"]').focus();await page.keyboard.press("Enter");}assert.equal(await live.getAttribute("data-goal-state"),"warning");
+   await page.locator('.board-quick-tools [data-action="undo"]').click();assert.equal(await live.getAttribute("data-goal-state"),"try");
+   for(const t of ["b:a","l:a","b:b","l:b"]){await page.locator('#circuit [data-terminal="'+t+'"]').focus();await page.keyboard.press("Enter");}assert.equal(await live.getAttribute("data-goal-state"),"ready");await noOverflow(page,"live board goal "+width);
+   await openHome();await page.locator('.grade-entry[data-course="code"]').click();await page.locator('.mission-list [data-lesson="p-1"]').first().click();await waitVisible(page,"#mission-live");assert.equal(await live.getAttribute("data-goal-state"),"try");await click(page,"program-operator","lt");assert.equal(await live.getAttribute("data-goal-state"),"ready");
+  }
+  console.log("OK: live goal state for board, lab and program, warning, graph sync and reflection focus");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
