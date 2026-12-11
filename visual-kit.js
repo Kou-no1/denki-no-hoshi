@@ -42,6 +42,7 @@ const DenkiVisual=(function visualFactory(){
 
  // Visual triage notes are bound to exact draft bytes, not scientific approvals.
  const draftReviewNotes={
+  "generator":{"kind":"detail","sha256":"2e26bdd2d9c0f080eafd2bdec5fc0079ad8aa918debff27ce18eb7ca898fdd4a","labels":{"0":"回転を入力するハンドル","1":"銅色巻線と磁石を表した発電部","2":"赤・黒の外部接続端子の外形"},"note":"透明ケースを通してハンドル、歯車、銅色巻線と磁石を表した発電部、外部接続端子が見える一般化した構造例。歯車の正確なかみ合い・歯数・増速比、磁極、回転子と固定子の具体的な関係、整流子・ブラシ、端子への導通・極性・定格は未確認。特定の実機の断面・配線・分解手順ではない。"},
   "electromagnet":{"kind":"exterior","sha256":"fbe91a5e7c40ef307bc81eb1d325329d62c107f5640ee201eded5ab55e8802d3","labels":{"0":"銅色のコイル巻線の表現","1":"露出した鉄心の外形"},"note":"コイルの巻線を表した銅色の領域と、露出した鉄心の外形の2候補。画像は通電状態や磁極を示さない。N極・S極の位置候補は設定しない。巻線の連続性、絶縁被膜、材質・寸法・定格・端末処理は未確認。実物の製作・配線指示ではない。"},
   "motor":{kind:"cutaway",sha256:"45f5a2ba1b3ddfa9b5d1e62a215c2db20a251c54571c9af0be9783ba9b557e81",labels:{0:"固定磁石を表した領域",1:"回転子の銅色巻線",2:"回転軸"},note:"小型ブラシ付き直流モーターの機能的な切り欠き例。固定磁石・巻線・軸を観察できる。整流子とブラシの正確な接触関係、巻線の接続、材質・寸法・定格は未確認。実物を分解しない。"},
   "bulb":{kind:"exterior",sha256:"a101605dee0c233aade1141d50dd049c9c098d107378cd0279fa24a8d55a46ba",labels:{0:"フィラメント",1:"ガラス球",2:"底部接点（ねじ状の口金とは別）"},note:"ガラス越しのフィラメント、ねじ状口金、底部接点を観察できる。口金内の配線は見えない。寸法・定格・材質・機種は特定しない。"},

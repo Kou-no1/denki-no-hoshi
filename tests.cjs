@@ -1073,3 +1073,16 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...electromagnetDraft,...patch}),null);
  assert(!DV.validBookAsset(electromagnetDraft));
  console.log("OK: electromagnet exterior exact-image draft triage; magnetic poles not identified");
+
+ // Generator transparent-case detail: observed features only, no exact machine or wiring claims.
+ const generatorDraft={...draftEntry,id:"generator",kind:"detail",revision:1,sha256:"2e26bdd2d9c0f080eafd2bdec5fc0079ad8aa918debff27ce18eb7ca898fdd4a",regions:[{part:0,x:.85,y:.73,zoom:2},{part:1,x:.28,y:.51,zoom:3},{part:2,x:.10,y:.68,zoom:3}]};
+ const generatorReview=DV.draftReviewNote(generatorDraft);
+ assert(generatorReview&&generatorReview.kind==="detail");
+ assert.equal(Object.keys(generatorReview.labels).length,3);
+ assert(generatorReview.note.includes("増速比")&&generatorReview.note.includes("未確認"));
+ assert(DV.draftRegionLabel(generatorDraft,EB.get("generator"),0).includes("ハンドル"));
+ assert(DV.draftRegionLabel(generatorDraft,EB.get("generator"),2).includes("外形"));
+ assert.equal(DV.draftRegionExport(generatorDraft,EB.get("generator"),generatorDraft.regions).entry.regions.length,3);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"cutaway"},{kind:"exterior"}])assert.equal(DV.draftReviewNote({...generatorDraft,...patch}),null);
+ assert(!DV.validBookAsset(generatorDraft));
+ console.log("OK: generator transparent-case exact-image draft triage and three region candidates");
