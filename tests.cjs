@@ -1372,3 +1372,24 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),wireBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="導線の芯と絶縁被覆"'));
  console.log("OK: wire detail draft, conductor contact comparison, reciprocal links and storage isolation");
+
+ // Three cell configurations: independent closed-form verification of the existing solver.
+ const cellCases=EB.cellWiringModel();assert.deepEqual(Array.from(cellCases,c=>c.id),["single","series","parallel"]);
+ const cellExpected=[[1.5,.15],[3,.30],[1.5,.075]];
+ for(let i=0;i<3;i++){
+  const c=cellCases[i],[emf,internal]=cellExpected[i],current=emf/(10+internal);
+  assert(!c.warning);assert.equal(c.emf,emf);assert(near(c.current,current));assert(near(c.voltage,current*10));assert(near(c.power,current*current*10));
+  const build=CL.build(c.scene,c.choice);assert.equal(build.parts.filter(p=>p.type==="battery").length,i===0?1:2);assert.equal(build.parts.find(p=>p.type==="bulb").value,10);
+  assert(near(c.width,100*c.power/cellCases[1].power));assert(c.width>=0&&c.width<=100);
+ }
+ assert(cellCases[1].power>cellCases[2].power&&cellCases[2].power>cellCases[0].power);
+ const cellsBefore=JSON.stringify([...stored.entries()]);
+ for(const id of ["battery","cell-wiring"]){
+  A.action("book-topic",id);assert(fake.innerHTML.includes('aria-label="乾電池の数とつなぎ方の比較"'));
+  assert.equal((fake.innerHTML.match(/data-cell-case=/g)||[]).length,3);assert.equal((fake.innerHTML.match(/data-cell-result=/g)||[]).length,3);
+  assert(fake.innerHTML.includes('<details class="ea-magnet-prompt" data-cell-reveal>'));
+  assert(fake.innerHTML.includes('data-target="circuit-cell-connection"'));
+ }
+ A.action("book-topic","bulb");assert(!fake.innerHTML.includes('aria-label="乾電池の数とつなぎ方の比較"'));
+ assert.equal(JSON.stringify([...stored.entries()]),cellsBefore);
+ console.log("OK: three battery configurations, independent circuit values, common bar scale and storage isolation");

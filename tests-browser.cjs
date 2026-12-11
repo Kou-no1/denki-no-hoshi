@@ -764,6 +764,21 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: wire and insulator comparison, responsive diagrams and reciprocal topics");
+  // Battery inquiry: two fair comparisons, results initially closed, reciprocal topic.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","cell-wiring");await waitVisible(page,"#book-quiz");
+   const group=page.locator('[aria-label="乾電池の数とつなぎ方の比較"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   assert.equal(await group.locator("[data-cell-case] svg").count(),3);
+   const reveal=group.locator("[data-cell-reveal]");assert.equal(await reveal.getAttribute("open"),null);assert(!(await reveal.locator("[data-cell-result]").first().isVisible()));
+   await reveal.locator("summary").first().click();assert(await reveal.locator("[data-cell-result]").first().isVisible());
+   const widths=await reveal.locator(".ea-sheet-bar-track span").evaluateAll(els=>els.map(el=>parseFloat(el.style.width)));
+   assert.equal(widths.length,3);assert.equal(widths[1],100);assert(widths[1]>widths[2]&&widths[2]>widths[0]);
+   await noOverflow(page,"cell comparison "+width);await reveal.locator("summary").last().click();await noOverflow(page,"cell advanced "+width);
+   await group.locator('[data-action="book-topic"][data-target="battery"]').click();await waitVisible(page,"#book-quiz");assert.equal(await group.count(),1);assert.equal(await group.locator("[data-cell-case]").count(),3);
+   assert.equal(await group.locator("[data-cell-reveal]").getAttribute("open"),null);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: battery connection diagrams, answer reveal, relative bars and reciprocal topic");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
