@@ -1268,3 +1268,31 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),galvBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="検流計と電流の向き"'));
  console.log("OK: galvanometer exact-image draft, signed current, relative center-zero scale and storage isolation");
+
+ // Compass: exact-image note and horizontal field superposition rather than forced 180-degree reversal.
+ const compassDraft={...draftEntry,id:"compass",kind:"exterior",revision:1,sha256:"b54aaf32931919d8b30de9411ab43deeb872138ca52eafc8b93a9195132caac4",regions:[{part:0,x:.59,y:.36,zoom:2},{part:1,x:.495,y:.455,zoom:3},{part:2,x:.71,y:.5,zoom:2}]};
+ const compassReview=DV.draftReviewNote(compassDraft);assert(compassReview&&compassReview.kind==="exterior");
+ assert.equal(Object.keys(compassReview.labels).length,3);assert(compassReview.note.includes("色だけで実物のN極を特定しない"));
+ assert(DV.draftRegionLabel(compassDraft,EB.get("compass"),1).includes("内部は未確認"));
+ assert.equal(DV.draftRegionExport(compassDraft,EB.get("compass"),compassDraft.regions).entry.regions.length,3);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"detail"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...compassDraft,...patch}),null);
+ assert(!DV.validBookAsset(compassDraft));
+ for(const ratio of [0,.25,1,2,3]){
+  const z0=EB.compassField("off",ratio),z1=EB.compassField("forward",ratio),z2=EB.compassField("reverse",ratio);
+  assert.equal(z0.angle,0);assert.equal(z0.magnitude,1);assert.equal(z1.earthNorth,1);assert.equal(z2.earthNorth,1);
+  assert(Math.abs(z1.angle-Math.atan(ratio)*180/Math.PI)<1e-10);assert(Math.abs(z1.angle+z2.angle)<1e-10);
+  assert(Math.abs(z1.magnitude-Math.hypot(1,ratio))<1e-10);assert.equal(z1.magnitude,z2.magnitude);
+ }
+ assert.equal(EB.compassField("forward").angle,45);assert.equal(EB.compassField("reverse").angle,-45);
+ for(const state of ["off","forward","reverse"]){const svg=EB.compassFieldDiagram(state);assert(svg.includes('data-compass-state="'+state+'"'));assert(svg.includes('data-compass-angle="'+EB.compassField(state).angle+'"'));assert.equal((svg.match(/data-compass-needle=/g)||[]).length,1);}
+ for(const x of [-1,4,Infinity,NaN,"1",null]){assert.equal(EB.compassField("forward",x),null);assert.equal(EB.compassFieldDiagram("forward",x),"");}
+ assert.equal(EB.compassField("invalid"),null);
+ const compassBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","compass");assert(fake.innerHTML.includes('aria-label="方位磁針と合成磁界"'));
+ assert.equal((fake.innerHTML.match(/data-compass-case=/g)||[]).length,3);
+ const compassPlain=fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>|<rp>[\s\S]*?<\/rp>/g,"").replace(/<[^>]*>/g,"");
+ assert(compassPlain.includes("磁針が必ず180度反転するとは限らない"));
+ assert(fake.innerHTML.includes('data-target="board-poles"')&&fake.innerHTML.includes("https://r7-kagaku.gakuto-plus.jp/2-r/"));
+ assert.equal(JSON.stringify([...stored.entries()]),compassBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="方位磁針と合成磁界"'));
+ console.log("OK: compass exterior, field superposition, three direction predictions and storage isolation");

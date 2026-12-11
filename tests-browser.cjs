@@ -699,6 +699,22 @@ async function main(){
    assert.equal(await group.count(),0);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: center-zero direction predictions, responsive diagrams and linked ammeter");
+  // Compass: horizontal-field result and explanation remain concealed until each reveal.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","compass");await waitVisible(page,"#book-quiz");
+   const group=page.locator('[aria-label="方位磁針と合成磁界"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   for(const [state,angle] of [["off",0],["forward",45],["reverse",-45]]){
+    const card=group.locator('[data-compass-case="'+state+'"]');assert.equal(await card.locator("details").getAttribute("open"),null);
+    await card.locator("summary").click();assert(await card.locator("svg").isVisible());
+    assert.equal(await card.locator("svg").getAttribute("data-compass-angle"),String(angle));
+    assert.equal(await card.locator("[data-compass-needle]").count(),1);
+    await noOverflow(page,"compass "+state+" "+width);
+    await card.locator("summary").click();assert.equal(await card.locator("details").getAttribute("open"),null);
+   }
+   await group.locator('[data-action="book-topic"][data-target="electromagnet"]').click();await waitVisible(page,"#book-quiz");
+   assert.equal(await group.count(),0);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: compass direction predictions, responsive diagrams and linked electromagnet");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
