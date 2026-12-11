@@ -8,7 +8,7 @@ const polarityBoard=l=>{
  const reversed=l.wires.map(w=>w.map(t=>t==="b:a"?"b:b":t==="b:b"?"b:a":t));
  return {parts,reversed};
 };
-const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,labPresets,labSnap,setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
+const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,codeText,Routing,labPresets,labSnap,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
 vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
@@ -1500,3 +1500,12 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
   }
  }
  console.log("OK: touch-first controls, valid presets and aligned steps on all lab missions");
+
+ // Shared terminal mutation prevents duplicate or invalid wires, with ordinary tap and drag both supported.
+ A.begin(D.lessons.find(l=>l.id==="3-1"));const directWireState=A.getBoard();
+ assert.equal(A.connectBoardTerminals("b:a","b:a"),false);assert.equal(A.connectBoardTerminals("invalid:a","l:a"),false);assert.equal(A.connectBoardTerminals("b:x","l:a"),false);
+ assert.equal(A.connectBoardTerminals("b:a","l:a"),true);assert.equal(A.connectBoardTerminals("l:a","b:a"),false);assert.equal(directWireState.wires.length,1);assert(!A.boardGoal());
+ assert.equal(A.connectBoardTerminals("b:b","l:b"),true);assert(A.boardGoal());
+ A.begin(D.lessons.find(l=>l.id==="3-3"));assert(!A.boardGoal());A.selectBoardPart("s",true);assert(A.boardGoal());A.action("board-switch","s");assert(!A.boardGoal());
+ assert(fake.innerHTML.includes('id="terminal-drag-layer"')&&fake.innerHTML.includes('data-action="board-switch"'));
+ console.log("OK: shared terminal validation, duplicate rejection, direct switch and existing board goals");

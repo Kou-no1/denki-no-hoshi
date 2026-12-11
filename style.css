@@ -1085,3 +1085,19 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .lab-record-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
 @media(max-width:700px){.lab-touch-layout{grid-template-columns:1fr;gap:12px}.lab-control-card{padding:8px}.lab-touch-controls .controls{gap:7px}.lab-choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,68px),1fr))}.lab-choices button{font-size:14px}.lab-record-actions>*{flex:1 1 130px}}
 @media print{.lab-touch-layout{display:block}.lab-touch-controls .lab-choices,.lab-touch-controls .lab-fine-control,.lab-record-actions{display:none!important}.lab-touch-controls .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 10px}.lab-control-card{background:#fff;break-inside:avoid}.lab-control-head{margin:0}}
+
+/* Touch wire dragging: the preview is visual only; validated connections use the solver as before. */
+#circuit [data-terminal]{touch-action:none;cursor:crosshair}
+#terminal-drag-layer,#terminal-drag-layer *{pointer-events:none}
+.terminal-drag-preview{stroke:#428f9f;stroke-width:4;stroke-dasharray:7 5;stroke-linecap:round;fill:none}
+.terminal-drag-target{stroke:#267b87;stroke-width:3;fill:#dceeea;fill-opacity:.55}
+.terminal-drag-target.duplicate{stroke:#a76a44;stroke-dasharray:3 2}
+#circuit [data-part][aria-pressed]{cursor:pointer}
+.board-quick-tools{margin:8px 0}
+.board-shortcuts{display:flex;flex-wrap:wrap;gap:7px;align-items:stretch}
+.board-shortcuts>button{min-height:48px}
+.board-switch-shortcut{display:flex;align-items:center;gap:7px;background:#fff;border:2px solid #89a6af;border-radius:9px;padding:6px 10px;min-height:48px;font-size:14px;line-height:1.35;text-align:left}
+.board-switch-shortcut>span{display:grid;gap:2px}
+.board-switch-shortcut[aria-pressed=true]{background:#e0efeb;border-color:#287584}
+.board-switch-shortcut .palette-art{width:42px;height:32px}
+@media print{.board-quick-tools{display:none!important}}

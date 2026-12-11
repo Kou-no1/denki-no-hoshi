@@ -866,6 +866,28 @@ async function main(){
    await click(page,"lab-preset","speed:-5");assert.equal(await page.locator("#lab-range-speed").inputValue(),"-5");assert((await page.locator("#lab-result .readout strong").textContent()).includes("-1"));await click(page,"lab-preset","speed:0");assert.equal(await page.locator("#lab-range-speed").inputValue(),"0");await noOverflow(page,"touch induction "+width);
   }
   console.log("OK: touch controls, shared range state, charge/discharge, signed induction and responsive layout");
+  // Direct terminal drag and tap fallback, undo, switch shortcuts, cancellation and keyboard access.
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await page.locator('.grade-entry[data-course="g3"]').click();await page.locator('.mission-list [data-lesson="3-1"]').first().click();await waitVisible(page,"#circuit");
+   await page.locator("#circuit").scrollIntoViewIfNeeded();
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   const terminal=key=>page.locator('#circuit [data-terminal="'+key+'"] .terminal');
+   const center=async key=>{const r=await terminal(key).boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2}};
+   const drag=async(from,to)=>{const a=await center(from),b=await center(to);await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:12});assert.equal(await page.locator("#terminal-drag-layer .terminal-drag-preview").count(),1);await page.mouse.up()};
+   await drag("b:a","l:a");assert.equal(await page.locator("#circuit .wire-group").count(),1);
+   await drag("b:a","l:a");assert.equal(await page.locator("#circuit .wire-group").count(),1);
+   await drag("b:b","l:b");assert.equal(await page.locator("#circuit .wire-group").count(),2);
+   await page.locator('.board-quick-tools [data-action="undo"]').click();assert.equal(await page.locator("#circuit .wire-group").count(),1);
+   await page.locator('#circuit [data-terminal="b:b"]').focus();await page.keyboard.press("Enter");assert.equal(await page.locator('#circuit [data-terminal="b:b"] .terminal.pending').count(),1);
+   await page.locator('.board-quick-tools [data-action="board-cancel-wire"]').click();assert.equal(await page.locator("#circuit .terminal.pending").count(),0);
+   await page.locator('#circuit [data-terminal="b:b"]').focus();await page.keyboard.press("Enter");await page.locator('#circuit [data-terminal="l:b"]').focus();await page.keyboard.press("Enter");assert.equal(await page.locator("#circuit .wire-group").count(),2);
+   await noOverflow(page,"direct wire "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await openHome();await page.locator('.grade-entry[data-course="g3"]').click();await page.locator('.mission-list [data-lesson="3-3"]').first().click();await waitVisible(page,"#circuit");
+   const directSwitch=page.locator('#circuit [data-part="s"]'),shortcut=page.locator('.board-quick-tools [data-action="board-switch"]');
+   assert.equal(await directSwitch.getAttribute("aria-pressed"),"false");await directSwitch.focus();await page.keyboard.press("Enter");assert.equal(await shortcut.getAttribute("aria-pressed"),"true");await shortcut.click();assert.equal(await directSwitch.getAttribute("aria-pressed"),"false");
+   await noOverflow(page,"direct switch "+width);
+  }
+  console.log("OK: wire dragging, duplicate rejection, tap/keyboard fallback, undo and switch shortcut");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
