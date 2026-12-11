@@ -1100,8 +1100,9 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert(!DV.validBookAsset(capacitorDraft));
  const capBefore=JSON.stringify([...stored.entries()]);
  A.action("book-topic","capacitor");
- assert(fake.innerHTML.includes("電解紙と誘電体の酸化皮膜は別のもの"));
+ const capPlain=fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>|<rp>[\s\S]*?<\/rp>/g,"").replace(/<[^>]*>/g,"");
+ assert(capPlain.includes("電解紙と誘電体の酸化皮膜は別のもの"));
  assert(fake.innerHTML.includes("https://www.chemi-con.co.jp/faq/detail.php?id=alStructure"));
  assert.equal(JSON.stringify([...stored.entries()]),capBefore);
- A.action("book-topic","battery");assert(!fake.innerHTML.includes("発展：アルミ電解コンデンサーのしくみ"));
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="コンデンサーの種類と構造"'));
  console.log("OK: capacitor draft, dielectric caution and source-based structure explanation");
