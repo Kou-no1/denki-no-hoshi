@@ -1242,3 +1242,29 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),metBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電流計と電圧計の比較"'));
  console.log("OK: voltmeter draft, 16 ticks, exact model comparison, reciprocal links and storage isolation");
+
+ // Galvanometer: exact-image note and signed current from a motor-loaded safe model.
+ const galvDraft={...draftEntry,id:"galvanometer",kind:"exterior",revision:1,sha256:"5c69fcb26be47d43f1a4f895701b7c0af73dd9a2f6cb6d1140df055308cff6e0",regions:[{part:0,x:.59,y:.72,zoom:2},{part:2,x:.51,y:.34,zoom:2}]};
+ const galvReview=DV.draftReviewNote(galvDraft);assert(galvReview&&galvReview.kind==="exterior");
+ assert.equal(Object.keys(galvReview.labels).length,2);assert(!Object.prototype.hasOwnProperty.call(galvReview.labels,"1"));
+ assert(galvReview.note.includes("内部検出部は位置候補を設定しない"));
+ assert.equal(DV.draftRegionExport(galvDraft,EB.get("galvanometer"),galvDraft.regions).entry.regions.length,2);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"detail"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...galvDraft,...patch}),null);
+ assert(!DV.validBookAsset(galvDraft));
+ const galvStates=["off","forward","reverse"],galvModels=galvStates.map(EB.galvanometerModel);
+ assert(galvModels.every(z=>!z.warning));assert(Math.abs(galvModels[0].current)<1e-6);
+ assert(galvModels[1].current>.05&&galvModels[2].current<-.05);assert(Math.abs(galvModels[1].current+galvModels[2].current)<1e-6);
+ for(const [i,state] of galvStates.entries()){
+  const svg=EB.galvanometerScale(state),z=galvModels[i];
+  assert.equal(z.direction,["center","right","left"][i]);assert.equal((svg.match(/data-galv-division=/g)||[]).length,11);
+  assert(svg.includes('data-galv-direction="'+z.direction+'"'));
+  const tip=Number(svg.match(/x1="150" y1="126" x2="([^"]+)"/)[1]);assert(i===0?tip===150:i===1?tip>150:tip<150);
+ }
+ assert.equal(EB.galvanometerModel("invalid"),null);assert.equal(EB.galvanometerScale("invalid"),"");
+ const galvBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","galvanometer");assert(fake.innerHTML.includes('aria-label="検流計と電流の向き"'));
+ assert.equal((fake.innerHTML.match(/data-galv-case=/g)||[]).length,3);
+ assert(fake.innerHTML.includes('data-target="board-motor"'));assert(fake.innerHTML.includes("https://www.rika.com/web-app/picco-web-detail"));
+ assert.equal(JSON.stringify([...stored.entries()]),galvBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="検流計と電流の向き"'));
+ console.log("OK: galvanometer exact-image draft, signed current, relative center-zero scale and storage isolation");
