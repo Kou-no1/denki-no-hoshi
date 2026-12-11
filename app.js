@@ -579,10 +579,20 @@ function inventRange(sid,value){
  if(!inventState)return;
  inventState=InventionLab.change(inventState,sid+":value",value);inventSessions[inventState.id]=inventState;
  const out=$("#iv-value-"+sid),s=InventionLab.sensors[sid];if(out&&s)out.textContent=inventState.design.rules[sid].value+s.unit;
+ app.querySelectorAll('[data-action="invent-value"]').forEach(el=>{const [id,v]=el.dataset.target.split(":");if(id===sid)el.setAttribute("aria-pressed",String(Number(v)===inventState.design.rules[sid].value))});
  const preview=$("#iv-preview");if(preview)preview.innerHTML=annotate(InventionLab.preview(inventState));
  const report=$("#iv-report");if(report)report.innerHTML=annotate(InventionLab.renderReport(inventState));
  const status=$("#iv-save-state");if(status&&inventState.dirty)status.textContent="編集途中・未保存";
  const code=$("#invent-workspace pre");if(code)code.textContent=InventionLab.code(inventState.id,inventState.design);
+}
+function inventTrialRange(sid,value){
+ if(!inventState)return;
+ const next=InventionLab.changeTrial(inventState,sid,value);if(next===inventState)return;
+ inventState=next;inventSessions[next.id]=next;
+ const out=$("#iv-trial-value-"+sid);if(out)out.textContent=InventionLab.valueLabel(sid,next.trial[sid]);
+ const slider=$("#iv-trial-"+sid);if(slider)slider.value=String(next.trial[sid]);
+ app.querySelectorAll('[data-action="invent-trial-value"]').forEach(el=>{const [id,v]=el.dataset.target.split(":");if(id===sid)el.setAttribute("aria-pressed",String(Number(v)===next.trial[sid]))});
+ const preview=$("#iv-preview");if(preview)preview.innerHTML=annotate(InventionLab.preview(next));
 }
 function inventSave(){
  if(!inventState)return;
@@ -1727,6 +1737,8 @@ function backupCancel(){
     case "invent-pattern":inventChange("pattern",target,name,target);break;
     case "invent-join":inventChange("join",target,name,target);break;
     case "invent-case":if(inventState)inventUpdate(InventionLab.selectCase(inventState,Number(target)),name,target);break;
+    case "invent-trial":if(inventState)inventUpdate(InventionLab.selectTrial(inventState),name,target);break;
+    case "invent-trial-value":if(inventState){const [sid,v,...rest]=String(target).split(":");if(!rest.length&&v!==undefined&&v.trim()!=="")inventUpdate(InventionLab.changeTrial(inventState,sid,Number(v)),name,target)}break;
     case "invent-test":if(inventState)inventUpdate({...inventState,tested:true},name);break;
     case "invent-save":inventSave();break;
     case "book-open":bookList(target,"all");break;
@@ -1873,7 +1885,7 @@ function backupCancel(){
  app.addEventListener("cancel",e=>{if(e.target.id==="mission-preview-dialog"){e.preventDefault();closeMissionPreview()}else if(e.target.id==="wire-confirm-dialog"){e.preventDefault();closeWireConfirm()}},true);
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
-  const t=e.target;if(t.id==="iv-note"||t.id==="iv-prediction"){inventText(t.id==="iv-note"?"note":"prediction",t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
+  const t=e.target;if(t.id==="iv-note"||t.id==="iv-prediction"){inventText(t.id==="iv-note"?"note":"prediction",t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.dataset.ivTrialRange){inventTrialRange(t.dataset.ivTrialRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
   if(t.dataset.lab){applyLabValue(t.dataset.lab,Number(t.value));return}
   if(["sensor","threshold","delay"].includes(t.id)){setProgramValue(t.id,+t.value);return}
   if(t.id==="coil-turns"){

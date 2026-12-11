@@ -1046,6 +1046,21 @@ async function main(){
    await openProgram("p-5");await click(page,"program-value","delay:500");assert.equal(await page.locator("#delay-out").textContent(),"500ms");assert.equal(await trace.getAttribute("data-program-branch"),"stopped");await click(page,"blink");await page.waitForFunction(()=>document.querySelector("#program-trace").dataset.programBranch==="on");await page.waitForFunction(()=>document.querySelector("#program-trace").dataset.programBranch==="off");await click(page,"blink");assert.equal(await trace.getAttribute("data-program-branch"),"stopped");assert.equal(await page.locator(".micro-led").first().getAttribute("fill"),"#4c5358");await noOverflow(page,"program blink "+width);
   }
   console.log("OK: virtual sensor choices, strict equality, active branch, button and timed loop");
+  // Hands-on invention workbench: independent virtual inputs, logic trace and pattern choices.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"invent-list");await click(page,"invent-open","eco-light");await waitVisible(page,".iv-workbench");
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"invent-op","light:lte");await click(page,"invent-value","light:80");await click(page,"invent-value","button:1");await click(page,"invent-join","and");await click(page,"invent-pattern","lamp");
+   assert.equal(await page.locator("#iv-threshold-light").inputValue(),"80");assert.equal(await page.locator(".iv-pattern-choices [data-target='lamp'] .iv-pattern-grid .lit").count(),25);
+   await click(page,"invent-trial","free");await click(page,"invent-trial-value","light:80");await click(page,"invent-trial-value","button:0");
+   const trace=page.locator("#iv-preview .iv-trace");assert.equal(await trace.getAttribute("data-trace-on"),"false");assert.equal(await trace.locator('[data-rule-sensor="light"]').getAttribute("data-rule-ok"),"true");assert.equal(await trace.locator('[data-rule-sensor="button"]').getAttribute("data-rule-ok"),"false");
+   await click(page,"invent-trial-value","button:1");assert.equal(await trace.getAttribute("data-trace-on"),"true");assert.equal(await page.locator("#iv-preview .iv-led.lit").count(),25);
+   await setRange(page,"#iv-trial-light",81);assert.equal(await trace.getAttribute("data-trace-on"),"false");assert.equal(await page.locator("#iv-threshold-light").inputValue(),"80");
+   await click(page,"invent-test");await waitVisible(page,"#iv-result.iv-pass");await click(page,"invent-trial-value","light:0");assert(await page.locator("#iv-result.iv-pass").isVisible());
+   await click(page,"invent-case","0");assert.equal(await page.locator(".iv-trial-controls").count(),0);await click(page,"invent-join","or");assert.equal(await page.locator("#iv-result").count(),0);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);await noOverflow(page,"invention workbench "+width);
+  }
+  console.log("OK: invention direct choices, LED patterns, free trial, AND trace, test isolation and storage");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

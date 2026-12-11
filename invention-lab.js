@@ -44,7 +44,7 @@ const InventionLab=(function inventionFactory(){
   const store=normalizeStore(raw),d=normalizeDesign(id,design);
   if(!d)return store;store.designs[id]={design:d,savedAt:typeof savedAt==="string"?savedAt:""};return normalizeStore(store);
  }
- function start(id,stored){const t=get(id);if(!t)return null;return {id,design:normalizeDesign(id,stored?.design),caseIndex:0,tested:false,dirty:false,message:""}}
+ function start(id,stored){const t=get(id);if(!t)return null;return {id,design:normalizeDesign(id,stored?.design),caseIndex:0,trial:null,tested:false,dirty:false,message:""}}
  function change(state,key,value){
   if(!state||!get(state.id))return state;
   const t=get(state.id),d=normalizeDesign(state.id,state.design);
@@ -60,13 +60,27 @@ const InventionLab=(function inventionFactory(){
   if(JSON.stringify(d)===JSON.stringify(state.design))return state;
   return {...state,design:d,tested:false,dirty:true,message:""};
  }
- function selectCase(state,index){const t=get(state?.id);return t&&Number.isInteger(index)&&index>=0&&index<t.tests.length?{...state,caseIndex:index}:state}
- function evaluate(id,design,inputs){
-  const t=get(id);if(!t)return false;const d=normalizeDesign(id,design);
-  if(!t.sensorIds.every(sid=>typeof inputs?.[sid]==="number"&&Number.isFinite(inputs[sid])))return false;
-  const checks=t.sensorIds.map(sid=>{const v=inputs[sid],r=d.rules[sid];return r.op==="lt"?v<r.value:r.op==="lte"?v<=r.value:r.op==="gt"?v>r.value:r.op==="gte"?v>=r.value:v===r.value});
-  return d.join==="or"?checks.some(Boolean):checks.every(Boolean);
+ function selectCase(state,index){const t=get(state?.id);return t&&Number.isInteger(index)&&index>=0&&index<t.tests.length?{...state,caseIndex:index,trial:null}:state}
+ // Trial inputs are transient observations, never part of the saved design or fixed test suite.
+ function selectTrial(state){
+  const t=get(state?.id);if(!t)return state;
+  return {...state,trial:{...(state.trial||t.tests[state.caseIndex]?.inputs||t.tests[0].inputs)}};
  }
+ function changeTrial(state,sid,value){
+  const t=get(state?.id);if(!t||!state.trial||!t.sensorIds.includes(sid)||typeof value!=="number"||!Number.isFinite(value))return state;
+  const s=sensors[sid];return {...state,trial:{...state.trial,[sid]:clamp(value,s.min,s.max,s.initial)}};
+ }
+ function conditionTrace(id,design,inputs){
+  const t=get(id);if(!t)return {checks:[],join:"and",on:false,valid:false};
+  const d=normalizeDesign(id,design);
+  const valid=t.sensorIds.every(sid=>typeof inputs?.[sid]==="number"&&Number.isFinite(inputs[sid]));
+  const checks=t.sensorIds.map(sid=>{
+   const v=inputs?.[sid],r=d.rules[sid],ok=valid&&(r.op==="lt"?v<r.value:r.op==="lte"?v<=r.value:r.op==="gt"?v>r.value:r.op==="gte"?v>=r.value:v===r.value);
+   return {sid,input:v,op:r.op,value:r.value,ok};
+  });
+  return {checks,join:d.join,valid,on:valid&&(d.join==="or"?checks.some(c=>c.ok):checks.every(c=>c.ok))};
+ }
+ function evaluate(id,design,inputs){return conditionTrace(id,design,inputs).on}
  function report(id,design){
   const t=get(id);if(!t)return null;const d=normalizeDesign(id,design),rows=t.tests.map(s=>({...s,actual:evaluate(id,d,s.inputs)}));
   const correct=rows.filter(r=>r.actual===r.expected).length,patternOK=d.pattern===t.output;
@@ -89,9 +103,26 @@ const InventionLab=(function inventionFactory(){
   const rows=patterns[pattern].rows.join("").split("");
   return `<div class="iv-device" role="img" aria-label="${on?esc(patterns[pattern].name+"を表示中"):"LED消灯"}"><span class="iv-device-label">VIRTUAL micro:bit</span><div class="iv-led-grid">${rows.map(v=>`<span class="iv-led ${on&&v==="#"?"lit":""}"></span>`).join("")}</div><strong>${on?esc(patterns[pattern].name)+" 表示中":"消灯"}</strong></div>`;
  }
+ const symbols={lt:"<",lte:"≤",gt:">",gte:"≥",eq:"="};
+ const sampleValues={light:[0,50,80,100,150,200,255],temp:[0,15,20,25,30,40,50],sound:[0,50,100,150,200,220,255],button:[0,1]};
+ const sceneSamples={light:[0,80,81,255],temp:[15,29,30,40],sound:[0,149,150,220],button:[0,1]};
+ const sensorIcons={light:"☀",temp:"℃",sound:"♪",button:"A"};
+ function valueLabel(sid,value){return sid==="button"?(value?"押している":"はなしている"):String(value)+(sid==="temp"?"℃":"")}
+ function valueChoices(action,sid,values,current){return `<div class="iv-value-choices" role="group" aria-label="${esc(sensors[sid].name)}の値">${values.map(v=>`<button type="button" data-action="${action}" data-target="${sid}:${v}" aria-pressed="${v===current}">${esc(valueLabel(sid,v))}</button>`).join("")}</div>`}
+ function patternChoices(d){
+  return `<div class="iv-pattern-choices" role="group" aria-label="LEDの模様">${Object.entries(patterns).map(([id,p])=>`<button type="button" data-action="invent-pattern" data-target="${id}" aria-pressed="${d.pattern===id}"><span class="iv-pattern-grid" aria-hidden="true">${p.rows.join("").split("").map(v=>`<i class="${v==="#"?"lit":""}"></i>`).join("")}</span><strong>${esc(p.name)}</strong></button>`).join("")}</div>`;
+ }
+ function traceHTML(trace){
+  return `<div class="iv-trace" data-trace-on="${trace.on}"><h3>入力 → 条件 → LED</h3><div class="iv-trace-rules">${trace.checks.map(c=>`<div class="iv-trace-rule" data-rule-sensor="${c.sid}" data-rule-ok="${c.ok}"><span class="iv-trace-sensor"><b aria-hidden="true">${sensorIcons[c.sid]}</b> ${esc(sensors[c.sid].name)}</span><strong>${c.sid==="button"?esc(valueLabel(c.sid,c.input))+" ＝ "+esc(valueLabel(c.sid,c.value)):esc(valueLabel(c.sid,c.input))+" "+esc(symbols[c.op])+" "+esc(valueLabel(c.sid,c.value))}</strong><span class="iv-rule-result">${c.ok?"✓ 条件に合う":"× 条件に合わない"}</span></div>`).join("")}</div>${trace.checks.length===2?`<div class="iv-trace-join">${trace.join==="and"?"AND（両方）":"OR（どちらか）"}</div>`:""}<div class="iv-trace-output">${trace.on?"✓ LEDを表示する":"○ LEDを消す"}</div></div>`;
+ }
  function preview(state){
-  const t=get(state.id),s=t.tests[state.caseIndex]||t.tests[0],on=evaluate(t.id,state.design,s.inputs);
-  return `<div class="iv-preview-inner">${display(state.design.pattern,on)}<div><h3>${esc(s.name)}</h3><p>${esc(inputText(t,s.inputs))}</p><p>目標：${s.expected?"点灯・表示":"消灯"}</p><p><strong>${on===s.expected?"✓ 目標と一致":"△ 目標と異なる"}</strong></p><p class="tiny">これは選んだ1場面の確認。すべての場面でも確かめよう。</p></div></div>`;
+  const t=get(state.id),s=t.tests[state.caseIndex]||t.tests[0],trial=state.trial,inputs=trial||s.inputs,trace=conditionTrace(t.id,state.design,inputs),on=trace.on;
+  return `<div class="iv-preview-inner">${display(state.design.pattern,on)}<div class="iv-preview-copy"><h3>${trial?"自由にためす":esc(s.name)}</h3><p>${esc(inputText(t,inputs))}</p>${trial?'<p class="tiny">自由入力の結果。全場面テストとは別だよ。</p>':`<p>目標：${s.expected?"点灯・表示":"消灯"}</p><p><strong>${on===s.expected?"✓ 目標と一致":"△ 目標と異なる"}</strong></p>`}</div></div>${traceHTML(trace)}`;
+ }
+ function trialControls(state){
+  if(!state.trial)return "";
+  const t=get(state.id);
+  return `<div class="iv-trial-controls"><p class="tiny">好きな入力に変えて動作を観察しよう。</p>${t.sensorIds.map(sid=>{const s=sensors[sid],v=state.trial[sid];return `<div class="iv-trial-input"><label for="iv-trial-${sid}">${esc(s.name)} <output id="iv-trial-value-${sid}">${esc(valueLabel(sid,v))}</output></label>${valueChoices("invent-trial-value",sid,sceneSamples[sid],v)}${sid==="button"?"":`<input id="iv-trial-${sid}" data-iv-trial-range="${sid}" class="iv-slider" type="range" min="${s.min}" max="${s.max}" step="1" value="${v}">`}</div>`}).join("")}</div>`;
  }
  function renderReport(state){
   if(!state.tested)return '<p>設計を変更したら、もう一度すべての場面でテストしよう。</p>';
@@ -100,10 +131,10 @@ const InventionLab=(function inventionFactory(){
  }
  function render(state,saved=false){
   const t=get(state.id),d=state.design;
-  const choice=(action,target,label,active)=>`<button data-action="${action}" data-target="${esc(target)}" aria-pressed="${active}">${esc(label)}</button>`;
-  const rules=t.sensorIds.map(sid=>{const s=sensors[sid],r=d.rules[sid];return `<fieldset class="iv-rule"><legend>${esc(s.name)}の条件</legend>${sid==="button"?`<p>もしボタンAが…</p><div class="iv-options">${choice("invent-value",sid+":0","はなしている",r.value===0)}${choice("invent-value",sid+":1","押している",r.value===1)}</div>`:`<label for="iv-threshold-${sid}">基準の値 <output id="iv-value-${sid}">${r.value}${esc(s.unit)}</output></label><input class="iv-slider" id="iv-threshold-${sid}" data-invent-range="${sid}" type="range" min="${s.min}" max="${s.max}" step="1" value="${r.value}"><div class="iv-options">${operators(sid).map(op=>choice("invent-op",sid+":"+op,ops[op],r.op===op)).join("")}</div>`}</fieldset>`}).join("");
-  return `<article class="iv-shell"><header class="lesson-head"><p class="eyebrow">発明工房 / DESIGN CHALLENGE</p><h1>${esc(t.name)}</h1><p>${esc(t.description)}</p></header><section class="iv-panel iv-goal"><h2>1. 解決したいこと</h2><p><strong>${esc(t.goal)}</strong></p><p>目標の表示：${esc(patterns[t.output].name)}</p><label for="iv-prediction">どんな条件なら動きそう？（予想・任意）</label><textarea id="iv-prediction" maxlength="500" rows="2">${esc(d.prediction)}</textarea><p id="iv-print-prediction" class="iv-print-text">${esc(d.prediction)}</p></section><section class="iv-panel"><h2>2. 装置を設計する</h2><p>もし（入力の条件）→ LEDを表示する。それ以外 → 消灯する。</p>${rules}${t.sensorIds.length===2?`<h3>二つの条件をつなぐ</h3><div class="iv-options">${choice("invent-join","and","AND：両方",d.join==="and")}${choice("invent-join","or","OR：どちらか",d.join==="or")}</div>`:""}<h3>表示の種類</h3><div class="iv-options">${Object.entries(patterns).map(([id,p])=>choice("invent-pattern",id,p.name,d.pattern===id)).join("")}</div></section><section class="iv-panel"><h2>3. 動作をためす</h2><div class="iv-options iv-cases">${t.tests.map((s,i)=>choice("invent-case",String(i),s.name,state.caseIndex===i)).join("")}</div><div id="iv-preview">${preview(state)}</div><button class="primary iv-run" data-action="invent-test">すべての場面でテストする →</button><div id="iv-report">${renderReport(state)}</div></section><section class="iv-panel"><h2>4. 振り返りと設計の保存</h2><label for="iv-note">わかったこと・改善したこと（任意）</label><textarea id="iv-note" maxlength="2000" rows="4">${esc(d.note)}</textarea><p id="iv-print-note" class="iv-print-text">${esc(d.note)}</p><div class="iv-save-state" id="iv-save-state" role="status">${esc(state.message||(state.dirty?"編集途中・未保存":saved?"この端末に保存済み":"まだ保存していません"))}</div><div class="iv-actions"><button class="primary" data-action="invent-save">${saved?"この課題の設計を上書き保存":"この課題の設計を保存"}</button><button class="secondary" data-action="print">印刷 / PDF</button></div><p class="tiny">課題ごとに1件の設計を端末内に保存するよ。未保存の設計はページの再読み込みで失われるよ。</p></section><section class="iv-panel"><h2>さらに学ぶ</h2><div class="iv-actions"><button class="secondary" data-action="book-topic" data-target="${t.book}">しくみ図鑑を見る →</button><button class="secondary" data-lesson="${t.lesson}">関連するプログラミング実験へ →</button><button class="secondary" data-action="free">自由回路実験へ →</button></div><details><summary>MakeCode向けJavaScript（試作コード）</summary><p>画面内の条件と同じ処理を行うコード。実機の動作・転送は未検証。音の実験はmicro:bit V2。ボタンAは利用中の合図として扱い、人の存在を測るセンサーではないよ。</p><pre>${esc(code(t.id,d))}</pre><a href="https://makecode.microbit.org/" target="_blank" rel="noopener noreferrer">MakeCodeを開く ↗</a></details></section><p class="notice">仮想入力は実際の計測値ではありません。家庭用電源や危険な配線を実物で試さないこと。温度・音の装置は安全や健康を守る警報器ではありません。</p></article>`;
+  const choice=(action,target,label,active)=>`<button type="button" data-action="${action}" data-target="${esc(target)}" aria-pressed="${active}">${esc(label)}</button>`;
+  const rules=t.sensorIds.map(sid=>{const s=sensors[sid],r=d.rules[sid];return `<fieldset class="iv-rule"><legend><span aria-hidden="true">${sensorIcons[sid]}</span> ${esc(s.name)}の条件</legend>${sid==="button"?`<div class="iv-options">${choice("invent-value",sid+":0","はなしている",r.value===0)}${choice("invent-value",sid+":1","押している",r.value===1)}</div>`:`<div class="iv-options iv-op-options">${operators(sid).map(op=>choice("invent-op",sid+":"+op,ops[op],r.op===op)).join("")}</div><label for="iv-threshold-${sid}">基準の値 <output id="iv-value-${sid}">${r.value}${esc(s.unit)}</output></label>${valueChoices("invent-value",sid,sampleValues[sid],r.value)}<input class="iv-slider" id="iv-threshold-${sid}" data-invent-range="${sid}" type="range" min="${s.min}" max="${s.max}" step="1" value="${r.value}">`}</fieldset>`}).join("");
+  return `<article class="iv-shell"><header class="lesson-head"><p class="eyebrow">発明工房 / DESIGN CHALLENGE</p><h1>${esc(t.name)}</h1><p>${esc(t.description)}</p></header><section class="iv-panel iv-goal"><h2>1. 解決したいこと</h2><p><strong>${esc(t.goal)}</strong></p><p>目標の表示：${esc(patterns[t.output].name)}</p></section><div class="iv-workbench"><section class="iv-panel iv-design"><h2>2. 条件を組み合わせる</h2><div class="iv-flow-label"><span>入力</span><span>→</span><span>条件</span><span>→</span><span>LED</span></div>${rules}${t.sensorIds.length===2?`<h3>二つの条件をつなぐ</h3><div class="iv-options iv-join">${choice("invent-join","and","AND：両方",d.join==="and")}${choice("invent-join","or","OR：どちらか",d.join==="or")}</div>`:""}<h3>LEDの模様をえらぶ</h3>${patternChoices(d)}</section><section class="iv-panel iv-observe"><h2>3. 動作をためす</h2><div class="iv-options iv-cases">${t.tests.map((s,i)=>choice("invent-case",String(i),s.name,!state.trial&&state.caseIndex===i)).join("")}${choice("invent-trial","free","自由にためす",!!state.trial)}</div>${trialControls(state)}<div id="iv-preview">${preview(state)}</div><button class="primary iv-run" data-action="invent-test">すべての場面でテストする →</button><div id="iv-report">${renderReport(state)}</div></section></div><section class="iv-panel"><h2>4. 振り返りと設計の保存</h2><label for="iv-prediction">どんな条件なら動きそう？（予想・任意）</label><textarea id="iv-prediction" maxlength="500" rows="2">${esc(d.prediction)}</textarea><p id="iv-print-prediction" class="iv-print-text">${esc(d.prediction)}</p><label for="iv-note">わかったこと・改善したこと（任意）</label><textarea id="iv-note" maxlength="2000" rows="4">${esc(d.note)}</textarea><p id="iv-print-note" class="iv-print-text">${esc(d.note)}</p><div class="iv-save-state" id="iv-save-state" role="status">${esc(state.message||(state.dirty?"編集途中・未保存":saved?"この端末に保存済み":"まだ保存していません"))}</div><div class="iv-actions"><button class="primary" data-action="invent-save">${saved?"この課題の設計を上書き保存":"この課題の設計を保存"}</button><button class="secondary" data-action="print">印刷 / PDF</button></div><p class="tiny">課題ごとに1件の設計を端末内に保存するよ。未保存の設計はページの再読み込みで失われるよ。</p></section><section class="iv-panel"><h2>さらに学ぶ</h2><div class="iv-actions"><button class="secondary" data-action="book-topic" data-target="${t.book}">しくみ図鑑を見る →</button><button class="secondary" data-lesson="${t.lesson}">関連するプログラミング実験へ →</button><button class="secondary" data-action="free">自由回路実験へ →</button></div><details><summary>MakeCode向けJavaScript（試作コード）</summary><p>画面内の条件と同じ処理を行うコード。実機の動作・転送は未検証。音の実験はmicro:bit V2。ボタンAは利用中の合図として扱い、人の存在を測るセンサーではないよ。</p><pre>${esc(code(t.id,d))}</pre><a href="https://makecode.microbit.org/" target="_blank" rel="noopener noreferrer">MakeCodeを開く ↗</a></details></section><p class="notice">仮想入力は実際の計測値ではありません。家庭用電源や危険な配線を実物で試さないこと。温度・音の装置は安全や健康を守る警報器ではありません。</p></article>`;
  }
- return {sensors,patterns,tasks,get,normalizeDesign,normalizeStore,saveRecord,start,change,selectCase,evaluate,report,code,entry,list,render,preview,renderReport};
+ return {sensors,patterns,tasks,get,normalizeDesign,normalizeStore,saveRecord,start,change,selectCase,selectTrial,changeTrial,conditionTrace,valueLabel,evaluate,report,code,entry,list,render,preview,renderReport};
 })();
 if(typeof module!=="undefined")module.exports=InventionLab;

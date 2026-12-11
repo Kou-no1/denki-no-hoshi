@@ -1609,3 +1609,22 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  A.begin(D.lessons.find(l=>l.id==="p-1"));assert(A.setProgramValue("sensor",300));assert.equal(A.getProg().sensor,255);assert(A.setProgramValue("threshold",50));assert.equal(A.getProg().threshold,50);assert(!A.setProgramValue("delay",500));
  A.begin(D.lessons.find(l=>l.id==="p-5"));assert(A.setProgramValue("delay",555));assert.equal(A.getProg().delay,600);assert(!A.setProgramValue("sensor",1));
  console.log("OK: five program controls, strict boundary trace, delay phases and code model");
+
+ // Invention workbench: independent trial state and per-rule trace use the existing condition model.
+ for(const t of IL.tasks){
+  let state=IL.start(t.id);state={...state,design:IL.normalizeDesign(t.id,expectedDesigns[t.id]),tested:true};
+  const savedDesign=JSON.stringify(state.design),fixed=JSON.stringify(IL.report(t.id,state.design));
+  for(const s of t.tests){const trace=IL.conditionTrace(t.id,state.design,s.inputs);assert.equal(trace.on,s.expected,t.id+" trace");assert.equal(trace.checks.length,t.sensorIds.length);}
+  state=IL.selectTrial(state);assert(state.trial);assert.equal(state.dirty,false);
+  const sid=t.sensorIds[0],sensor=IL.sensors[sid];state=IL.changeTrial(state,sid,sensor.max+100);assert.equal(state.trial[sid],sensor.max);assert.equal(state.tested,true);
+  assert.equal(JSON.stringify(state.design),savedDesign);assert.equal(JSON.stringify(IL.report(t.id,state.design)),fixed);
+  assert(IL.preview(state).includes("全場面テストとは別"));assert(IL.render(state).includes('data-action="invent-trial-value"'));
+  assert.equal(IL.selectCase(state,0).trial,null);
+  const saved=IL.saveRecord(null,t.id,state.design,"2026-12-12T00:00:00.000Z");assert.equal(Object.hasOwn(saved.designs[t.id],"trial"),false);
+ }
+ const traceEco=IL.conditionTrace("eco-light",expectedDesigns["eco-light"],{light:10,button:0});
+ assert.equal(traceEco.on,false);assert.deepEqual(Array.from(traceEco.checks,c=>c.ok),[true,false]);
+ assert.equal(IL.conditionTrace("eco-light",{...expectedDesigns["eco-light"],join:"or"},{light:10,button:0}).on,true);
+ assert.equal(IL.conditionTrace("eco-light",expectedDesigns["eco-light"],{light:10}).on,false);
+ A.inventOpen("eco-light");const invBefore=stored.get("denki-v1:inventions");A.action("invent-trial","free");A.action("invent-trial-value","light:81");assert.equal(A.getInvent().inventState.trial.light,81);assert.equal(stored.get("denki-v1:inventions"),invBefore);A.action("invent-case","0");assert.equal(A.getInvent().inventState.trial,null);
+ console.log("OK: five invention workbenches, condition trace, free inputs, fixed test isolation and storage safety");
