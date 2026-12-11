@@ -1209,3 +1209,36 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(JSON.stringify([...stored.entries()]),ampBefore);
  A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電流計のしくみと目盛り"'));
  console.log("OK: ammeter draft, precise scale across eleven values, answers, safety, links and storage isolation");
+
+ // Voltmeter: exact-image review, 16 ticks on a 15-division scale and reciprocal meter models.
+ const voltmeterDraft={...draftEntry,id:"voltmeter",kind:"exterior",revision:1,sha256:"c3697f4a28b5a2e88fde6f24197d92eb40a8fb2117f55c451672edb30df948b5",regions:[{part:0,x:.55,y:.71,zoom:2},{part:2,x:.48,y:.34,zoom:2}]};
+ const voltmeterReview=DV.draftReviewNote(voltmeterDraft);
+ assert(voltmeterReview&&voltmeterReview.kind==="exterior");assert.equal(Object.keys(voltmeterReview.labels).length,2);
+ assert(!Object.prototype.hasOwnProperty.call(voltmeterReview.labels,"1"));
+ assert(voltmeterReview.note.includes("外観だけでは電流計と区別できず"));
+ assert.equal(DV.draftRegionExport(voltmeterDraft,EB.get("voltmeter"),voltmeterDraft.regions).entry.regions.length,2);
+ for(const patch of [{sha256:"0".repeat(64)},{revision:2},{review:"approved"},{kind:"detail"},{kind:"cutaway"}])assert.equal(DV.draftReviewNote({...voltmeterDraft,...patch}),null);
+ assert(!DV.validBookAsset(voltmeterDraft));
+ for(let i=0;i<=15;i++){
+  assert.equal(EB.voltmeterReading(i),i/5);
+  const svg=EB.voltmeterScale(i);assert.equal((svg.match(/data-meter-division=/g)||[]).length,16);assert.equal((svg.match(/data-meter-needle=/g)||[]).length,1);
+  assert(svg.includes('data-meter-index="'+i+'"'));
+ }
+ for(const n of [-1,16,.5,NaN,Infinity,"6",null]){assert.equal(EB.voltmeterReading(n),null);assert.equal(EB.voltmeterScale(n),"");}
+ const metA=EB.meterComparisonModel("ammeter"),metV=EB.meterComparisonModel("voltmeter");
+ assert.equal(EB.meterComparisonModel("invalid"),null);
+ assert(!metA.warning&&!metV.warning);
+ assert(near(metA.reading,metA.loadCurrent));assert(near(metV.reading,metV.loadVoltage));assert(metV.meterCurrent<1e-6);
+ assert(Math.abs(metA.reading-3/(20+.15+.01))<1e-6);
+ assert(Math.abs(metV.reading-3*20/(20+.15))<1e-5);
+ const metBefore=JSON.stringify([...stored.entries()]);
+ A.action("book-topic","voltmeter");
+ assert(fake.innerHTML.includes('aria-label="電圧計のしくみと目盛り"'));
+ const voltPlain=fake.innerHTML.replace(/<rt>[\s\S]*?<\/rt>|<rp>[\s\S]*?<\/rp>/g,"").replace(/<[^>]*>/g,"");
+ assert(voltPlain.includes("1.2 V")&&voltPlain.includes("2.4 V"));
+ assert(voltPlain.includes("内部抵抗は大きく")&&voltPlain.includes("家庭用電源は測定しない"));
+ assert(fake.innerHTML.includes('data-target="ammeter"')&&fake.innerHTML.includes("https://r7-kagaku.gakuto-plus.jp/2-3/1-1/2p249/"));
+ for(const id of ["ammeter","voltmeter"]){A.action("book-topic",id);assert.equal((fake.innerHTML.match(/data-meter-comparison=/g)||[]).length,2);}
+ assert.equal(JSON.stringify([...stored.entries()]),metBefore);
+ A.action("book-topic","battery");assert(!fake.innerHTML.includes('aria-label="電流計と電圧計の比較"'));
+ console.log("OK: voltmeter draft, 16 ticks, exact model comparison, reciprocal links and storage isolation");

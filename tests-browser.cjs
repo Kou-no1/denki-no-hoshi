@@ -663,6 +663,26 @@ async function main(){
    assert.equal(await meter.count(),0);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: responsive meter reading, answer toggles, related topic and storage isolation");
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await click(page,"book-topic","voltmeter");await waitVisible(page,"#book-quiz");
+   const meter=page.locator('[aria-label="電圧計のしくみと目盛り"]'),before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   assert.equal(await meter.locator(".ea-meter-scale").count(),2);
+   for(const [i,index,answer] of [[0,6,"1.2 V"],[1,12,"2.4 V"]]){
+    const item=meter.locator('[data-meter-example="'+i+'"]');assert.equal(await item.locator("svg").getAttribute("data-meter-index"),String(index));
+    assert.equal(await item.locator("[data-meter-division]").count(),16);assert.equal(await item.locator("details").getAttribute("open"),null);
+    await item.locator("summary").click();assert((await item.locator("details").innerText()).includes(answer));
+    await item.locator("summary").click();assert.equal(await item.locator("details").getAttribute("open"),null);
+   }
+   const comparison=page.locator('[aria-label="電流計と電圧計の比較"]');
+   assert.equal(await comparison.locator(".dv-meter-graph").count(),2);
+   assert.equal(await comparison.locator('[data-meter-comparison="ammeter"]').count(),1);
+   assert.equal(await comparison.locator('[data-meter-comparison="voltmeter"]').count(),1);
+   await noOverflow(page,"voltmeter reading and comparison "+width);
+   await meter.locator('[data-action="book-topic"][data-target="ammeter"]').click();await waitVisible(page,"#book-quiz");
+   assert.equal(await meter.count(),0);assert.equal(await comparison.locator(".dv-meter-graph").count(),2);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: responsive voltmeter reading and reciprocal meter comparison");
 
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
