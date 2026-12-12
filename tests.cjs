@@ -1665,3 +1665,31 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(BK.parse(JSON.stringify(extraBackup)).records.inventions.designs["study-light"].design.rules.sound.value,70);
  assert(IL.list(legacyInventionStore).includes('data-iv-level="3"'));
  console.log("OK: five new inventions, complete discrete input domains, three-rule AND/OR, legacyInventionStore records and backup");
+
+ // Free invention remains separate from the ten fixed challenges; all inputs and pixels are validated.
+ {
+ const id=IL.freeId;let state=IL.start(id);assert.equal(id,"free-invention");assert.deepEqual(Array.from(IL.activeSensors(id,state.design)),["light"]);
+ assert.equal(IL.toggleFreeSensor(state,"light"),state);
+ for(const sid of ["temp","sound","button"])state=IL.toggleFreeSensor(state,sid);
+ assert.equal(Object.keys(state.design.rules).length,4);assert.equal(Object.keys(state.trial).length,4);
+ state=IL.change(state,"light:op","lte");state=IL.change(state,"light:value",80);state=IL.change(state,"temp:op","gte");state=IL.change(state,"temp:value",30);state=IL.change(state,"sound:op","lte");state=IL.change(state,"sound:value",70);state=IL.change(state,"button:value",1);
+ state=IL.change(state,"name","<my invention>");state=IL.editFreePixel(state,0);state=IL.editFreePixel(state,12);state=IL.editFreePixel(state,24);
+ assert.equal(state.design.pixels.split("#").length-1,3);assert.equal(state.design.pattern,"custom");assert.equal(IL.patternRows(state.design).join(""),state.design.pixels);
+ assert.equal(IL.editFreePixel(state,25),state);assert.equal(IL.editFreePixel(state,-1),state);
+ for(const l of [80,81])for(const t of [29,30])for(const s of [70,71])for(const b of [0,1]){
+ const values={light:l,temp:t,sound:s,button:b};
+ for(const join of ["and","or"]){const design={...state.design,join};const expected=join==="and"?l<=80&&t>=30&&s<=70&&b===1:l<=80||t>=30||s<=70||b===1;
+ assert.equal(IL.evaluate(id,design,values),expected);
+ let output="";new Function("input","basic","Button",IL.code(id,design))({lightLevel:()=>l,temperature:()=>t,soundLevel:()=>s,buttonIsPressed:()=>!!b},{forever:fn=>fn(),showLeds:x=>output=x.trim().split(/\s+/).join(""),clearScreen:()=>output="",pause(){}},{A:0});
+ assert.equal(output,expected?state.design.pixels:"");
+ }}
+ assert.equal(IL.report(id,state.design),null);assert(IL.render(state).includes("&lt;my invention&gt;"));assert.equal((IL.render(state).match(/data-action="invent-free-pixel"/g)||[]).length,25);assert(!IL.render(state).includes('data-action="invent-test"'));
+ const old=IL.normalizeStore(JSON.parse(stored.get("denki-v1:inventions"))),newStore=IL.saveRecord(old,id,state.design,"2026-12-12T00:00:00.000Z");
+ assert.equal(Object.keys(newStore.designs).length,11);for(const t of IL.tasks)assert.equal(JSON.stringify(newStore.designs[t.id]),JSON.stringify(old.designs[t.id]));
+ const packet={appId:"denki-no-hoshi",schemaVersion:1,createdAt:"2026-12-12",records:{inventions:newStore}};
+ assert.equal(BK.parse(JSON.stringify(packet)).records.inventions.designs[id].design.pixels,state.design.pixels);
+ const restored=IL.start(id,newStore.designs[id]);assert.equal(restored.design.name,"<my invention>");assert.equal(restored.design.pixels,state.design.pixels);
+ const malformed=JSON.parse(JSON.stringify(packet));malformed.records.inventions.designs[id].design.pixels="bad";assert.throws(()=>BK.parse(JSON.stringify(malformed)));
+ assert.equal(IL.clearFreePixels(state).design.pixels,".".repeat(25));const removed=IL.toggleFreeSensor(state,"temp");assert(!Object.hasOwn(removed.design.rules,"temp"));assert(!Object.hasOwn(removed.trial,"temp"));
+ }
+ console.log("OK: free invention sensor selection, custom LED pattern, mocked code, strict backup and unchanged legacy records");

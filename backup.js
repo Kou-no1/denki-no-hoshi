@@ -7,7 +7,7 @@ const DenkiBackup=(function backupFactory(){
  const canonical=x=>x===null||typeof x!=="object"?JSON.stringify(x):Array.isArray(x)?"["+x.map(canonical).join(",")+"]":"{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+canonical(x[k])).join(",")+"}";
  const equal=(a,b)=>canonical(a)===canonical(b);
  const defaults=()=>({completed:{},albums:[],encyclopedia:{schemaVersion:1,mastered:{}},inventions:{schemaVersion:1,designs:{}},"learning-nav":{schemaVersion:1,course:null,last:null},"course-motion":true});
- const lessonIds=new Set(Curriculum.lessons.map(l=>l.id)),partTypes=new Set(Object.keys(Circuit.specs)),bookIds=new Set(ElectricityBook.items.map(x=>x.id)),taskIds=new Set(InventionLab.tasks.map(t=>t.id));
+ const lessonIds=new Set(Curriculum.lessons.map(l=>l.id)),partTypes=new Set(Object.keys(Circuit.specs)),bookIds=new Set(ElectricityBook.items.map(x=>x.id)),taskIds=new Set([...InventionLab.tasks.map(t=>t.id),InventionLab.freeId]);
  const materials=["aluminum","iron","copper","wood","plastic","paper","glass","rubber"];
  function validPart(p){
   return fields(p,["id","type","x","y","value","closed","flipped","material","turns","core","magneticObject"])&&typeof p.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(p.id)&&!["__proto__","constructor","prototype"].includes(p.id)&&partTypes.has(p.type)&&finite(p.x,0,480)&&finite(p.y,0,310)&&finite(p.value,0,1000)&&(!own(p,"closed")||typeof p.closed==="boolean")&&(!own(p,"flipped")||typeof p.flipped==="boolean")&&(!own(p,"material")||materials.includes(p.material))&&(!own(p,"turns")||finite(p.turns,0,1000))&&(!own(p,"core")||typeof p.core==="boolean")&&(!own(p,"magneticObject")||["nail","clip","none"].includes(p.magneticObject));

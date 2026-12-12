@@ -1362,3 +1362,27 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .iv-workbench .iv-join button{min-height:48px}
 @media(max-width:375px){.iv-level{padding:7px}.iv-level .iv-task-grid{grid-template-columns:minmax(0,1fr)}}
 @media print{.iv-level{display:none!important}}
+
+/* Free invention: one saved slot, accessible input choices and custom LED canvas. */
+.iv-free-entry{margin:10px 0 16px}
+.iv-free-open{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#e6f1ef;border:2px solid #528b8c;border-radius:12px;padding:12px;color:#27566a;min-height:72px}
+.iv-free-open>span:last-child{display:grid;gap:4px;min-width:0}
+.iv-free-open strong{font-size:clamp(17px,3vw,22px)}
+.iv-free-open small{font-size:13px}
+.iv-free-symbol{flex:none;font-size:19px;font-weight:800;padding:9px;background:#fff;border-radius:8px}
+.iv-free-sensors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.iv-free-sensors button{min-height:68px;display:grid;justify-items:center;align-content:center;gap:4px;background:#fff;color:#28566a;border:2px solid #aac0c5;border-radius:9px;padding:5px;overflow-wrap:anywhere}
+.iv-free-sensors button span{font-size:23px}
+.iv-free-sensors button strong{font-size:13px}
+.iv-free-sensors button[aria-pressed=true]{background:#e3f0ed;border-color:#377b85}
+.iv-free-sensors button[aria-pressed=true] strong::before{content:"✓ "}
+.iv-free-sensors button[disabled]{opacity:1}
+.iv-free-name{width:100%;max-width:460px;min-height:44px;border:1px solid #90aeb7;border-radius:8px;padding:8px;font:inherit}
+.iv-free-pixels{margin:7px 0;padding:8px;background:#edf3f2;border-radius:9px}
+.iv-free-pixels .tiny{margin:5px 0}
+.iv-pixel-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;max-width:260px;background:#263d48;padding:7px;border-radius:9px;margin:6px auto}
+.iv-pixel-grid button{aspect-ratio:1;min-width:0;border:1px solid #80939c;border-radius:4px;background:#566871;color:white;padding:0}
+.iv-pixel-grid button.lit{background:#f7d46e;border-color:#fff0a0}
+.iv-free-pixels>button{width:100%;min-height:44px}
+@media(max-width:500px){.iv-free-sensors{grid-template-columns:repeat(2,minmax(0,1fr))}.iv-free-symbol{font-size:15px}}
+@media print{.iv-free-entry,.iv-free-name,.iv-free-pixels>button{display:none!important}.iv-pixel-grid button{display:block!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}}

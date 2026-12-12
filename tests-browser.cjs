@@ -1073,6 +1073,19 @@ async function main(){
    await click(page,"invent-trial-value","sound:71");assert.equal(await trace.getAttribute("data-trace-on"),"false");assert.equal(await trace.locator('[data-rule-ok="true"]').count(),2);await noOverflow(page,"three-rule invention "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
   console.log("OK: progressive invention groups, inclusive OR, three-input AND, boundaries and storage");
+  // Free creation: choose inputs, draw the LED pattern, try both outcomes, save only when requested.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"invent-list");await click(page,"invent-open","free-invention");await waitVisible(page,".iv-free-sensors");
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await page.locator("#iv-name").fill("QA free invention");await click(page,"invent-free-sensor","button");await click(page,"invent-op","light:lte");await click(page,"invent-value","light:80");await click(page,"invent-value","button:1");await click(page,"invent-join","and");
+   for(const pixel of ["0","12","24"])await click(page,"invent-free-pixel",pixel);
+   assert.equal(await page.locator(".iv-pixel-grid button[aria-pressed=true]").count(),3);assert.equal(await page.locator("#iv-name").inputValue(),"QA free invention");
+   await click(page,"invent-trial-value","light:80");await click(page,"invent-trial-value","button:0");assert.equal(await page.locator("#iv-preview .iv-led.lit").count(),0);await click(page,"invent-trial-value","button:1");assert.equal(await page.locator("#iv-preview .iv-led.lit").count(),3);
+   assert.equal(await page.locator('[data-action="invent-test"]').count(),0);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   await click(page,"invent-list");await click(page,"invent-open","free-invention");assert.equal(await page.locator(".iv-pixel-grid button[aria-pressed=true]").count(),3);
+   await noOverflow(page,"free invention "+width);
+  }
+  console.log("OK: free creation, custom LED editing, live output, no implicit save and session retention");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

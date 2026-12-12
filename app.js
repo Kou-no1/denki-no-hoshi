@@ -1735,11 +1735,14 @@ function backupCancel(){
     case "invent-op":{const [sid,op]=String(target).split(":");inventChange(sid+":op",op,name,target);break}
     case "invent-value":{const [sid,v]=String(target).split(":");inventChange(sid+":value",Number(v),name,target);break}
     case "invent-pattern":inventChange("pattern",target,name,target);break;
+    case "invent-free-sensor":if(inventState)inventUpdate(InventionLab.toggleFreeSensor(inventState,target),name,target);break;
+    case "invent-free-pixel":if(inventState&&/^([0-9]|1[0-9]|2[0-4])$/.test(String(target)))inventUpdate(InventionLab.editFreePixel(inventState,Number(target)),name,target);break;
+    case "invent-free-clear":if(inventState)inventUpdate(InventionLab.clearFreePixels(inventState),name,target);break;
     case "invent-join":inventChange("join",target,name,target);break;
     case "invent-case":if(inventState)inventUpdate(InventionLab.selectCase(inventState,Number(target)),name,target);break;
     case "invent-trial":if(inventState)inventUpdate(InventionLab.selectTrial(inventState),name,target);break;
     case "invent-trial-value":if(inventState){const [sid,v,...rest]=String(target).split(":");if(!rest.length&&v!==undefined&&v.trim()!=="")inventUpdate(InventionLab.changeTrial(inventState,sid,Number(v)),name,target)}break;
-    case "invent-test":if(inventState)inventUpdate({...inventState,tested:true},name);break;
+    case "invent-test":if(inventState&&inventState.id!==InventionLab.freeId)inventUpdate({...inventState,tested:true},name);break;
     case "invent-save":inventSave();break;
     case "book-open":bookList(target,"all");break;
     case "book-grade":case "book-category":bookFilter(name,target);break;
@@ -1885,7 +1888,7 @@ function backupCancel(){
  app.addEventListener("cancel",e=>{if(e.target.id==="mission-preview-dialog"){e.preventDefault();closeMissionPreview()}else if(e.target.id==="wire-confirm-dialog"){e.preventDefault();closeWireConfirm()}},true);
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
-  const t=e.target;if(t.id==="iv-note"||t.id==="iv-prediction"){inventText(t.id==="iv-note"?"note":"prediction",t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.dataset.ivTrialRange){inventTrialRange(t.dataset.ivTrialRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
+  const t=e.target;if(t.id==="iv-note"||t.id==="iv-prediction"||t.id==="iv-name"){inventText(t.id.slice(3),t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.dataset.ivTrialRange){inventTrialRange(t.dataset.ivTrialRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
   if(t.dataset.lab){applyLabValue(t.dataset.lab,Number(t.value));return}
   if(["sensor","threshold","delay"].includes(t.id)){setProgramValue(t.id,+t.value);return}
   if(t.id==="coil-turns"){
