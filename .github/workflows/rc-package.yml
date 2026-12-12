@@ -1,0 +1,35 @@
+name: RC distribution package (no deploy)
+on:
+  push:
+    branches:
+      - 'release/v1.0.0-rc.4'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tools/test-release-package.py
+      - run: python3 tools/build-release-package.py build --out release-candidate
+      - run: python3 tools/build-release-package.py verify --out release-candidate --extract .qa-package-site
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests-release-package.cjs .qa-package-site release-candidate/release-manifest.json
+      - name: Upload only verified RC distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: denki-no-hoshi-1.0.0-rc.4-web
+          path: |
+            release-candidate/*-web.zip
+            release-candidate/release-manifest.json
+            release-candidate/package-browser-qa.json
+          if-no-files-found: error
+          retention-days: 30

@@ -366,8 +366,8 @@ const manifest=JSON.parse(read("manifest.webmanifest"));
 assert.equal(manifest.start_url,"./");assert.equal(manifest.scope,"./");assert.equal(manifest.icons.length,2);
 const html=read("index.html"),sw=read("sw.js");
 for(const path of ["style.css","inquiry.css","inquiry-lab.js","inquiry-ui.js","research-lab.js","classroom-lab.js","release-ui.js","content-finder.js","circuit.js","lessons.js","experiments.js","learning-nav.js","visual-kit.js","comparison-lab.js","electricity-book.js","invention-lab.js","backup.js","app.js","pwa.js"]){
- assert(html.includes("./"+path+"?v=1.0.0-rc.3"),path+" version");
- assert(sw.includes('"./'+path+'?v=1.0.0-rc.3"'),path+" precache");
+ assert(html.includes("./"+path+"?v=1.0.0-rc.4"),path+" version");
+ assert(sw.includes('"./'+path+'?v=1.0.0-rc.4"'),path+" precache");
 }
 assert(!sw.includes("skipWaiting("));assert(sw.includes('url.origin!==scope.origin'));assert(sw.includes('key.startsWith(prefix)'));
 console.log("OK: backup validation, legacy and duplicate merge, conflicts, stale plans, rollback, capacity and precache manifest");
@@ -406,7 +406,7 @@ for(const [id,c] of Object.entries(DV.crops)){assert(c[0]>=0&&c[1]>=0&&c[2]>0&&c
 for(const id of DV.courseIds){const def=DV.demos[id];assert(def.choices.length>=2);for(let i=0;i<def.choices.length;i++){const m=DV.model(id,i);assert(m.art&&m.metrics&&m.observation,id);assert(DV.demo(id,i).includes('data-demo-id="'+id+'"'))}}
 for(const item of EB.items){const a=DV.bookArt(item);assert(a.includes('data-visual-id'));assert(a.includes('data-visual-kind'))}
 for(const t of IL.tasks)assert(DV.taskArt(t.id).includes('data-visual-id="'+t.id+'"'));
-assert(sw.includes('"./assets/course-illustrations.png?v=1.0.0-rc.3"'));
+assert(sw.includes('"./assets/course-illustrations.png?v=1.0.0-rc.4"'));
 console.log("OK: explicit image crops, all 8 interactive course demos, 27 topic visuals, ten invention concepts");
 
 for(const l of D.lessons.filter(l=>l.kind==="lab")){const ex=E[l.experiment],s=Object.fromEntries(ex.controls.map(c=>[c.key,c.start]));const h=DV.labVisual(l.experiment,s,ex.calc(s),"");assert(h.includes("dv-lab-"),l.id+" lab visual");A.begin(l);const direct=["generator","solar","induction","charge","coil","coilCurrent","energy"].includes(l.experiment);assert.equal(fake.innerHTML.includes('id="lab-support"'),direct);assert.equal(fake.innerHTML.includes("dv-lab-"),!direct);assert(fake.innerHTML.includes('id="lab-result"'));if(direct)assert(fake.innerHTML.includes('id="lab-support-content"></div>'))}

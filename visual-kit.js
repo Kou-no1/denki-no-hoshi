@@ -1,6 +1,6 @@
 /* Explicit raster illustrations; technical graphs are data-derived. */
 const DenkiVisual=(function visualFactory(){
- const source="./assets/course-illustrations.png?v=1.0.0-rc.3",W=1774,H=887;
+ const source="./assets/course-illustrations.png?v=1.0.0-rc.4",W=1774,H=887;
  const courseIds=["g3","g4","g5","g6","code","mid","high","free"],names=["豆電球と乾電池","乾電池とモーター","電磁石","発電・蓄電","micro:bit","電流・電圧の計器","交流・電磁気","回路の部品"],crops={},courseNames={};
  courseIds.forEach((id,i)=>{crops[id]=[i%4*443.5,Math.floor(i/4)*443.5,443.5,443.5];courseNames[id]=names[i]});
  Object.assign(crops,{battery:[48,270,359,129],bulb:[202,38,219,237],wire:[4,142,190,245],switch:[1455,651,207,172],motor:[627,50,252,339],coil:[906,108,403,154],generator:[1460,4,310,270],solar:[1332,202,216,201],capacitor:[1552,257,100,159],led:[1646,247,123,172],resistor:[532,708,311,147],microbit:[9,467,418,344]});
