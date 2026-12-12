@@ -390,7 +390,7 @@ function diagnosisHTML(result){
   inquiryState=inquirySessions[id]||InquiryLab.resume(inquiryStore,id)||InquiryLab.start(id);
   if(!inquirySessions[id]&&!inquiryStore.entries[id])inquiryDirty.add(id);
   inquirySessions[id]=inquiryState;inquiryHintOpen=false;inquiryMessage="";inquiryConfirm=null;
-  setPage(homeLink()+'<div id="inquiry-workspace">'+inquiryContent()+'</div>');
+  setPage(homeLink()+ReleaseUI.workBack()+'<div id="inquiry-workspace">'+inquiryContent()+'</div>');
   InquiryUI.hydrate($("#inquiry-workspace"),inquiryState);
  }
  function inquiryFocus(selector){
@@ -440,7 +440,7 @@ function diagnosisHTML(result){
  }
  function inquiryReturn(){
   if(!inquiryState)return;course=InquiryLab.scene(inquiryState.id).course;
-  setPage(homeLink()+'<div id="inquiry-workspace">'+inquiryContent()+'</div>');
+  setPage(homeLink()+ReleaseUI.workBack()+'<div id="inquiry-workspace">'+inquiryContent()+'</div>');
   InquiryUI.hydrate($("#inquiry-workspace"),inquiryState);
  }
  function inquiryDelete(){
@@ -461,7 +461,7 @@ function diagnosisHTML(result){
   researchState=researchSessions[id]||ResearchLab.resume(researchStore,id)||ResearchLab.start(id);
   if(!researchSessions[id]&&!researchStore.entries[id])researchDirty.add(id);
   researchSessions[id]=researchState;researchMessage="";researchConfirm=null;
-  setPage(homeLink()+'<div id="research-workspace">'+researchContent()+'</div>');
+  setPage(homeLink()+ReleaseUI.workBack()+'<div id="research-workspace">'+researchContent()+'</div>');
  }
  function researchUpdate(next,actionName,target,selector){
   if(!next)return;
@@ -497,7 +497,7 @@ function diagnosisHTML(result){
   researchUpdate(researchState,"research-export");
  }
  function researchPrint(){if(!researchState)return;researchConfirm=null;setPage(homeLink()+ResearchLab.printPreview(researchState),false)}
- function researchReturn(){if(!researchState)return;course=ResearchLab.topic(researchState.id).course;setPage(homeLink()+'<div id="research-workspace">'+researchContent()+'</div>')}
+ function researchReturn(){if(!researchState)return;course=ResearchLab.topic(researchState.id).course;setPage(homeLink()+ReleaseUI.workBack()+'<div id="research-workspace">'+researchContent()+'</div>')}
  function researchConfirmAction(){
   if(!researchState||!researchConfirm)return;
   if(researchConfirm==="restart"){researchConfirm=null;researchUpdate(ResearchLab.start(researchState.id));focusPageTitle();window.scrollTo(0,0);return}
@@ -717,7 +717,7 @@ function inventOpen(id){
  if(!InventionLab.get(id))return inventList();
  resetNav();course=null;
  inventState=inventSessions[id]||InventionLab.start(id,inventStore.designs[id]);inventSessions[id]=inventState;
- setPage('<button class="back" data-action="invent-list">← 発明工房にもどる</button><div id="invent-workspace">'+InventionLab.render(inventState,!!inventStore.designs[id])+'</div>');
+ setPage('<button class="back" data-action="invent-list">← 発明工房にもどる</button>'+ReleaseUI.workBack()+'<div id="invent-workspace">'+InventionLab.render(inventState,!!inventStore.designs[id])+'</div>');
 }
 function inventUpdate(next,actionName,target){
  if(!next)return;inventState=next;inventSessions[next.id]=next;
@@ -836,7 +836,56 @@ function backupCancel(){
   });
   return {inquiry,research,invention};
  }
- function workPage(){resetNav();course=null;setPage(homeLink()+storageWarning()+ReleaseUI.workPage(workData()),false)}
+
+ let draftTicket=0,draftImportBundle=null;
+ const draftBusy=()=>({inquiry:[...inquiryDirty],research:[...researchDirty],inventions:Object.keys(inventSessions).filter(id=>inventSessions[id]?.dirty)});
+ function draftStatus(message){const el=$("#rc-draft-status");if(el)el.textContent=message}
+ function draftRecords(at){
+  const busy=draftBusy(),records={};
+  if(busy.inquiry.length){let store=InquiryLab.emptyStore();for(const id of busy.inquiry)store=InquiryLab.save(store,inquirySessions[id],at);records.inquiry=store}
+  if(busy.research.length){let store=ResearchLab.emptyStore();for(const id of busy.research)store=ResearchLab.save(store,researchSessions[id],at);records.research=store}
+  if(busy.inventions.length){let store=InventionLab.normalizeStore(null);for(const id of busy.inventions)store=InventionLab.saveRecord(store,id,inventSessions[id].design,at);records.inventions=store}
+  return records;
+ }
+ function draftExport(){
+  if(!$("#rc-draft-status"))return;
+  try{
+   const at=new Date().toISOString(),bundle=DenkiBackup.makeDraftBundle(draftRecords(at),at),content=JSON.stringify(bundle,null,2);
+   DenkiBackup.parseDraftBundle(content);
+   const blob=new Blob([content],{type:"application/json"});if(blob.size>DenkiBackup.maxChars)throw Error("ファイルが5 MBを超えます。");
+   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="denki-session-drafts-"+at.slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   draftStatus("退避ファイルの保存操作を開始しました。ダウンロード先を確認してください。未保存の編集と保存済みの記録は変更していません。");
+  }catch(e){draftStatus("退避できませんでした。"+(e?.message||"ファイル保存の設定を確認してください。"))}
+ }
+ async function draftImport(file){
+  const ticket=++draftTicket,view=$("#rc-draft-plan");draftImportBundle=null;if(!view)return;view.innerHTML="";
+  if(!file){draftStatus("ファイルを選んでください。");return}
+  if(file.size>DenkiBackup.maxChars){draftStatus("5 MBを超えるファイルは読み込めません。");return}
+  try{
+   const source=await file.text();if(ticket!==draftTicket||view!==$("#rc-draft-plan"))return;
+   const bundle=DenkiBackup.parseDraftBundle(source),plan=DenkiBackup.planDraftBundle(bundle,draftBusy());
+   draftImportBundle=bundle;view.innerHTML=ReleaseUI.draftPreview(plan);draftStatus("ファイルを確認しました。件数を確認してから画面に戻してください。");$("#rc-draft-preview")?.focus({preventScroll:true});
+  }catch(e){if(ticket===draftTicket&&view===$("#rc-draft-plan"))draftStatus(e?.message||"退避ファイルを読み込めませんでした。")}
+ }
+ function draftCancel(){
+  draftTicket++;draftImportBundle=null;const view=$("#rc-draft-plan"),input=$("#rc-draft-file");if(view)view.innerHTML="";if(input)input.value="";draftStatus("読み込みを中止しました。記録は変更していません。");input?.focus();
+ }
+ function draftApply(){
+  if(!draftImportBundle||!$("#rc-draft-plan"))return;
+  try{
+   // Recheck conflicts immediately before applying; prepare all states before touching any session.
+   const p=DenkiBackup.planDraftBundle(draftImportBundle,draftBusy());
+   if(!p.added){draftStatus("画面に戻せる編集はありません。現在の編集を残します。");$("#rc-draft-plan").innerHTML=ReleaseUI.draftPreview(p);return}
+   const inventions=Object.fromEntries(Object.entries(p.incoming.inventions).map(([id,r])=>[id,{...InventionLab.start(id,r),dirty:true,message:"退避ファイルから戻した設計です。保存するまでは画面内だけにあります。"}]));
+   for(const [id,r] of Object.entries(p.incoming.inquiry)){inquirySessions[id]=r.state;inquiryDirty.add(id)}
+   for(const [id,r] of Object.entries(p.incoming.research)){researchSessions[id]=r.state;researchDirty.add(id)}
+   for(const [id,s] of Object.entries(inventions))inventSessions[id]=s;
+   workPage("編集 "+p.added+"件を画面に戻しました。現在の未保存編集 "+p.skipped+"件を優先して残しました。保存済みの記録は変更していません。");
+   const status=$("#rc-draft-status");status?.setAttribute("tabindex","-1");status?.focus({preventScroll:true});status?.scrollIntoView({block:"nearest"});
+  }catch(e){draftStatus("読み込みできませんでした。"+(e?.message||"ファイルを確認してください。"))}
+ }
+
+ function workPage(message=""){draftTicket++;draftImportBundle=null;resetNav();course=null;setPage(homeLink()+storageWarning()+ReleaseUI.workPage(workData()),false);if(message)draftStatus(message)}
 
  function supportPage(){resetNav();course=null;setPage(homeLink()+ReleaseUI.support(releaseHref()),false)}
  function assetReviewPage(scope){const html=ReleaseUI.assetReview(scope);if(!html)return;resetNav();course=null;setPage(homeLink()+html,false)}
@@ -1926,6 +1975,9 @@ function backupCancel(){
     case "mini-inquiry-reveal":miniInquiryAction("reveal",target);break;
     case "mini-inquiry-reset":miniInquiryAction("reset",target);break;
     case "work-page":workPage();break;
+    case "draft-export":draftExport();break;
+    case "draft-apply":draftApply();break;
+    case "draft-cancel":draftCancel();break;
     case "support-page":supportPage();break;
     case "asset-review":assetReviewPage(target);break;
     case "share-material":shareMaterial();break;
@@ -2153,7 +2205,7 @@ function backupCancel(){
   }
   if(t.id==="partvalue"){const p=parts.find(p=>p.id===selected);if(p){if(!t.dataset.started){checkpoint();t.dataset.started="1"}p.value=+t.value;const output=t.closest("label").querySelector("output");output.textContent=t.value+" "+specs[p.type].unit}}
  });
- app.addEventListener("change",e=>{const t=e.target;if(t.id==="backup-file"){backupImport(t.files?.[0]);return}if(t.id==="operator"){progState.op=t.value;updateProgram()}if(t.id==="partvalue"){updateWorkspace()}if(t.id==="coil-turns"){
+ app.addEventListener("change",e=>{const t=e.target;if(t.id==="rc-draft-file"){draftImport(t.files?.[0]);return}if(t.id==="backup-file"){backupImport(t.files?.[0]);return}if(t.id==="operator"){progState.op=t.value;updateProgram()}if(t.id==="partvalue"){updateWorkspace()}if(t.id==="coil-turns"){
   const p=parts.find(p=>p.id===selected&&p.type==="coil");
   if(p&&p.turns!==+t.value){checkpoint();p.turns=+t.value}
   delete t.dataset.started;

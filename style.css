@@ -1429,3 +1429,16 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .rc-work .rc-record-group>header p{font-size:14px;margin-top:4px}.rc-record-grid>button{min-width:0;min-height:52px}
 @media(max-width:600px){.rc-record-grid{grid-template-columns:1fr}.rc-record-entry{padding:11px;gap:10px}.rc-record-entry strong{font-size:17px}.rc-record-symbol{width:46px;height:46px;font-size:26px}}
 @media print{.rc-record-entry,.rc-work,.rc-pending{display:none!important}}
+
+/* RC2: native keyboard skip, local draft archive, direct return to records. */
+.skip-link{position:fixed;left:12px;top:8px;transform:translateY(-180%);z-index:1000;padding:12px 18px;background:#fff;color:#203b4a;border:2px solid #31596e;border-radius:8px;font-weight:700}
+.skip-link:focus{transform:none;outline:3px solid #b16b00;outline-offset:3px}
+.rc-work-back{display:block;margin:4px 0 14px;min-height:48px}
+.rc-draft-panel label{display:block;font-weight:700;margin:10px 0 6px}
+.rc-draft-panel input[type=file]{display:block;max-width:100%;width:100%;min-height:48px;padding:8px;border:1px solid #96adb9;border-radius:8px;background:#fff;white-space:normal;color:#233f50}
+.rc-draft-panel input[type=file]::file-selector-button{min-height:36px;padding:6px;background:#edf3f5;border:1px solid #7896a7;border-radius:6px;color:#233f50}
+.rc-draft-panel>button{max-width:100%;margin:10px 0 18px;min-height:52px}.rc-draft-panel h3{margin-top:18px}
+.rc-draft-preview{padding:12px;border:2px solid #7896a7;background:#f2f7f8;border-radius:10px;min-width:0}
+.rc-draft-preview table{table-layout:fixed}.rc-draft-preview th,.rc-draft-preview td{overflow-wrap:anywhere}
+#rc-draft-status{overflow-wrap:anywhere}
+@media print{.skip-link,.rc-work-back,.rc-draft-panel{display:none!important}}

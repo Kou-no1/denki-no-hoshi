@@ -2,7 +2,7 @@
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),assert=require("node:assert/strict");
 const context=vm.createContext({console});
 const modules=["circuit.js","lessons.js","experiments.js","learning-nav.js","visual-kit.js","comparison-lab.js","inquiry-lab.js","electricity-book.js","invention-lab.js","research-lab.js","backup.js"];
-vm.runInContext(modules.map(file=>fs.readFileSync(path.join(__dirname,file),"utf8")).join("\n")+"\nthis.subject={DenkiBackup,InquiryLab,InventionLab};",context);
+vm.runInContext(modules.map(file=>fs.readFileSync(path.join(__dirname,file),"utf8")).join("\n")+"\nthis.subject={DenkiBackup,InquiryLab,InventionLab,ResearchLab};",context);
 const {DenkiBackup:BK,InquiryLab:IQ,InventionLab:IL}=context.subject;
 const clone=value=>JSON.parse(JSON.stringify(value)),prefix=BK.prefix;
 const legacyKeys=["completed","albums","encyclopedia","inventions","learning-nav","course-motion"];
@@ -205,3 +205,19 @@ const rebasedStore=JSON.parse(rebased.getItem(prefix+"inquiry"));assert(rebaseGu
 assert.equal(Object.keys(JSON.parse(rebased.getItem(prefix+"inquiry")).entries).length,IQ.ids.length);assert.deepEqual(legacyRaw(rebased),beforeOld);
 console.log("OK: rollback before/after commit, concurrent-update preservation and guard rebase");
 console.log("PASS: inquiry backup isolation and compatibility");
+
+ // Separate session-draft format: restores editing state only, never via the ordinary backup.
+ {
+  const R=context.subject.ResearchLab;
+  const drafts={inquiry:saved("switch","QA unsaved draft"),research:R.save(R.emptyStore(),R.measure(R.predict(R.start("charge-time"),"increase"),0),time),inventions:IL.saveRecord(null,"streetlight",IL.start("streetlight").design,time)};
+  const d=BK.makeDraftBundle(drafts,time),json=JSON.stringify(d),parsed=BK.parseDraftBundle(json);
+  assert.equal(parsed.kind,"session-drafts");assert.throws(()=>BK.parse(json));assert.throws(()=>BK.parseDraftBundle(JSON.stringify(payload(drafts))));
+  const before=JSON.stringify(parsed),p=BK.planDraftBundle(parsed,{inquiry:["switch"]});
+  assert.equal(p.added,2);assert.equal(p.skipped,1);assert.equal(p.counts.inquiry.skipped,1);
+  assert(!Object.hasOwn(p.incoming.inquiry,"switch"));assert(p.incoming.research["charge-time"]);assert(p.incoming.inventions.streetlight);
+  p.incoming.research["charge-time"].state.question="modified clone";assert.equal(JSON.stringify(parsed),before);
+  for(const mutate of [x=>x.schemaVersion=2,x=>x.kind="backup",x=>x.createdAt="not a date",x=>x.extra=1,x=>x.records.completed={},x=>x.records.inquiry.entries.switch.savedAt="bad",x=>x.records.inventions.designs.streetlight.savedAt="bad",x=>x.records.research.entries["charge-time"].state.extra=true,x=>x.records={}]){const bad=clone(d);mutate(bad);assert.throws(()=>BK.parseDraftBundle(JSON.stringify(bad)))}
+  const no=BK.planDraftBundle(d,{inquiry:["switch"],research:["charge-time"],inventions:["streetlight"]});assert.equal(no.added,0);assert.equal(no.skipped,3);
+  assert.throws(()=>BK.makeDraftBundle({},time));assert.throws(()=>BK.parseDraftBundle("x".repeat(BK.maxChars+1)));
+  console.log("OK: isolated draft archive format, strict validation, current unsaved priority, no normal backup overwrite");
+ }

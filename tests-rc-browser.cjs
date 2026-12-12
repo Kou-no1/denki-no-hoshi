@@ -50,6 +50,26 @@ async function main(){
   await p.reload();await click(p,"work-page");await counts(p,3,0);await click(p,"inquiry-open","switch");assert.equal(await p.locator("#iq-reason").inputValue(),"QA unsaved edit");
   await click(p,"home");await click(p,"book-open","all");assert.equal(await p.locator("[data-draft-preview]").count(),0);await click(p,"appliance-open");assert.equal(await p.locator("[data-draft-preview]").count(),0);
   await click(p,"book-back");await click(p,"home");await click(p,"support-page");await click(p,"asset-review","apparatus");assert.equal(await p.locator("[data-draft-preview]").count(),1);
+
+  // RC2: export all three kinds of dirty session work, reload, preview and restore without persistent writes.
+  await click(p,"home");await click(p,"work-page");await click(p,"inquiry-open","switch");await p.locator("#iq-reason").fill("QA archived inquiry");await click(p,"work-page");
+  await click(p,"research-open","charge-time");await p.locator("#rs-conclusion").fill("QA archived research");await click(p,"work-page");
+  await click(p,"invent-open","eco-light");await p.locator("#iv-note").fill("QA archived invention");await click(p,"work-page");await counts(p,3,3);
+  const draftBefore=await raw(p);
+  const pending=p.waitForEvent("download");await click(p,"draft-export");const dl=await pending;const bundle=JSON.parse(fs.readFileSync(await dl.path(),"utf8"));assert.equal(bundle.kind,"session-drafts");assert(bundle.records.inquiry.entries.switch);assert(bundle.records.research.entries["charge-time"]);assert(bundle.records.inventions.designs["eco-light"]);assert.equal(await raw(p),draftBefore);await counts(p,3,3);
+  await p.reload();await click(p,"work-page");await counts(p,3,0);
+  await click(p,"inquiry-open","switch");await p.locator("#iq-reason").fill("QA keep newer unsaved");await click(p,"work-page");await counts(p,3,1);
+  const fixture={name:"qa-drafts.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(bundle))};
+  await p.locator("#rc-draft-file").setInputFiles(fixture);await p.locator("#rc-draft-preview").waitFor();assert((await p.locator("#rc-draft-preview").textContent()).includes("戻す編集 2件"));
+  await click(p,"draft-cancel");assert.equal(await p.locator("#rc-draft-preview").count(),0);await counts(p,3,1);
+  await p.locator("#rc-draft-file").setInputFiles(fixture);await p.locator("#rc-draft-preview").waitFor();await click(p,"draft-apply");await counts(p,3,3);assert.equal(await raw(p),draftBefore);
+  await click(p,"inquiry-open","switch");assert.equal(await p.locator("#iq-reason").inputValue(),"QA keep newer unsaved");await click(p,"work-page");
+  await click(p,"research-open","charge-time");assert.equal(await p.locator("#rs-conclusion").inputValue(),"QA archived research");await click(p,"work-page");
+  await click(p,"invent-open","eco-light");assert.equal(await p.locator("#iv-note").inputValue(),"QA archived invention");await click(p,"work-page");assert.equal(await raw(p),draftBefore);
+  await p.setViewportSize({width:320,height:800});await noOverflow(p,"draft archive narrow");await p.screenshot({path:path.join(out,"draft-archive.png"),fullPage:true});
+  await p.locator("#rc-draft-file").setInputFiles({name:"bad.json",mimeType:"application/json",buffer:Buffer.from('{"schemaVersion":9}')});await p.waitForFunction(()=>document.querySelector("#rc-draft-status").textContent.includes("退避ファイルではありません"));assert.equal(await p.locator("#rc-draft-preview").count(),0);assert.equal(await raw(p),draftBefore);await counts(p,3,3);
+  await p.reload();await action(p,"work-page").waitFor();await p.locator(".skip-link").focus();await p.keyboard.press("Enter");assert.equal(await p.evaluate(()=>document.activeElement?.id),"app");
+  await click(p,"work-page");await counts(p,3,0);assert.equal(await raw(p),draftBefore);
   assert.deepEqual(errors,[],"browser errors");assert.deepEqual(bad,[],"missing local files");
   // Offline tests remain part of the full Chromium suite; engine smoke does not infer Safari/device support.
   fs.writeFileSync(path.join(out,"result.json"),JSON.stringify({engine,recordIndex:true,storage:true,projection:true,reviewIsolation:true,viewports:[320,390,1280],physicalDevice:false},null,2));
