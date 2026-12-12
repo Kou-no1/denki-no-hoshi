@@ -4,6 +4,7 @@ on:
     branches:
       - fix/visual-quality-v0.7
       - feature/invention-condition-map
+      - feature/guided-inquiry-v0.8
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,9 +22,12 @@ jobs:
       - run: python3 tools/test-build-draft-preview.py
       - run: node tests.cjs
       - run: node tests-pwa.cjs
+      - run: node tests-inquiry.cjs
+      - run: node tests-inquiry-backup.cjs
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk poppler-utils
+      - run: node tests-inquiry-browser.cjs
       - run: node tests-browser.cjs
       - run: python3 tools/check-worksheet-pdfs.py
       - uses: actions/upload-artifact@v4
