@@ -818,13 +818,28 @@ function backupApply(){
 function backupCancel(){
  backupTicket++;backupPlan=null;const output=$("#backup-plan");if(output)output.innerHTML="";const input=$("#backup-file");if(input)input.value="";backupMessage("復元を中止しました。記録は変更していません。");
 }
+
+ const releaseHref=()=>typeof location==="undefined"?"":location.href;
+ function supportPage(){resetNav();course=null;setPage(homeLink()+ReleaseUI.support(releaseHref()),false)}
+ function assetReviewPage(scope){const html=ReleaseUI.assetReview(scope);if(!html)return;resetNav();course=null;setPage(homeLink()+html,false)}
+ async function shareMaterial(){
+  const status=$("#release-share-status"),manual=$("#release-share-manual"),button=app.querySelector('[data-action="share-material"]');
+  if(!status||button?.disabled)return;
+  if(button)button.disabled=true;
+  try{
+   const result=await ReleaseUI.share(releaseHref(),typeof navigator==="undefined"?null:navigator);
+   if(!status.isConnected)return;
+   status.textContent={shared:"共有操作が完了しました。",copied:"教材のURLをコピーしました。",cancelled:"共有をキャンセルしました。",manual:"下のURLを選択してコピーしてください。",unavailable:"正式共有先を確認できません。"}[result]||"共有できませんでした。";
+   if(manual){manual.hidden=result!=="manual";if(result==="manual"){const input=manual.querySelector("input");input?.focus();input?.select()}}
+  }finally{if(button?.isConnected)button.disabled=false}
+ }
  function home(){
   resetNav();course=null;
   const done=lessons.filter(l=>completed[l.id]).length;
-  setPage(`<section class="hero home-hero"><div><p class="eyebrow">MANABITANE / SCIENCE LAB 01</p><h1>でんきの<span>ほし</span></h1><p class="lead">つなぐ。ためす。発見する。</p><p>豆電球から、micro:bit、そして高校物理まで。<br>自分の手で電気のひみつを見つけよう。</p><div class="progress"><span style="width:${done/lessons.length*100}%"></span></div><p class="tiny">研究記録　${done} / ${lessons.length} ミッション</p></div><svg class="hero-art" viewBox="0 0 290 220" aria-hidden="true"><g fill="none" stroke="#6999ac" stroke-width="3"><path d="M45 145V65H112M178 65H248V145H169M122 145H45"/><circle cx="145" cy="65" r="33" stroke="#fbd780"/><path d="m125 45 40 40m0-40-40 40"/></g><circle cx="145" cy="65" r="48" fill="#fbd780" opacity=".12"/><rect x="122" y="130" width="47" height="30" rx="5" fill="#ddb969"/><rect x="119" y="137" width="5" height="16" fill="#a5b9c5"/><text x="145" y="151" text-anchor="middle" fill="#233b4c" font-size="14" font-weight="bold">1.5V</text><g fill="#83d9d8"><circle cx="45" cy="105" r="5"/><circle cx="248" cy="107" r="5"/><circle cx="88" cy="65" r="5"/><circle cx="210" cy="65" r="5"/></g><text x="145" y="200" text-anchor="middle" font-size="13" fill="#a5c6d6">ELECTRICITY / DISCOVERY</text></svg></section>
+  setPage(`<section class="hero home-hero"><div><p class="eyebrow">MANABITANE / SCIENCE LAB 01</p><h1>でんきの<span>ほし</span></h1><p class="lead">つなぐ。ためす。発見する。</p><p>豆電球から、micro:bit、そして高校物理まで。<br>自分の手で電気のひみつを見つけよう。</p><div class="progress"><span style="width:${done/lessons.length*100}%"></span></div><p class="tiny">研究記録　${done} / ${lessons.length} ミッション</p>${ReleaseUI.shareButton(releaseHref())}</div><svg class="hero-art" viewBox="0 0 290 220" aria-hidden="true"><g fill="none" stroke="#6999ac" stroke-width="3"><path d="M45 145V65H112M178 65H248V145H169M122 145H45"/><circle cx="145" cy="65" r="33" stroke="#fbd780"/><path d="m125 45 40 40m0-40-40 40"/></g><circle cx="145" cy="65" r="48" fill="#fbd780" opacity=".12"/><rect x="122" y="130" width="47" height="30" rx="5" fill="#ddb969"/><rect x="119" y="137" width="5" height="16" fill="#a5b9c5"/><text x="145" y="151" text-anchor="middle" fill="#233b4c" font-size="14" font-weight="bold">1.5V</text><g fill="#83d9d8"><circle cx="45" cy="105" r="5"/><circle cx="248" cy="107" r="5"/><circle cx="88" cy="65" r="5"/><circle cx="210" cy="65" r="5"/></g><text x="145" y="200" text-anchor="middle" font-size="13" fill="#a5c6d6">ELECTRICITY / DISCOVERY</text></svg></section>
   ${storageWarning()}${quickExperiments()}${learningNavigation()}<div class="extra-learning-entries">${InquiryUI.entry(null,inquiryStore)}${ResearchLab.entry(null,researchStore)}${ElectricityBook.entry()}${ComparisonLab.entry()}${InventionLab.entry()}${ElectricityBook.worksheetEntry()}${ClassroomLab.entry()}</div><section id="all-courses" tabindex="-1" class="section-head preview-section-head"><div><h2>研究室をのぞいてみよう</h2><p>何が学べるか、絵で確かめよう。</p></div></section><div id="course-motion-stage" class="courses course-preview-grid ${motionClass()}">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length,x=CoursePreview.info[c[0]];return `<button class="course course-with-preview" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-top"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span></span>${CoursePreview.preview(c[0])}<span class="course-copy"><strong class="course-title">${c[2]}</strong><span class="course-learn">${x.learn}</span></span><span class="course-meta"><span class="course-progress-text">${n}/${ls.length} 完了</span><span class="course-arrow">→</span></span></button>`}).join("")}<button class="course free course-with-preview" data-action="free"><span class="course-top"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span></span>${CoursePreview.preview("free")}<span class="course-copy"><strong class="course-title">自由実験室</strong><span class="course-learn">${CoursePreview.info.free.learn}</span></span><span class="course-meta"><span class="course-progress-text">実験をはじめる</span><span class="course-arrow">→</span></span></button></div>
   <p class="preview-note">イラストは実験器具のイメージ。コースの中では、条件を選べるミニ実験を試せるよ。</p>
-  <section class="lower"><button class="secondary" data-action="backup-page">学習記録のバックアップ・復元</button><button class="secondary" data-action="album">📒 発明アルバム（${albums.length}件）</button><a class="secondary" href="https://www.nhk.or.jp/school/" target="_blank" rel="noopener">NHK for School ↗</a><a class="secondary" href="https://microbit.org/ja/get-started/features/sensors/" target="_blank" rel="noopener">micro:bit センサー動画 ↗</a></section><p class="notice">画面内の低電圧回路は学習用モデルです。実物のショート、家庭用コンセントへの接続は絶対にしないでください。</p>`);
+  <section class="lower">${ReleaseUI.entry()}<button class="secondary" data-action="backup-page">学習記録のバックアップ・復元</button><button class="secondary" data-action="album">📒 発明アルバム（${albums.length}件）</button><a class="secondary" href="https://www.nhk.or.jp/school/" target="_blank" rel="noopener">NHK for School ↗</a><a class="secondary" href="https://microbit.org/ja/get-started/features/sensors/" target="_blank" rel="noopener">micro:bit センサー動画 ↗</a></section><p class="notice">画面内の低電圧回路は学習用モデルです。実物のショート、家庭用コンセントへの接続は絶対にしないでください。</p>`);
  }
  function coursePage(id){
   const g=LearningNav.groups[id];if(!g)return home();
@@ -1892,6 +1907,9 @@ function backupCancel(){
     case "mini-inquiry-predict":miniInquiryAction("predict",target);break;
     case "mini-inquiry-reveal":miniInquiryAction("reveal",target);break;
     case "mini-inquiry-reset":miniInquiryAction("reset",target);break;
+    case "support-page":supportPage();break;
+    case "asset-review":assetReviewPage(target);break;
+    case "share-material":shareMaterial();break;
     case "backup-page":backupPage();break;
     case "backup-export":backupExport();break;
     case "backup-raw-export":backupExport(true);break;
@@ -2046,7 +2064,7 @@ function backupCancel(){
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","classroom-list","classroom-open","classroom-print","research-list","research-open","research-print","research-return","inquiry-list","inquiry-open","inquiry-return","inquiry-print-preview","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","worksheet-batch-open","worksheet-batch-preview","worksheet-guide","worksheet-guide-add","worksheet-bridge","worksheet-prep","worksheet-prep-preview","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","support-page","asset-review","classroom-list","classroom-open","classroom-print","research-list","research-open","research-print","research-return","inquiry-list","inquiry-open","inquiry-return","inquiry-print-preview","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","worksheet-batch-open","worksheet-batch-preview","worksheet-guide","worksheet-guide-add","worksheet-bridge","worksheet-prep","worksheet-prep-preview","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}else notify("削除できません。別の画面で記録が変更されたか、保存領域を確認してください。")}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}

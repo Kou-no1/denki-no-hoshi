@@ -47,6 +47,19 @@ async function main(){
    await openHome();await click(page,"invent-list");await click(page,"invent-open","eco-light");await waitVisible(page,"#invent-workspace");await noOverflow(page,"invention "+width);
    await openHome();await click(page,"backup-page");await waitVisible(page,"#backup-file");await noOverflow(page,"backup "+width);
   }
+
+  // Adult support and isolated review routes. Staging does not offer public sharing.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   assert.equal(await action(page,"share-material").count(),0);await click(page,"support-page");
+   await noOverflow(page,"adult support "+width);assert.equal(await action(page,"share-material").count(),0);
+   for(const name of ["inquiry-list","research-list","classroom-list","worksheet-list","backup-page"])assert(await action(page,name).isVisible());
+   await click(page,"asset-review","apparatus");assert.equal(await page.locator('[data-draft-preview="apparatus"]').count(),1);await noOverflow(page,"isolated review "+width);
+   await click(page,"support-page");await click(page,"asset-review","appliance");assert.equal(await page.locator("[data-draft-preview]").count(),1);
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: adult support, hidden staging share and separate review navigation");
   // Confirm actual click-through, not just generated HTML, for each changed mini-lab route.
   await page.setViewportSize({width:390,height:844});
   for(const [i,lessonId] of ["3-1","4-1","4-2"].entries()){
@@ -487,6 +500,8 @@ async function main(){
   for(const width of [390,1280]){
    await page.setViewportSize({width,height:900});await openHome();
    await click(page,"book-open","all");await click(page,"appliance-open");await waitVisible(page,".ea-grid");
+   assert.equal(await page.locator("[data-draft-preview]").count(),0);
+   await openHome();await click(page,"support-page");await click(page,"asset-review","appliance");
    const panel=page.locator("[data-draft-preview]"),input=panel.locator("[data-draft-file]"),status=panel.locator("[data-draft-status]");
    await panel.locator(":scope > summary").click();await noOverflow(page,"draft review empty "+width);
    const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
@@ -536,7 +551,7 @@ async function main(){
    assert.equal(await page.evaluate(()=>DenkiVisual.reviewedBookAssets.filter(x=>x.id==="appliance-washer"&&x.review==="draft").length),0);
    await panel.locator("[data-draft-clear]").click();
    assert.equal(await panel.locator("[data-draft-topic]").count(),0);assert(await panel.locator("[data-draft-clear]").isDisabled());
-   await click(page,"appliance-topic","appliance-washer");await waitVisible(page,"#appliance-quiz");
+   await openHome();await click(page,"book-open","all");await click(page,"appliance-open");await click(page,"appliance-topic","appliance-washer");await waitVisible(page,"#appliance-quiz");
    assert.equal(await page.locator("[data-draft-preview]").count(),0);
    assert.equal(await page.locator('[data-appliance-id] img[src^="data:image/webp"]').count(),0);
   }
@@ -546,6 +561,8 @@ async function main(){
   // Apparatus-specific local image import, independent of the appliance review pane.
   for(const width of [390,1280]){
    await page.setViewportSize({width,height:900});await openHome();await click(page,"book-open","all");await waitVisible(page,".eb-grid");
+   assert.equal(await page.locator("[data-draft-preview]").count(),0);
+   await openHome();await click(page,"support-page");await click(page,"asset-review","apparatus");
    const panel=page.locator('[data-draft-preview="apparatus"]'),input=panel.locator("[data-draft-file]");
    await panel.locator(":scope > summary").click();
    const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
@@ -594,7 +611,7 @@ async function main(){
    assert.equal(await panel.locator("[data-draft-topic]").count(),2);
    await panel.locator("[data-draft-clear]").click();assert.equal(await panel.locator("[data-draft-topic]").count(),0);
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
-   await click(page,"book-topic","bulb");await waitVisible(page,"#book-quiz");
+   await openHome();await click(page,"book-open","all");await click(page,"book-topic","bulb");await waitVisible(page,"#book-quiz");
    assert.equal(await page.locator('img[src^="data:image/webp"]').count(),0);
   }
   console.log("OK: apparatus exterior preview, zoom, schema/hash rejection, clear and unchanged storage");
