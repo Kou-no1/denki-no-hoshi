@@ -1,12 +1,12 @@
 /* Versioned, local-only backup with strict validation and non-destructive merge. */
 const DenkiBackup=(function backupFactory(){
- const keys=["completed","albums","encyclopedia","inventions","learning-nav","course-motion","inquiry"],prefix="denki-v1:",appId="denki-no-hoshi",maxChars=5*1024*1024;
+ const keys=["completed","albums","encyclopedia","inventions","learning-nav","course-motion","inquiry","research"],prefix="denki-v1:",appId="denki-no-hoshi",maxChars=5*1024*1024;
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),object=o=>!!o&&typeof o==="object"&&!Array.isArray(o),check=(ok,msg)=>{if(!ok)throw Error(msg)};
  const fields=(o,allowed)=>object(o)&&Object.keys(o).every(k=>allowed.includes(k)),str=(s,max)=>typeof s==="string"&&s.length<=max,finite=(v,lo,hi)=>typeof v==="number"&&Number.isFinite(v)&&v>=lo&&v<=hi;
  const copy=x=>JSON.parse(JSON.stringify(x));
  const canonical=x=>x===null||typeof x!=="object"?JSON.stringify(x):Array.isArray(x)?"["+x.map(canonical).join(",")+"]":"{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+canonical(x[k])).join(",")+"}";
  const equal=(a,b)=>canonical(a)===canonical(b);
- const defaults=()=>({completed:{},albums:[],encyclopedia:{schemaVersion:1,mastered:{}},inventions:{schemaVersion:1,designs:{}},"learning-nav":{schemaVersion:1,course:null,last:null},"course-motion":true,inquiry:InquiryLab.emptyStore()});
+ const defaults=()=>({completed:{},albums:[],encyclopedia:{schemaVersion:1,mastered:{}},inventions:{schemaVersion:1,designs:{}},"learning-nav":{schemaVersion:1,course:null,last:null},"course-motion":true,inquiry:InquiryLab.emptyStore(),research:ResearchLab.emptyStore()});
  const lessonIds=new Set(Curriculum.lessons.map(l=>l.id)),partTypes=new Set(Object.keys(Circuit.specs)),bookIds=new Set(ElectricityBook.items.map(x=>x.id)),taskIds=new Set([...InventionLab.tasks.map(t=>t.id),InventionLab.freeId]);
  const materials=["aluminum","iron","copper","wood","plastic","paper","glass","rubber"];
  function validPart(p){
@@ -28,6 +28,7 @@ const DenkiBackup=(function backupFactory(){
    case "learning-nav":ok=fields(v,["schemaVersion","course","last"])&&v.schemaVersion===1&&equal(v,LearningNav.create(Curriculum.lessons).normalize(v));break;
    case "course-motion":ok=typeof v==="boolean";break;
    case "inquiry":try{ok=InquiryLab.validateStore(v)===v}catch{ok=false}break;
+   case "research":try{ok=ResearchLab.validateStore(v)===v}catch{ok=false}break;
   }
   check(ok,"保存形式が正しくありません："+key+"。データは変更していません。");return v;
  }
@@ -50,11 +51,11 @@ const DenkiBackup=(function backupFactory(){
   return b;
  }
  function summarize(data){
-  const d=defaults();return {completed:Object.keys(data.completed??d.completed).length,albums:(data.albums??d.albums).length,encyclopedia:Object.keys((data.encyclopedia??d.encyclopedia).mastered).length,inventions:Object.keys((data.inventions??d.inventions).designs).length,inquiry:Object.keys((data.inquiry??d.inquiry).entries).length};
+  const d=defaults();return {completed:Object.keys(data.completed??d.completed).length,albums:(data.albums??d.albums).length,encyclopedia:Object.keys((data.encyclopedia??d.encyclopedia).mastered).length,inventions:Object.keys((data.inventions??d.inventions).designs).length,inquiry:Object.keys((data.inquiry??d.inquiry).entries).length,research:Object.keys((data.research??d.research).entries).length};
  }
  function plan(current,backup){
   const incoming=backup.records;for(const [k,v] of Object.entries(incoming)){check(keys.includes(k),"不明な保存キー");validate(k,v)}
-  const d=defaults(),next=copy(current.data),conflicts={completed:0,inventions:0,settings:0,inquiry:0},changes={};
+  const d=defaults(),next=copy(current.data),conflicts={completed:0,inventions:0,settings:0,inquiry:0,research:0},changes={};
   function union(old,added,kind){
    const result=copy(old);
    for(const [k,v] of Object.entries(added)){if(!own(result,k))result[k]=copy(v);else if(!equal(result[k],v)&&own(conflicts,kind))conflicts[kind]++}
@@ -70,6 +71,7 @@ const DenkiBackup=(function backupFactory(){
   if(own(incoming,"encyclopedia"))next.encyclopedia={schemaVersion:1,mastered:union((next.encyclopedia??d.encyclopedia).mastered,incoming.encyclopedia.mastered,"book")};
   if(own(incoming,"inventions"))next.inventions={schemaVersion:1,designs:union((next.inventions??d.inventions).designs,incoming.inventions.designs,"inventions")};
   if(own(incoming,"inquiry"))next.inquiry={schemaVersion:1,entries:union((next.inquiry??d.inquiry).entries,incoming.inquiry.entries,"inquiry")};
+  if(own(incoming,"research"))next.research={schemaVersion:1,entries:union((next.research??d.research).entries,incoming.research.entries,"research")};
   for(const k of ["learning-nav","course-motion"]){if(own(incoming,k)){if(!own(next,k))next[k]=copy(incoming[k]);else if(!equal(next[k],incoming[k]))conflicts.settings++}}
   for(const k of keys)if(own(next,k)&&(!own(current.data,k)||!equal(next[k],current.data[k]))){validate(k,next[k]);changes[k]=JSON.stringify(next[k])}
   const before=summarize(current.data),after=summarize(next);
@@ -130,12 +132,12 @@ function rawRecovery(storage,createdAt){
  return {appId,schemaVersion:1,kind:"raw-recovery-not-importable",createdAt,raw:Object.fromEntries(keys.map(k=>[k,storage.getItem(prefix+k)]))};
 }
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
- const labels={completed:"学習ミッション",albums:"回路作品",encyclopedia:"図鑑の理解チェック",inventions:"発明工房の設計",inquiry:"比較実験ノート"};
+ const labels={completed:"学習ミッション",albums:"回路作品",encyclopedia:"図鑑の理解チェック",inventions:"発明工房の設計",inquiry:"比較実験ノート",research:"自由研究"};
  function renderSummary(p){
-  return `<section class="bk-preview" id="backup-preview" tabindex="-1"><h2>復元する前に確認</h2><p>現在の記録とファイルを比較した結果です。現在の同じ記録・同じ課題の設計・同じテーマの比較実験ノートを優先します。</p><div class="table-scroll"><table><thead><tr><th>種類</th><th>現在</th><th>追加</th><th>復元後</th></tr></thead><tbody>${Object.keys(labels).map(k=>`<tr><th scope="row">${labels[k]}</th><td>${p.before[k]}</td><td>＋${p.added[k]}</td><td>${p.after[k]}</td></tr>`).join("")}</tbody></table></div><p>内容が異なるため現在の記録を残すもの：ミッション ${p.conflicts.completed}件、発明設計 ${p.conflicts.inventions}件、比較実験ノート ${p.conflicts.inquiry}件、設定 ${p.conflicts.settings}件。</p><p class="tiny">同一の回路作品は重複追加しません。比較実験ノートは各テーマ1件、全${InquiryLab.ids.length}件まで。同じテーマは現在の記録を残します。未保存の編集内容はバックアップに含まれません。</p><div class="bk-actions"><button class="primary" data-action="backup-apply">確認して追加復元する</button><button class="secondary" data-action="backup-cancel">やめる</button></div></section>`;
+  return `<section class="bk-preview" id="backup-preview" tabindex="-1"><h2>復元する前に確認</h2><p>現在の記録とファイルを比較した結果です。現在の同じ記録・同じ課題の設計・同じテーマの比較実験ノートを優先します。</p><div class="table-scroll"><table><thead><tr><th>種類</th><th>現在</th><th>追加</th><th>復元後</th></tr></thead><tbody>${Object.keys(labels).map(k=>`<tr><th scope="row">${labels[k]}</th><td>${p.before[k]}</td><td>＋${p.added[k]}</td><td>${p.after[k]}</td></tr>`).join("")}</tbody></table></div><p>内容が異なるため現在の記録を残すもの：ミッション ${p.conflicts.completed}件、発明設計 ${p.conflicts.inventions}件、比較実験ノート ${p.conflicts.inquiry}件、自由研究 ${p.conflicts.research}件、設定 ${p.conflicts.settings}件。</p><p class="tiny">同一の回路作品は重複追加しません。比較実験ノートは各テーマ1件、全${InquiryLab.ids.length}件まで。自由研究は各テーマ1件、全4件まで。同じテーマは現在の記録を残します。未保存の編集内容はバックアップに含まれません。</p><div class="bk-actions"><button class="primary" data-action="backup-apply">確認して追加復元する</button><button class="secondary" data-action="backup-cancel">やめる</button></div></section>`;
  }
  function page(summary,message="",p=null){
-  return `<section class="bk-shell"><header class="lesson-head"><p class="eyebrow">LOCAL DATA / BACKUP</p><h1>学習記録を守る</h1><p>保存済みの学習や作品を、ファイルにまとめて残そう。</p></header><p class="bk-message" id="backup-message" role="status">${esc(message)}</p><section class="bk-panel"><h2>この端末の保存済み記録</h2>${summary?`<div class="bk-grid">${Object.keys(labels).map(k=>`<div><span>${labels[k]}</span><strong>${summary[k]}件</strong></div>`).join("")}</div>`:"<p>保存領域を確認できません。元のデータは変更していません。</p>"}</section><section class="bk-panel"><h2>1. バックアップを保存する</h2><p>学習記録・回路作品・図鑑・発明設計・比較実験ノート・学年と動きの設定を1つのJSONファイルに保存します。未保存の編集は含みません。比較実験ノートは各テーマ1件、全${InquiryLab.ids.length}件まで、保存ボタンで残した内容が対象です。共有端末のファイルや学習メモは、先生・保護者と管理してください。</p><button class="primary" data-action="backup-export">バックアップ（JSON）を保存する</button><p class="tiny">端末内で処理し、サーバーへ送信しません。</p>${!summary?`<p>通常のバックアップができないときは、元の保存内容を調査用ファイルに退避できます。このファイルは通常の復元には使えません。</p><button class="secondary" data-action="backup-raw-export">調査用の元データを保存する</button>`:""}</section><section class="bk-panel"><h2>2. ファイルから追加復元する</h2><p>先に現在のバックアップを保存しておくと安心です。現在の記録は残し、ファイルにしかない記録を追加します。</p><label class="bk-file-label" for="backup-file">復元するJSONファイルをえらぶ</label><input id="backup-file" type="file" accept=".json,application/json" aria-describedby="backup-file-help"><p id="backup-file-help" class="tiny">でんきのほしのバックアップ形式 v1・最大5 MB</p><div id="backup-plan">${p?renderSummary(p):""}</div></section><section class="bk-panel"><h2>オフラインで学ぶ</h2><p>初回は通信が必要です。アプリの準備が完了し、次に開くときにオフライン対応が有効になります。ホーム画面への追加はブラウザのメニューから行えます。</p><p>外部の公式動画・MakeCode・参照サイトはオフライン対象外です。ブラウザのデータ消去や端末の設定により学習記録・キャッシュは失われることがあります。</p></section></section>`;
+  return `<section class="bk-shell"><header class="lesson-head"><p class="eyebrow">LOCAL DATA / BACKUP</p><h1>学習記録を守る</h1><p>保存済みの学習や作品を、ファイルにまとめて残そう。</p></header><p class="bk-message" id="backup-message" role="status">${esc(message)}</p><section class="bk-panel"><h2>この端末の保存済み記録</h2>${summary?`<div class="bk-grid">${Object.keys(labels).map(k=>`<div><span>${labels[k]}</span><strong>${summary[k]}件</strong></div>`).join("")}</div>`:"<p>保存領域を確認できません。元のデータは変更していません。</p>"}</section><section class="bk-panel"><h2>1. バックアップを保存する</h2><p>学習記録・回路作品・図鑑・発明設計・比較実験ノート・自由研究・学年と動きの設定を1つのJSONファイルに保存します。未保存の編集は含みません。比較実験ノートは各テーマ1件、全${InquiryLab.ids.length}件まで、保存ボタンで残した内容が対象です。共有端末のファイルや学習メモは、先生・保護者と管理してください。</p><button class="primary" data-action="backup-export">バックアップ（JSON）を保存する</button><p class="tiny">端末内で処理し、サーバーへ送信しません。</p>${!summary?`<p>通常のバックアップができないときは、元の保存内容を調査用ファイルに退避できます。このファイルは通常の復元には使えません。</p><button class="secondary" data-action="backup-raw-export">調査用の元データを保存する</button>`:""}</section><section class="bk-panel"><h2>2. ファイルから追加復元する</h2><p>先に現在のバックアップを保存しておくと安心です。現在の記録は残し、ファイルにしかない記録を追加します。</p><label class="bk-file-label" for="backup-file">復元するJSONファイルをえらぶ</label><input id="backup-file" type="file" accept=".json,application/json" aria-describedby="backup-file-help"><p id="backup-file-help" class="tiny">でんきのほしのバックアップ形式 v1・最大5 MB</p><div id="backup-plan">${p?renderSummary(p):""}</div></section><section class="bk-panel"><h2>オフラインで学ぶ</h2><p>初回は通信が必要です。アプリの準備が完了し、次に開くときにオフライン対応が有効になります。ホーム画面への追加はブラウザのメニューから行えます。</p><p>外部の公式動画・MakeCode・参照サイトはオフライン対象外です。ブラウザのデータ消去や端末の設定により学習記録・キャッシュは失われることがあります。</p></section></section>`;
  }
  return {keys,prefix,maxChars,validate,snapshot,makeBackup,parse,summarize,plan,apply,page,renderSummary,createGuard,rawRecovery};
 })();

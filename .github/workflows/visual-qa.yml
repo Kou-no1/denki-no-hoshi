@@ -8,6 +8,7 @@ on:
       - feature/guided-inquiry-v0.9
       - feature/guided-inquiry-v0.10
       - feature/guided-inquiry-v0.11
+      - feature/research-studio-v0.12
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +30,7 @@ jobs:
       - run: node tests-inquiry-extension.cjs
       - run: node tests-inquiry-visual.cjs
       - run: node tests-inquiry-backup.cjs
+      - run: node tests-research.cjs
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk poppler-utils
