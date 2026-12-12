@@ -203,7 +203,7 @@ async function main(){
   console.log("OK: malformed/future data, quota failures and multi-tab conflicts preserve original storage and unsaved edits");
 
   // Each new topic: grade entry, correct metric, two rounds, explicit persistence, print and reload.
-  const extended=[["g5","coil-turns","相対値","b"],["g5","coil-current","相対値","b"],["g6","generator-speed","V","b"],["g6","solar-light","W","b"],["g6","charge-time","V","b"],["g6","lamp-duration","秒","a"]];
+  const extended=[["g5","coil-turns","相対値","b"],["g5","coil-current","相対値","b"],["g6","generator-speed","V","b"],["g6","solar-light","W","b"],["g6","charge-time","V","b"],["g6","lamp-duration","秒","a"],["mid","power-voltage","W","b"],["mid","magnet-distance","μT","a"],["mid","induction-speed","V","b"],["mid","ac-amplitude","V","b"],["high","coulomb-distance","N","a"],["high","field-gap","V/m","a"],["high","cap-gap","pF","a"],["high","rc-resistance","s","b"],["high","rlc-frequency","A","b"],["high","transformer-turns","V","b"],["high","lorentz-angle","×10⁻¹⁴ N","b"]];
   for(const [grade,id,unit,winner] of extended){
    const c=await contextWith(),p=await c.newPage();
    try{
@@ -211,31 +211,36 @@ async function main(){
     await p.locator('.grade-entry[data-course="'+grade+'"]').click();
     const gradeBaseline=await oldRaw(p);
     assert.deepEqual(gradeBaseline,{...legacy,"denki-v1:learning-nav":JSON.stringify({schemaVersion:1,course:grade,last:null})});
-    await click(p,"inquiry-list",grade);assert.equal(await p.locator(".iq-theme").count(),grade==="g5"?2:4);
+    await click(p,"inquiry-list",grade);assert.equal(await p.locator(".iq-theme").count(),({g5:2,g6:4,mid:6,high:7})[grade]);
     await click(p,"inquiry-open",id);assert.equal(await p.locator("#iq-results").count(),0);
     assert.equal(await p.locator(".iq-circuit svg").count(),2);
     await finishRound(p,"unsure",winner);
     assert((await plain(p.locator(".iq-table thead"))).includes(unit));
     assert((await plain(p.locator("#iq-feedback"))).includes("測定結果と合っている"));
     assert.equal(await p.locator(".iq-table tbody tr").count(),2);
-    const reverse=winner==="a"?"b":"a";
+    const second=Inquiry.next(Inquiry.answer(Inquiry.measure(Inquiry.predict(Inquiry.start(id),"unsure")),winner));
+    const reverse=Inquiry.derive(second).winner;
     await click(p,"inquiry-next");assert.equal(await p.locator("#iq-results").count(),0);
     await finishRound(p,reverse,reverse);assert((await plain(p.locator("#iq-feedback"))).includes("測定結果と合っている"));
     await p.locator("#iq-reason").fill("QA "+id);await click(p,"inquiry-save");
-    await noOverflow(p,id+" mobile");const saved=JSON.parse(await raw(p));Inquiry.validateStore(saved);assert(saved.entries[id]);
+    await noOverflow(p,id+" mobile");
+    await p.screenshot({path:path.join(OUT,"extended-"+id+"-mobile.png"),fullPage:true});const saved=JSON.parse(await raw(p));Inquiry.validateStore(saved);assert(saved.entries[id]);
     await click(p,"inquiry-print-preview");assert.equal(await p.locator(".iq-print-sheet").count(),2);
     await p.setViewportSize({width:1280,height:900});await p.emulateMedia({media:"print"});
     const pdf=path.join(OUT,"extended-"+id+".pdf");
     await p.pdf({path:pdf,preferCSSPageSize:true,printBackground:true});
     const info=execFileSync("pdfinfo",[pdf],{encoding:"utf8"});
+    const printed=execFileSync("pdftotext",["-layout",pdf,"-"],{encoding:"utf8"});assert(printed.includes("QA "+id),id+" printed note");
     assert(/Pages:\s+2\b/.test(info),id+" A4 two-page note: "+info);
     await p.emulateMedia({media:"screen"});await click(p,"inquiry-return");
     assert.equal(await p.locator("#iq-reason").inputValue(),"QA "+id);
     await open(p,id);assert.equal(await p.locator("#iq-reason").inputValue(),"QA "+id);
     assert.deepEqual(await oldRaw(p),gradeBaseline);
+    if(id==="lorentz-angle"){await p.setViewportSize({width:320,height:800});await noOverflow(p,id+" narrow");}
+    if(id==="rlc-frequency"){await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:20000});await c.setOffline(true);await p.reload();await click(p,"inquiry-list");await click(p,"inquiry-open",id);assert.equal(await p.locator("#iq-reason").inputValue(),"QA "+id);await c.setOffline(false);}
    }finally{await c.close()}
   }
-  console.log("OK: all six new inquiry topics, grade entry, both rounds, metric, print and unchanged legacy data");
+  console.log("OK: all seventeen non-circuit inquiry topics, grade entry, both rounds, metric, print and unchanged legacy data");
 
   const layouts=await layoutExtensions();
   assert.deepEqual(errors,[],"browser JavaScript errors");assert.deepEqual(missing,[],"missing local assets");
