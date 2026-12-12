@@ -4,6 +4,7 @@ on:
     branches:
       - 'release/v1.0.0-rc.1'
       - 'release/v1.0.0-rc.2'
+      - 'release/1.0.0-rc.3'
   workflow_dispatch:
 permissions:
   contents: read

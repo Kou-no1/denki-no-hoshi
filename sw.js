@@ -1,5 +1,5 @@
 /* App-only offline shell. Updates activate naturally after old clients close. */
-const VERSION="1.0.0-rc.2";
+const VERSION="1.0.0-rc.3";
 const scope=new URL("./",self.location.href);
 const prefix="denki-shell:"+scope.href+":";
 const cacheName=prefix+VERSION;
@@ -7,29 +7,30 @@ const cacheName=prefix+VERSION;
 const reviewedBookAssetFiles=[];
 const files=[
  "./index.html",
- "./style.css?v=1.0.0-rc.2",
- "./inquiry.css?v=1.0.0-rc.2",
- "./circuit.js?v=1.0.0-rc.2",
- "./lessons.js?v=1.0.0-rc.2",
- "./experiments.js?v=1.0.0-rc.2",
- "./learning-nav.js?v=1.0.0-rc.2",
- "./visual-kit.js?v=1.0.0-rc.2",
- "./comparison-lab.js?v=1.0.0-rc.2",
- "./electricity-book.js?v=1.0.0-rc.2",
- "./invention-lab.js?v=1.0.0-rc.2",
- "./inquiry-lab.js?v=1.0.0-rc.2",
- "./inquiry-ui.js?v=1.0.0-rc.2",
- "./research-lab.js?v=1.0.0-rc.2",
- "./classroom-lab.js?v=1.0.0-rc.2",
- "./release-ui.js?v=1.0.0-rc.2",
- "./backup.js?v=1.0.0-rc.2",
- "./app.js?v=1.0.0-rc.2",
- "./pwa.js?v=1.0.0-rc.2",
+ "./style.css?v=1.0.0-rc.3",
+ "./inquiry.css?v=1.0.0-rc.3",
+ "./circuit.js?v=1.0.0-rc.3",
+ "./lessons.js?v=1.0.0-rc.3",
+ "./experiments.js?v=1.0.0-rc.3",
+ "./learning-nav.js?v=1.0.0-rc.3",
+ "./visual-kit.js?v=1.0.0-rc.3",
+ "./comparison-lab.js?v=1.0.0-rc.3",
+ "./electricity-book.js?v=1.0.0-rc.3",
+ "./invention-lab.js?v=1.0.0-rc.3",
+ "./inquiry-lab.js?v=1.0.0-rc.3",
+ "./inquiry-ui.js?v=1.0.0-rc.3",
+ "./research-lab.js?v=1.0.0-rc.3",
+ "./classroom-lab.js?v=1.0.0-rc.3",
+ "./release-ui.js?v=1.0.0-rc.3",
+ "./content-finder.js?v=1.0.0-rc.3",
+ "./backup.js?v=1.0.0-rc.3",
+ "./app.js?v=1.0.0-rc.3",
+ "./pwa.js?v=1.0.0-rc.3",
  "./manifest.webmanifest",
  "./favicon.svg",
  "./assets/icon-192.png",
  "./assets/icon-512.png",
- "./assets/course-illustrations.png?v=1.0.0-rc.2",
+ "./assets/course-illustrations.png?v=1.0.0-rc.3",
  ...reviewedBookAssetFiles
 ];
 const urls=files.map(path=>new URL(path,scope).href);

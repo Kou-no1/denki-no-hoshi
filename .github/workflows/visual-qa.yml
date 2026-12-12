@@ -13,6 +13,7 @@ on:
       - feature/release-candidate-v0.15
       - release/v1.0.0-rc.1
       - release/v1.0.0-rc.2
+      - release/1.0.0-rc.3
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,18 +38,19 @@ jobs:
       - run: node tests-research.cjs
       - run: node tests-classroom.cjs
       - run: node tests-release-ui.cjs
+      - run: node tests-content-finder.cjs
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk poppler-utils
       - name: Check out unchanged v0.6.1 for upgrade QA
-        if: github.ref == 'refs/heads/feature/release-candidate-v0.15' || github.ref == 'refs/heads/release/v1.0.0-rc.1' || github.ref == 'refs/heads/release/v1.0.0-rc.2'
+        if: github.ref == 'refs/heads/feature/release-candidate-v0.15' || github.ref == 'refs/heads/release/v1.0.0-rc.1' || github.ref == 'refs/heads/release/v1.0.0-rc.2' || github.ref == 'refs/heads/release/1.0.0-rc.3'
         uses: actions/checkout@v4
         with:
           ref: 4601f973d82dda3547ef63e4fce43778a6749ea0
           path: .qa-legacy
           persist-credentials: false
       - name: Real old-to-new browser upgrade
-        if: github.ref == 'refs/heads/feature/release-candidate-v0.15' || github.ref == 'refs/heads/release/v1.0.0-rc.1' || github.ref == 'refs/heads/release/v1.0.0-rc.2'
+        if: github.ref == 'refs/heads/feature/release-candidate-v0.15' || github.ref == 'refs/heads/release/v1.0.0-rc.1' || github.ref == 'refs/heads/release/v1.0.0-rc.2' || github.ref == 'refs/heads/release/1.0.0-rc.3'
         run: node tests-release-upgrade.cjs
       - run: node tests-inquiry-browser.cjs
       - run: node tests-browser.cjs

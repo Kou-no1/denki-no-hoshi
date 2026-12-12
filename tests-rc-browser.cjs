@@ -70,6 +70,22 @@ async function main(){
   await p.locator("#rc-draft-file").setInputFiles({name:"bad.json",mimeType:"application/json",buffer:Buffer.from('{"schemaVersion":9}')});await p.waitForFunction(()=>document.querySelector("#rc-draft-status").textContent.includes("退避ファイルではありません"));assert.equal(await p.locator("#rc-draft-preview").count(),0);assert.equal(await raw(p),draftBefore);await counts(p,3,3);
   await p.reload();await action(p,"work-page").waitFor();await p.locator(".skip-link").focus();await p.keyboard.press("Enter");assert.equal(await p.evaluate(()=>document.activeElement?.id),"app");
   await click(p,"work-page");await counts(p,3,0);assert.equal(await raw(p),draftBefore);
+
+  // RC3: keyword/grade/type discovery, keyboard and IME, all data remains untouched until a learning action.
+  await click(p,"home");const finderBefore=await raw(p);await click(p,"finder-open");assert((await p.locator("#finder-count").textContent()).includes("138件"));
+  assert.equal(await p.locator(".finder-result").count(),12);await click(p,"finder-page","1");assert((await p.locator("#finder-count").textContent()).includes("13〜24"));assert.equal(await p.evaluate(()=>document.activeElement.id),"finder-result-title");
+  await click(p,"finder-clear");await p.locator("#finder-query").fill("でんじしゃく");await click(p,"finder-grade","g5");await click(p,"finder-kind","research");
+  assert.equal(await p.locator('.finder-result[data-target="research:coil-turns"]').count(),1);assert.equal(await action(p,"finder-grade","g5").getAttribute("aria-pressed"),"true");
+  await click(p,"finder-grade","g3");assert.equal(await p.locator(".finder-result").count(),0);assert(await p.locator(".finder-empty").isVisible());await click(p,"finder-clear");
+  await p.locator("#finder-query").evaluate(el=>{el.dispatchEvent(new CompositionEvent("compositionstart",{bubbles:true}));el.value="発電";el.dispatchEvent(new Event("input",{bubbles:true}))});
+  assert((await p.locator("#finder-count").textContent()).includes("138件"));
+  await p.locator("#finder-query").evaluate(el=>el.dispatchEvent(new CompositionEvent("compositionend",{bubbles:true})));
+  assert(!(await p.locator("#finder-count").textContent()).includes("138件"));await click(p,"finder-grade","g6");await click(p,"finder-kind","inquiry");assert.equal(await p.locator('.finder-result[data-target="inquiry:generator-speed"]').count(),1);
+  await p.setViewportSize({width:320,height:800});await noOverflow(p,"finder 320");await p.screenshot({path:path.join(out,"content-finder.png"),fullPage:true});assert.equal(await raw(p),finderBefore);
+  await click(p,"finder-result","inquiry:generator-speed");assert(await p.locator(".iq-workbench").isVisible());await click(p,"home");await click(p,"finder-open");assert.equal(await p.locator("#finder-query").inputValue(),"発電");
+  await click(p,"finder-clear");await p.locator("#finder-query").fill("まめでんきゅう");await click(p,"finder-kind","book");await click(p,"finder-result","book:bulb");assert(await p.locator("#book-quiz").isVisible());
+  assert.equal(await raw(p),finderBefore);
+  await p.reload();await click(p,"finder-open");assert.equal(await p.locator("#finder-query").inputValue(),"");assert((await p.locator("#finder-count").textContent()).includes("138件"));
   assert.deepEqual(errors,[],"browser errors");assert.deepEqual(bad,[],"missing local files");
   // Offline tests remain part of the full Chromium suite; engine smoke does not infer Safari/device support.
   fs.writeFileSync(path.join(out,"result.json"),JSON.stringify({engine,recordIndex:true,storage:true,projection:true,reviewIsolation:true,viewports:[320,390,1280],physicalDevice:false},null,2));
