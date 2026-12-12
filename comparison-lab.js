@@ -9,14 +9,17 @@ const ComparisonLab=(function comparisonFactory(){
  ];
  const scene=id=>scenes.find(x=>x.id===id);
  const part=(id,type,value,closed=false)=>({id,type,value,closed});
- const battery=id=>part(id,"battery",1.5);
+ const battery=(id,voltage=1.5)=>part(id,"battery",voltage);
  const bulb=id=>part(id,"bulb",10);
- function build(id,choice){
-  if(!scene(id)||![0,1].includes(choice))return null;
-  let top=[[bulb("l")]],bottom=[[battery("b")]];
+ function build(id,choice,settings={}){
+  if(!scene(id)||![0,1].includes(choice)||!settings||typeof settings!=="object"||Array.isArray(settings)||Object.keys(settings).some(k=>k!=="cellVoltage"))return null;
+  const cellVoltage=settings.cellVoltage===undefined?1.5:settings.cellVoltage;
+  if(![1.2,1.5].includes(cellVoltage))return null;
+  const cell=id=>battery(id,cellVoltage);
+  let top=[[bulb("l")]],bottom=[[cell("b")]];
   if(id==="switch")top=[[bulb("l"),part("s","switch",0,choice===1)]];
-  if(id==="cell-count"&&choice===1)bottom=[[battery("b"),battery("b2")]];
-  if(id==="cell-connection")bottom=choice===0?[[battery("b"),battery("b2")]]:[[battery("b")],[battery("b2")]];
+  if(id==="cell-count"&&choice===1)bottom=[[cell("b"),cell("b2")]];
+  if(id==="cell-connection")bottom=choice===0?[[cell("b"),cell("b2")]]:[[cell("b")],[cell("b2")]];
   if(id==="bulb-connection")top=choice===0?[[bulb("l"),bulb("l2")]]:[[bulb("l")],[bulb("l2")]];
   if(id==="resistance")top=[[part("l","resistor",choice===0?10:20)]];
   const branches=[...top,...bottom],parts=branches.flat(),wires=[];
@@ -27,8 +30,8 @@ const ComparisonLab=(function comparisonFactory(){
   }
   return {top,bottom,parts,wires};
  }
- function measure(id,choice,solver=Circuit){
-  const circuit=build(id,choice);if(!circuit)return null;
+ function measure(id,choice,solver=Circuit,settings={}){
+  const circuit=build(id,choice,settings);if(!circuit)return null;
   const solved=solver.solve(circuit.parts,circuit.wires),r=solved.results.l;
   const clean=x=>Math.abs(x)<1e-6?0:Math.abs(x);
   return {current:clean(r.current),voltage:clean(r.voltage),power:clean(r.power),warning:solved.warning};
@@ -64,8 +67,8 @@ const ComparisonLab=(function comparisonFactory(){
  }
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
  const fmt=x=>Number.isFinite(x)?x.toFixed(3):"—";
- function diagram(id,choice,measured=false,result=null){
-  const b=build(id,choice);if(!b)return "";
+ function diagram(id,choice,measured=false,result=null,settings={}){
+  const b=build(id,choice,settings);if(!b)return "";
   const rows=[...b.top,...b.bottom],ys=rows.length===2?[38,168]:[38,103,168];
   const left=28,right=292;
   const parts=[],lines=[`<path d="M${left} ${ys[0]}V${ys.at(-1)}M${right} ${ys[0]}V${ys.at(-1)}"/>`],dots=[];
@@ -75,7 +78,7 @@ const ComparisonLab=(function comparisonFactory(){
    row.forEach((p,j)=>{
     const x=xs[j],a=x-26,end=x+26;
     lines.push(`<path d="M${prev} ${y}H${a}"/>`);prev=end;
-    if(p.type==="battery")parts.push(`<g transform="translate(${x} ${y})"><path d="M-26 0H-5M5 0H26M-5 -15V15M5 -9V9" class="cl-symbol"/><text x="-14" y="-12">+</text><text x="14" y="-12">−</text></g>${label(x,y+29,"1.5 V")}`);
+    if(p.type==="battery")parts.push(`<g transform="translate(${x} ${y})"><path d="M-26 0H-5M5 0H26M-5 -15V15M5 -9V9" class="cl-symbol"/><text x="-14" y="-12">+</text><text x="14" y="-12">−</text></g>${label(x,y+29,p.value+" V")}`);
     else if(p.type==="bulb"){
      const glow=measured&&result?Math.min(.95,Math.sqrt(result.power/.85)*.9):0;
      parts.push(`<g transform="translate(${x} ${y})"><circle r="24" fill="#f5cf63" opacity="${glow}"/><path d="M-26 0H-16M16 0H26" class="cl-symbol"/><circle r="16" fill="${glow>0?"#fff1b7":"#fffdf8"}" stroke="#314e5b" stroke-width="2.3"/><path d="M-11-11L11 11M11-11L-11 11" class="cl-symbol"/></g>${label(x,y+31,"豆電球")}`);

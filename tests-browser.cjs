@@ -1161,7 +1161,7 @@ async function main(){
   const courses=["g3","g4","g5","g6","code","mid","high"],counts={courses:0,missions:0,topics:0,comparisons:0,inventions:0,images:0};
   for(const width of [390,1280]){
    await page.setViewportSize({width,height:900});await openHome();counts.images+=await checkArt("home "+width);
-   if(width===1280){const cardImages=page.locator(".extra-learning-entries .dv-art");assert.equal(await cardImages.count(),3);for(let i=0;i<3;i++)await painted(cardImages.nth(i),"home feature "+i)}
+   if(width===1280){const cardImages=page.locator(".extra-learning-entries .dv-art");assert.equal(await cardImages.count(),4);for(let i=0;i<4;i++)await painted(cardImages.nth(i),"home feature "+i)}
    await capture("home-"+width);
    for(const id of courses){
     await openHome();await page.locator('.grade-entry[data-course="'+id+'"]').click();

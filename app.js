@@ -375,6 +375,78 @@ function diagnosisHTML(result){
  const d=ComparisonLab.diagnose(parts,wires,result);
  return `<section class="cl-diagnosis ${d.kind==="danger"?"is-danger":""}" aria-label="回路を見直すヒント"><strong>${d.kind==="danger"?"注意：":"回路チェック："}${esc(d.title)}</strong><p>${esc(d.hint)}</p></section>`;
 }
+ let inquiryStore=read("inquiry",InquiryLab.emptyStore()),inquiryState=null,inquiryHintOpen=false,inquiryMessage="",inquiryConfirm=null;
+ const inquirySessions={},inquiryDirty=new Set();
+ function inquiryContent(){
+  return storageWarning()+InquiryUI.render(inquiryState,{dirty:inquiryDirty.has(inquiryState.id),saved:!!inquiryStore.entries[inquiryState.id],hintOpen:inquiryHintOpen,message:inquiryMessage,confirm:inquiryConfirm});
+ }
+ function inquiryList(filter=null){
+  resetNav();course=null;inquiryConfirm=null;
+  setPage(homeLink()+storageWarning()+InquiryUI.catalog(inquiryStore,["g3","g4","mid"].includes(filter)?filter:null,inquirySessions));
+ }
+ function inquiryOpen(id){
+  if(!InquiryLab.ids.includes(id))id=InquiryLab.ids[0];
+  resetNav();course=ComparisonLab.scene(id).course;
+  inquiryState=inquirySessions[id]||InquiryLab.resume(inquiryStore,id)||InquiryLab.start(id);
+  if(!inquirySessions[id]&&!inquiryStore.entries[id])inquiryDirty.add(id);
+  inquirySessions[id]=inquiryState;inquiryHintOpen=false;inquiryMessage="";inquiryConfirm=null;
+  setPage(homeLink()+'<div id="inquiry-workspace">'+inquiryContent()+'</div>');
+ }
+ function inquiryFocus(selector){
+  const el=$(selector);if(!el)return;el.focus({preventScroll:true});el.scrollIntoView({block:"start"});
+ }
+ function inquiryUpdate(next,focusAction,focusTarget,focusSelector){
+  if(!next)return;
+  if(next!==inquiryState){inquiryDirty.add(next.id);inquiryMessage="";inquiryConfirm=null}
+  inquiryState=next;inquirySessions[next.id]=next;
+  const node=$("#inquiry-workspace");if(!node)return;
+  node.innerHTML=annotate(inquiryContent());
+  if(focusSelector){inquiryFocus(focusSelector);return}
+  const button=[...node.querySelectorAll("[data-action]")].find(el=>el.dataset.action===focusAction&&(focusTarget===undefined||el.dataset.target===focusTarget));
+  if(button){button.focus({preventScroll:true});button.scrollIntoView({block:"nearest"})}
+ }
+ function inquiryText(field,text){
+  if(!inquiryState)return;
+  const next=InquiryLab.note(inquiryState,text,field);if(next===inquiryState)return;
+  inquiryState=next;inquirySessions[next.id]=next;inquiryDirty.add(next.id);inquiryMessage="";inquiryConfirm=null;
+  $("#iq-confirm")?.remove();
+  const status=$("#iq-save-status");if(status)status.textContent="この画面に未保存の記録があります。";
+ }
+ function inquirySave(){
+  if(!inquiryState)return;
+  const next=InquiryLab.save(inquiryStore,inquiryState,new Date().toISOString());
+  if(write("inquiry",next)){inquiryStore=next;inquiryDirty.delete(inquiryState.id);inquiryMessage="この端末に保存しました。あとで続きから開けます。"}
+  else inquiryMessage="保存できたか確認できませんでした。画面内の記録をJSONや印刷で残して、保存状況を確認してください。";
+  inquiryUpdate(inquiryState,"inquiry-save");
+ }
+ function inquiryExport(){
+  if(!inquiryState)return;
+  try{
+   const records={inquiry:InquiryLab.save(InquiryLab.emptyStore(),inquiryState,new Date().toISOString())};
+   const payload={appId:"denki-no-hoshi",schemaVersion:1,createdAt:new Date().toISOString(),records},content=JSON.stringify(payload,null,2);
+   DenkiBackup.parse(content);
+   const blob=new Blob([content],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+   a.href=url;a.download="denki-inquiry-"+inquiryState.id+"-"+new Date().toISOString().slice(0,10)+".json";
+   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   inquiryMessage="この画面のノートを書き出しました。ダウンロード先を確認してください。端末内の保存は変更していません。";
+  }catch{inquiryMessage="書き出せませんでした。画面内の記録は残っています。印刷で残すこともできます。"}
+  inquiryUpdate(inquiryState,"inquiry-export");
+ }
+ function inquiryPrintPreview(){
+  if(!inquiryState)return;inquiryConfirm=null;
+  setPage(homeLink()+InquiryUI.printPreview(inquiryState),false);
+ }
+ function inquiryReturn(){
+  if(!inquiryState)return;course=ComparisonLab.scene(inquiryState.id).course;
+  setPage(homeLink()+'<div id="inquiry-workspace">'+inquiryContent()+'</div>');
+ }
+ function inquiryDelete(){
+  if(!inquiryState||inquiryConfirm!=="delete")return;
+  const next=InquiryLab.remove(inquiryStore,inquiryState.id);
+  if(write("inquiry",next)){inquiryStore=next;inquiryDirty.add(inquiryState.id);inquiryMessage="このテーマの保存を削除しました。画面内の実験は残っています。"}
+  else inquiryMessage="削除できたか確認できませんでした。画面内の記録は残っています。保存状況を確認してください。";
+  inquiryConfirm=null;inquiryUpdate(inquiryState,"inquiry-save");
+ }
  const bookAnswers={};let bookProgress=ElectricityBook.normalize(read("encyclopedia",null)),bookGrade="all",bookCategory="all",bookTopic=null,bookSaveFailed=false;
 function bookList(grade=bookGrade,category=bookCategory){
  resetNav();course=null;bookGrade=ElectricityBook.validGrade(grade);bookCategory=ElectricityBook.validCategory(category);bookTopic=null;
@@ -648,6 +720,7 @@ function backupApply(){
   if(d.albums)albums=d.albums;
   if(d.encyclopedia)bookProgress=ElectricityBook.normalize({schemaVersion:1,mastered:{...d.encyclopedia.mastered,...bookProgress.mastered}});
   if(d.inventions){inventStore=InventionLab.normalizeStore(d.inventions);for(const id of Object.keys(inventSessions))if(!inventSessions[id]?.dirty)delete inventSessions[id]}
+  if(d.inquiry){inquiryStore=d.inquiry;for(const id of Object.keys(inquirySessions))if(!inquiryDirty.has(id))delete inquirySessions[id]}
   if(d["learning-nav"])navigation=learning.normalize(d["learning-nav"]);
   if(typeof d["course-motion"]==="boolean")courseMotion=d["course-motion"];
   backupPage(r.message+" 未保存の発明編集は、開いている画面内で保持します。");
@@ -660,7 +733,7 @@ function backupCancel(){
   resetNav();course=null;
   const done=lessons.filter(l=>completed[l.id]).length;
   setPage(`<section class="hero home-hero"><div><p class="eyebrow">MANABITANE / SCIENCE LAB 01</p><h1>でんきの<span>ほし</span></h1><p class="lead">つなぐ。ためす。発見する。</p><p>豆電球から、micro:bit、そして高校物理まで。<br>自分の手で電気のひみつを見つけよう。</p><div class="progress"><span style="width:${done/lessons.length*100}%"></span></div><p class="tiny">研究記録　${done} / ${lessons.length} ミッション</p></div><svg class="hero-art" viewBox="0 0 290 220" aria-hidden="true"><g fill="none" stroke="#6999ac" stroke-width="3"><path d="M45 145V65H112M178 65H248V145H169M122 145H45"/><circle cx="145" cy="65" r="33" stroke="#fbd780"/><path d="m125 45 40 40m0-40-40 40"/></g><circle cx="145" cy="65" r="48" fill="#fbd780" opacity=".12"/><rect x="122" y="130" width="47" height="30" rx="5" fill="#ddb969"/><rect x="119" y="137" width="5" height="16" fill="#a5b9c5"/><text x="145" y="151" text-anchor="middle" fill="#233b4c" font-size="14" font-weight="bold">1.5V</text><g fill="#83d9d8"><circle cx="45" cy="105" r="5"/><circle cx="248" cy="107" r="5"/><circle cx="88" cy="65" r="5"/><circle cx="210" cy="65" r="5"/></g><text x="145" y="200" text-anchor="middle" font-size="13" fill="#a5c6d6">ELECTRICITY / DISCOVERY</text></svg></section>
-  ${storageWarning()}${quickExperiments()}${learningNavigation()}<div class="extra-learning-entries">${ElectricityBook.entry()}${ComparisonLab.entry()}${InventionLab.entry()}${ElectricityBook.worksheetEntry()}</div><section id="all-courses" tabindex="-1" class="section-head preview-section-head"><div><h2>研究室をのぞいてみよう</h2><p>何が学べるか、絵で確かめよう。</p></div></section><div id="course-motion-stage" class="courses course-preview-grid ${motionClass()}">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length,x=CoursePreview.info[c[0]];return `<button class="course course-with-preview" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-top"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span></span>${CoursePreview.preview(c[0])}<span class="course-copy"><strong class="course-title">${c[2]}</strong><span class="course-learn">${x.learn}</span></span><span class="course-meta"><span class="course-progress-text">${n}/${ls.length} 完了</span><span class="course-arrow">→</span></span></button>`}).join("")}<button class="course free course-with-preview" data-action="free"><span class="course-top"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span></span>${CoursePreview.preview("free")}<span class="course-copy"><strong class="course-title">自由実験室</strong><span class="course-learn">${CoursePreview.info.free.learn}</span></span><span class="course-meta"><span class="course-progress-text">実験をはじめる</span><span class="course-arrow">→</span></span></button></div>
+  ${storageWarning()}${quickExperiments()}${learningNavigation()}<div class="extra-learning-entries">${InquiryUI.entry(null,inquiryStore)}${ElectricityBook.entry()}${ComparisonLab.entry()}${InventionLab.entry()}${ElectricityBook.worksheetEntry()}</div><section id="all-courses" tabindex="-1" class="section-head preview-section-head"><div><h2>研究室をのぞいてみよう</h2><p>何が学べるか、絵で確かめよう。</p></div></section><div id="course-motion-stage" class="courses course-preview-grid ${motionClass()}">${courses.map((c,i)=>{const ls=lessons.filter(l=>l.course===c[0]),n=ls.filter(l=>completed[l.id]).length,x=CoursePreview.info[c[0]];return `<button class="course course-with-preview" style="--accent:${c[4]}" data-course="${c[0]}"><span class="course-top"><span class="course-num">LAB ${String(i+1).padStart(2,"0")}</span><span class="course-grade">${c[1]}</span></span>${CoursePreview.preview(c[0])}<span class="course-copy"><strong class="course-title">${c[2]}</strong><span class="course-learn">${x.learn}</span></span><span class="course-meta"><span class="course-progress-text">${n}/${ls.length} 完了</span><span class="course-arrow">→</span></span></button>`}).join("")}<button class="course free course-with-preview" data-action="free"><span class="course-top"><span class="course-num">FREE LAB</span><span class="course-grade">自由研究</span></span>${CoursePreview.preview("free")}<span class="course-copy"><strong class="course-title">自由実験室</strong><span class="course-learn">${CoursePreview.info.free.learn}</span></span><span class="course-meta"><span class="course-progress-text">実験をはじめる</span><span class="course-arrow">→</span></span></button></div>
   <p class="preview-note">イラストは実験器具のイメージ。コースの中では、条件を選べるミニ実験を試せるよ。</p>
   <section class="lower"><button class="secondary" data-action="backup-page">学習記録のバックアップ・復元</button><button class="secondary" data-action="album">📒 発明アルバム（${albums.length}件）</button><a class="secondary" href="https://www.nhk.or.jp/school/" target="_blank" rel="noopener">NHK for School ↗</a><a class="secondary" href="https://microbit.org/ja/get-started/features/sensors/" target="_blank" rel="noopener">micro:bit センサー動画 ↗</a></section><p class="notice">画面内の低電圧回路は学習用モデルです。実物のショート、家庭用コンセントへの接続は絶対にしないでください。</p>`);
  }
@@ -669,7 +742,7 @@ function backupCancel(){
   resetNav();course=id;saveNavigation({course:id});
   const ls=lessons.filter(l=>l.course===id),tones=["amber","sky","mint","peach","rose","lilac"],next=learning.recommend(id,completed);
   const mission=(l,i)=>`<div class="mission-choice-wrap"><button class="mission mission-card mission-visual-card tone-${tones[i%tones.length]} ${completed[l.id]?"is-complete":""}" data-lesson="${l.id}"><div class="mission-card-top"><span class="number">${String(i+1).padStart(2,"0")}</span><span class="status" aria-label="${completed[l.id]?"完了":"未完了"}">${completed[l.id]?"✓ 完了":"未完了"}</span></div>${missionThumbnail(l.id,true)}<div class="mission-card-copy"><strong>${esc(l.title)}</strong><small>${esc(missionVisual(l.id)?.action||l.desc)}</small></div><span class="mission-card-foot"><span>${l.kind==="board"?"回路を作る":l.kind==="lab"?"実験する":"プログラミング"}</span><span aria-hidden="true">→</span></span></button><button type="button" class="mission-preview-button" data-action="mission-preview-open" data-target="${l.id}" aria-label="${esc(l.title)}のプレビュー">▶ プレビュー</button></div>`;
-  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${esc(g.grade)} / SCIENCE LAB</p><h1>${esc(g.unit)}</h1><p>${esc(g.goal)}</p><p class="tiny">${ls.filter(l=>completed[l.id]).length} / ${ls.length} ミッション完了 ・ ${g.source?"学校の単元に関連":"独自の発展コース"}</p></header><section class="course-next">${next?recommendedHTML(next,"まずはここから","まだ完了していないミッション。ほかの実験から始めても大丈夫。"):"<p>全ミッション完了！ もう一度ためす実験をえらぼう。</p>"}</section><h2 class="mission-select-title">やってみたい実験をえらぶ</h2>${g.themes.map(u=>`<section class="learning-unit" id="${u[0]}"><h3>${esc(u[1])}</h3><p class="mission-group-progress">${u[2].filter(k=>completed[k]).length}/${u[2].length} 完了</p><div class="mission-list">${u[2].map(k=>{const l=learning.lesson(k);return l?mission(l,ls.indexOf(l)):""}).join("")}</div></section>`).join("")}<h2 class="mission-select-title">もっと調べる・くらべる</h2><div class="extra-learning-entries">${ElectricityBook.entry(id)}${ComparisonLab.entry(id)}${InventionLab.entry(id)}${["g3","g4","g5","g6","code"].includes(id)?ElectricityBook.worksheetEntry():""}</div>${ElectricityBook.worksheetPrepEntry(id,true)}${labDemo(id)}${g.source?`<p class="tiny">単元名の参照：<a href="${esc(g.source)}" target="_blank" rel="noopener noreferrer">文部科学省 学習指導要領解説 理科編</a>（平成29年告示、確認 ${LearningNav.checkedAt}）。実験順・発展内容は独自の学習案です。</p>`:"<p class='tiny'>独自の発展学習コースです。学校の履修範囲・順序を保証するものではありません。</p>"}<dialog id="mission-preview-dialog" class="mission-preview-dialog" aria-labelledby="mission-preview-title"></dialog>`);
+  setPage(`${homeLink()}<header class="lesson-head"><p class="eyebrow">${esc(g.grade)} / SCIENCE LAB</p><h1>${esc(g.unit)}</h1><p>${esc(g.goal)}</p><p class="tiny">${ls.filter(l=>completed[l.id]).length} / ${ls.length} ミッション完了 ・ ${g.source?"学校の単元に関連":"独自の発展コース"}</p></header><section class="course-next">${next?recommendedHTML(next,"まずはここから","まだ完了していないミッション。ほかの実験から始めても大丈夫。"):"<p>全ミッション完了！ もう一度ためす実験をえらぼう。</p>"}</section><h2 class="mission-select-title">やってみたい実験をえらぶ</h2>${g.themes.map(u=>`<section class="learning-unit" id="${u[0]}"><h3>${esc(u[1])}</h3><p class="mission-group-progress">${u[2].filter(k=>completed[k]).length}/${u[2].length} 完了</p><div class="mission-list">${u[2].map(k=>{const l=learning.lesson(k);return l?mission(l,ls.indexOf(l)):""}).join("")}</div></section>`).join("")}<h2 class="mission-select-title">もっと調べる・くらべる</h2><div class="extra-learning-entries">${InquiryUI.entry(id,inquiryStore)}${ElectricityBook.entry(id)}${ComparisonLab.entry(id)}${InventionLab.entry(id)}${["g3","g4","g5","g6","code"].includes(id)?ElectricityBook.worksheetEntry():""}</div>${ElectricityBook.worksheetPrepEntry(id,true)}${labDemo(id)}${g.source?`<p class="tiny">単元名の参照：<a href="${esc(g.source)}" target="_blank" rel="noopener noreferrer">文部科学省 学習指導要領解説 理科編</a>（平成29年告示、確認 ${LearningNav.checkedAt}）。実験順・発展内容は独自の学習案です。</p>`:"<p class='tiny'>独自の発展学習コースです。学校の履修範囲・順序を保証するものではありません。</p>"}<dialog id="mission-preview-dialog" class="mission-preview-dialog" aria-labelledby="mission-preview-title"></dialog>`);
  }
  function begin(l,recordNavigation=true){
    if(!l)return home();
@@ -1786,6 +1859,22 @@ function backupCancel(){
     case "rgb-channel":rgbLabAction("channel",target);break;
     case "rgb-preset":rgbLabAction("preset",target);break;
     case "kettle-water":case "kettle-power":case "lamp-hours":case "lamp-count":case "lamp-rate":householdEnergyAction(name,target);break;
+    case "inquiry-list":inquiryList(target);break;
+    case "inquiry-open":inquiryOpen(target);break;
+    case "inquiry-choice":if(inquiryState){const [side,value]=String(target).split(":");inquiryUpdate(InquiryLab.choose(inquiryState,side,+value),name,target)}break;
+    case "inquiry-predict":if(inquiryState)inquiryUpdate(InquiryLab.predict(inquiryState,target),name,target);break;
+    case "inquiry-measure":if(inquiryState)inquiryUpdate(InquiryLab.measure(inquiryState),name,target,"#iq-results");break;
+    case "inquiry-answer":if(inquiryState)inquiryUpdate(InquiryLab.answer(inquiryState,target),name,target,"#iq-feedback");break;
+    case "inquiry-hint":if(inquiryState){inquiryHintOpen=!inquiryHintOpen;inquiryUpdate(inquiryHintOpen?InquiryLab.hint(inquiryState):inquiryState,name)}break;
+    case "inquiry-next":if(inquiryState){inquiryHintOpen=false;inquiryUpdate(InquiryLab.next(inquiryState),name);focusPageTitle();window.scrollTo(0,0)}break;
+    case "inquiry-save":inquirySave();break;
+    case "inquiry-export":inquiryExport();break;
+    case "inquiry-print-preview":inquiryPrintPreview();break;
+    case "inquiry-return":inquiryReturn();break;
+    case "inquiry-restart-request":case "inquiry-delete-request":if(inquiryState){inquiryConfirm=name==="inquiry-delete-request"?"delete":"restart";inquiryUpdate(inquiryState,name,target,"#iq-confirm")}break;
+    case "inquiry-confirm-cancel":inquiryConfirm=null;inquiryUpdate(inquiryState,"inquiry-save");break;
+    case "inquiry-delete":inquiryDelete();break;
+    case "inquiry-restart":if(inquiryState&&inquiryConfirm==="restart"){inquiryHintOpen=false;inquiryUpdate(InquiryLab.restart(inquiryState));focusPageTitle();window.scrollTo(0,0)}break;
     case "compare-open":comparePage(target);break;
     case "compare-choice":{if(compareState){const [side,n]=String(target).split(":");updateCompare(ComparisonLab.choose(compareState,side,+n),name,target)}break}
     case "compare-predict":if(compareState)updateCompare(ComparisonLab.predict(compareState,target),name,target);break;
@@ -1847,7 +1936,7 @@ function backupCancel(){
   if(d.coilCore||d.coilObject){const p=parts.find(x=>x.id===selected&&x.type==="coil");if(p){checkpoint();if(d.coilCore)p.core=d.coilCore==="yes";if(d.coilObject)p.magneticObject=d.coilObject;updateWorkspace()}return}
   if(d.wirePick!==undefined){selectWire(+d.wirePick);return}
   if(d.wireStyle){if(wireSelected!==null){checkpoint();wireMeta(wireSelected,undefined,d.wireStyle)}else wireStyle=d.wireStyle;updateWorkspace();return}
-  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","worksheet-batch-open","worksheet-batch-preview","worksheet-guide","worksheet-guide-add","worksheet-bridge","worksheet-prep","worksheet-prep-preview","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
+  if(d.action){action(d.action,d.target);if(["home","back","free","album","next","nav-clear","inquiry-list","inquiry-open","inquiry-return","inquiry-print-preview","compare-open","book-open","book-topic","book-back","appliance-open","appliance-topic","home-energy-open","worksheet-list","worksheet-open","worksheet-lab","worksheet-batch-open","worksheet-batch-preview","worksheet-guide","worksheet-guide-add","worksheet-bridge","worksheet-prep","worksheet-prep-preview","invent-list","invent-open","backup-page"].includes(d.action))focusPageTitle();return}if(d.course){coursePage(d.course);focusPageTitle();return}if(d.lesson){begin(lessons.find(l=>l.id===d.lesson));focusPageTitle();return}
   if(d.album!==undefined){const a=albums[+d.album];free();parts=clone(a.parts);wires=clone(a.wires);updateWorkspace();return}
   if(d.deleteAlbum!==undefined){if(confirm("このかいろを けしますか？")){const next=albums.filter((_,i)=>i!==+d.deleteAlbum);if(write("albums",next)){albums=next;album()}else notify("削除できません。別の画面で記録が変更されたか、保存領域を確認してください。")}return}
   if(d.quiz!==undefined){quiz=+d.quiz;feedback="";refreshFooter();return}
@@ -1894,7 +1983,7 @@ function backupCancel(){
  app.addEventListener("cancel",e=>{if(e.target.id==="mission-preview-dialog"){e.preventDefault();closeMissionPreview()}else if(e.target.id==="wire-confirm-dialog"){e.preventDefault();closeWireConfirm()}},true);
  app.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("svg [role='button']")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
  app.addEventListener("input",e=>{
-  const t=e.target;if(t.id==="iv-note"||t.id==="iv-prediction"||t.id==="iv-name"){inventText(t.id.slice(3),t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.dataset.ivTrialRange){inventTrialRange(t.dataset.ivTrialRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
+  const t=e.target;if(t.id==="iq-reason"||t.id==="iq-question"){inquiryText(t.id.slice(3),t.value);return}if(t.id==="iv-note"||t.id==="iv-prediction"||t.id==="iv-name"){inventText(t.id.slice(3),t.value);return}if(t.dataset.inventRange){inventRange(t.dataset.inventRange,+t.value);return}if(t.dataset.ivTrialRange){inventTrialRange(t.dataset.ivTrialRange,+t.value);return}if(t.id==="compare-note"&&compareState){compareState.note=t.value.slice(0,2000);const output=$("#compare-print-note");if(output)output.textContent=compareState.note;return}if(t.id==="memo"){pred=t.value;return}
   if(t.dataset.lab){applyLabValue(t.dataset.lab,Number(t.value));return}
   if(["sensor","threshold","delay"].includes(t.id)){setProgramValue(t.id,+t.value);return}
   if(t.id==="coil-turns"){

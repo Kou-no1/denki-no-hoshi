@@ -1,0 +1,210 @@
+/* Isolated local browser acceptance tests. All learner records are synthetic. */
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http");
+const {execFileSync}=require("node:child_process"),{chromium}=require("playwright");
+const Inquiry=require("./inquiry-lab.js");
+const ROOT=__dirname,SCOPE="/denki-no-hoshi/",OUT=path.join(ROOT,"visual-qa","inquiry");
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp"};
+const server=http.createServer((req,res)=>{
+ let pathname;try{pathname=new URL(req.url,"http://127.0.0.1").pathname;if(!pathname.startsWith(SCOPE))throw Error();pathname=decodeURIComponent(pathname.slice(SCOPE.length))||"index.html"}catch{res.writeHead(404);res.end();return}
+ const target=path.resolve(ROOT,pathname);
+ if(!target.startsWith(ROOT+path.sep)||!mime[path.extname(target)]||!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404);res.end();return}
+ res.writeHead(200,{"Content-Type":mime[path.extname(target)],"Cache-Control":"no-cache"});fs.createReadStream(target).pipe(res);
+});
+const key="denki-v1:inquiry",legacy={
+ "denki-v1:completed":'{ "3-1" : true }',
+ "denki-v1:albums":"[]",
+ "denki-v1:encyclopedia":'{"schemaVersion":1,"mastered":{"battery":true}}',
+ "denki-v1:inventions":'{"schemaVersion":1,"designs":{}}',
+ "denki-v1:learning-nav":'{"schemaVersion":1,"course":null,"last":null}',
+ "denki-v1:course-motion":"false"
+};
+const action=(p,name,target)=>p.locator('[data-action="'+name+'"]'+(target===undefined?"":'[data-target="'+target+'"]')).first();
+const click=async(p,name,target)=>action(p,name,target).click();
+const plain=locator=>locator.evaluate(el=>{const n=el.cloneNode(true);n.querySelectorAll("rt,rp").forEach(x=>x.remove());return n.textContent});
+const raw=page=>page.evaluate(k=>localStorage.getItem(k),key);
+const oldRaw=page=>page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(legacy));
+async function noOverflow(page,label){const size=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth}));assert(size.document<=size.viewport+2,label+" overflows: "+JSON.stringify(size))}
+async function focused(page,selector,label){
+ const focus=await page.locator(selector).evaluate(el=>{const r=(el.querySelector("h2")||el).getBoundingClientRect();return {active:document.activeElement===el,top:r.top,bottom:r.bottom,height:innerHeight}});
+ assert(focus.active,label+" focus missing");assert(focus.top>=-2&&focus.top<focus.height-20,label+" focus starts outside viewport: "+JSON.stringify(focus));
+}
+async function exported(page){
+ const pending=page.waitForEvent("download");await click(page,"inquiry-export");const download=await pending;
+ const data=JSON.parse(fs.readFileSync(await download.path(),"utf8"));
+ assert.equal(data.appId,"denki-no-hoshi");assert.equal(data.schemaVersion,1);assert(data.records.inquiry);Inquiry.validateStore(data.records.inquiry);
+ return {data,file:await download.path(),name:download.suggestedFilename()};
+}
+let browser,base;const errors=[],missing=[];
+async function contextWith(inquiryRaw=null,quota=false){
+ const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true,reducedMotion:"reduce"});
+ await context.addInitScript(({legacy,inquiryRaw,key,quota})=>{
+  if(!location.pathname.startsWith("/denki-no-hoshi/"))return;
+  if(!localStorage.getItem("inquiry-browser-qa-seeded")){
+   for(const [k,v] of Object.entries(legacy))localStorage.setItem(k,v);
+   if(inquiryRaw!==null)localStorage.setItem(key,inquiryRaw);
+   localStorage.setItem("inquiry-browser-qa-seeded","1");
+  }
+  if(quota){const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===key)throw new DOMException("Synthetic quota limit","QuotaExceededError");return original.call(this,k,v)}}
+ },{legacy,inquiryRaw,key,quota});
+ context.on("page",page=>{
+  page.on("pageerror",error=>errors.push(String(error)));
+  page.on("response",r=>{if(r.url().startsWith(base)&&r.status()>=400)missing.push(r.status()+" "+r.url())});
+ });
+ return context;
+}
+async function home(page){await page.goto(base);await action(page,"inquiry-list").waitFor({state:"visible"})}
+async function open(page,id="switch"){await home(page);await click(page,"inquiry-list");await click(page,"inquiry-open",id);await page.locator(".iq-workbench").waitFor({state:"visible"})}
+async function finishRound(page,prediction,answer){await click(page,"inquiry-predict",prediction);await click(page,"inquiry-measure");await click(page,"inquiry-answer",answer)}
+async function layoutExtensions(){
+ const cases=[{name:"landscape",width:844,height:390,cssZoom:1},{name:"css-zoom-200",width:1280,height:900,cssZoom:2}];
+ for(const spec of cases){
+  const c=await contextWith(),p=await c.newPage();
+  try{
+   await p.setViewportSize({width:spec.width,height:spec.height});await open(p);
+   if(spec.cssZoom!==1)await p.evaluate(zoom=>{document.documentElement.style.zoom=String(zoom)},spec.cssZoom);
+   await noOverflow(p,spec.name+" prediction");assert.equal(await p.locator("#iq-results").count(),0);
+   await click(p,"inquiry-predict","unsure");await focused(p,'[data-action="inquiry-predict"][data-target="unsure"]',spec.name+" prediction");
+   await click(p,"inquiry-measure");await focused(p,"#iq-results",spec.name+" observation");await noOverflow(p,spec.name+" observation");
+   await click(p,"inquiry-answer","b");await p.locator("#iq-reason").fill(spec.name+" synthetic observation");await click(p,"inquiry-save");
+   await focused(p,'[data-action="inquiry-save"]',spec.name+" save");await noOverflow(p,spec.name+" save");
+   const saved=JSON.parse(await raw(p));Inquiry.validateStore(saved);assert.equal(saved.entries.switch.state.rounds[0].reason,spec.name+" synthetic observation");
+   assert.deepEqual(await oldRaw(p),legacy);
+  }catch(error){await p.screenshot({path:path.join(OUT,spec.name+"-failure.png"),fullPage:true});throw error}finally{await c.close()}
+ }
+ const coverage={cases,browserNativeZoomVerified:false,notes:"CSS zoom=2 is a layout enlargement approximation, not a test of browser-native zoom. Synthetic Chromium viewports, not physical devices."};
+ fs.writeFileSync(path.join(OUT,"layout-extensions.json"),JSON.stringify(coverage,null,2));
+ console.log("OK: 844x390 landscape and 1280x900 CSS 200% layout enlargement; prediction, observation, save, overflow and focus. Browser-native zoom remains unverified.");
+ return coverage;
+}
+async function main(){
+ fs.mkdirSync(OUT,{recursive:true});await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve)});base="http://127.0.0.1:"+server.address().port+SCOPE;
+ try{
+  browser=await chromium.launch({headless:true});
+  if(process.argv.includes("--layout-extensions")){await layoutExtensions();assert.deepEqual(errors,[],"browser JavaScript errors");assert.deepEqual(missing,[],"missing local assets");return}
+  const context=await contextWith(),page=await context.newPage();
+  await home(page);await page.evaluate(async()=>{await navigator.serviceWorker.ready});await page.reload();
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:20000});
+  for(const width of [320,375,390,768,1024,1440]){
+   await page.setViewportSize({width,height:900});await open(page);await noOverflow(page,"predict "+width);
+   assert.equal(await page.locator("#iq-results").count(),0,"no result before observation");assert(await action(page,"inquiry-measure").isDisabled());
+   const hitSizes=await page.locator(".iq-predictions button,.iq-options button").evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.width,r.height]}));
+   assert(hitSizes.every(([w,h])=>w>=48&&h>=48),"48px primary target sizes "+width);
+   const labelsWrapped=await page.locator(".iq-options button").evaluateAll(nodes=>nodes.every(n=>n.children.length===2&&n.lastElementChild.tagName==="SPAN"));
+   assert(labelsWrapped,"ruby and plain text must share one flex label, keeping character order "+width);
+   const motion=await page.locator(".iq-shell *").evaluateAll(nodes=>nodes.every(n=>{const s=getComputedStyle(n);return s.animationName==="none"&&s.transitionDuration==="0s"}));
+   assert(motion,"reduced-motion styles "+width);
+   if(width===390)await page.screenshot({path:path.join(OUT,"mobile-predict.png"),fullPage:true});
+   const conditions=await page.locator(".iq-options button[aria-pressed=true]").evaluateAll(nodes=>nodes.map(n=>n.dataset.target));
+   await click(page,"inquiry-hint");assert(await page.locator("#iq-hint").isVisible());
+   assert.deepEqual(await page.locator(".iq-options button[aria-pressed=true]").evaluateAll(nodes=>nodes.map(n=>n.dataset.target)),conditions);
+   await click(page,"inquiry-hint");
+   const prediction=action(page,"inquiry-predict","unsure");await prediction.focus();await prediction.press("Enter");
+   await focused(page,'[data-action="inquiry-predict"][data-target="unsure"]',"prediction "+width);
+   assert.equal(await page.locator("#iq-results").count(),0,"prediction does not reveal measurements");
+   await click(page,"inquiry-measure");await page.locator("#iq-results").waitFor({state:"visible"});await focused(page,"#iq-results","observation "+width);
+   const values=await page.locator("#iq-results .iq-table tbody").textContent();assert.equal(await page.locator("#iq-feedback").count(),0);
+   await click(page,"inquiry-hint");assert.equal(await page.locator("#iq-results .iq-table tbody").textContent(),values,"hint preserves measurements");
+   await click(page,"inquiry-answer","a");assert((await plain(page.locator("#iq-feedback"))).includes("表の数をもう一度"));
+   await click(page,"inquiry-answer","b");assert((await plain(page.locator("#iq-feedback"))).includes("測定結果と合っている"));
+   await page.locator("#iq-reason").fill("スイッチを閉じると電気の通り道が輪になった。");await page.locator("#iq-question").fill("別の電池でも同じかな？");
+   await noOverflow(page,"first evidence "+width);
+   if(width===390)await page.screenshot({path:path.join(OUT,"mobile-result.png"),fullPage:true});
+   await click(page,"inquiry-next");assert((await plain(page.locator(".iq-topline"))).includes("1.2 V"));
+   const labels=await page.locator(".iq-circuit .cl-diagram").allTextContents();assert(labels.every(s=>s.includes("1.2 V")&&!s.includes("1.5 V")));
+   assert.equal(await page.locator("#iq-results").count(),0,"new round hides results again");
+   await finishRound(page,"b","a");await page.locator("#iq-reason").fill("1.2 Vのモデルでも閉じたスイッチの方が大きい。");
+   assert((await plain(page.locator(".iq-finish"))).includes("2回分"));await noOverflow(page,"second evidence "+width);
+   const download=await exported(page),entry=download.data.records.inquiry.entries.switch;
+   assert.equal(entry.state.round,1);assert.equal(entry.state.rounds[0].attempts.length,2);assert.equal(entry.state.rounds[0].attempts[0].answer,"a");
+   assert.equal(entry.state.rounds[0].hintUsed,true);assert.equal(entry.state.rounds[1].hintUsed,false);assert.equal(entry.state.rounds[1].prediction,"b");
+   assert.equal(entry.state.rounds[0].reason,"スイッチを閉じると電気の通り道が輪になった。");assert.equal(await raw(page),null,"export does not save implicitly");
+   assert.deepEqual(await oldRaw(page),legacy,"six legacy records stay byte-for-byte unchanged");
+   if(width===390){
+    await click(page,"inquiry-print-preview");assert.equal(await page.locator(".iq-print-sheet").count(),2);await noOverflow(page,"print preview phone");
+    await page.screenshot({path:path.join(OUT,"mobile-print-preview.png"),fullPage:true});await click(page,"inquiry-return");
+   }
+  }
+  console.log("OK: six-width two-round inquiry, keyboard focus, hidden results, hints, evidence history, export and untouched legacy records");
+
+  // Explicit persistence, continuation and one printed page per short round.
+  await click(page,"inquiry-save");const saved=await raw(page);assert(saved);Inquiry.validateStore(JSON.parse(saved));
+  assert((await plain(page.locator("#iq-save-status"))).includes("保存"));await open(page);assert((await plain(page.locator(".iq-topline"))).includes("実験 2"));
+  assert.equal(await page.locator("#iq-reason").inputValue(),"1.2 Vのモデルでも閉じたスイッチの方が大きい。");
+  await page.setViewportSize({width:1280,height:900});await page.screenshot({path:path.join(OUT,"desktop-result.png"),fullPage:true});
+  await click(page,"inquiry-print-preview");await page.screenshot({path:path.join(OUT,"desktop-print-preview.png"),fullPage:true});
+  await page.emulateMedia({media:"print"});
+  assert.equal(await page.locator(".iq-print-toolbar").evaluate(el=>getComputedStyle(el).display),"none");
+  assert.equal(await page.locator(".site-header").evaluate(el=>getComputedStyle(el).display),"none");
+  const pdf=path.join(OUT,"two-round-notebook.pdf");await page.pdf({path:pdf,preferCSSPageSize:true,printBackground:true});
+  const info=execFileSync("pdfinfo",[pdf],{encoding:"utf8"}),text=execFileSync("pdftotext",["-layout",pdf,"-"],{encoding:"utf8"});
+  assert(/Pages:\s+2\b/.test(info),"two rounds should fit two A4 pages:\n"+info);
+  const pageSize=info.match(/Page size:\s+(\d+\.\d+) x (\d+\.\d+) pts/);
+  assert(pageSize&&Math.abs(Number(pageSize[1])-595.28)<1&&Math.abs(Number(pageSize[2])-841.89)<1,"A4 page size");
+  for(const phrase of ["1.5 V","1.2 V","スイッチを閉じると","1.2 Vのモデルでも","最初の回答","manabitane.jp"])assert(text.includes(phrase),"printed evidence: "+phrase);
+  assert(!text.includes("この端末に保存する"),"app controls are not printed");
+  await page.emulateMedia({media:"screen"});await click(page,"inquiry-return");
+  const json=await exported(page);fs.copyFileSync(json.file,path.join(OUT,"two-round-notebook.json"));assert.equal(await raw(page),saved);
+  await context.setOffline(true);await page.reload();await click(page,"inquiry-list");await click(page,"inquiry-open","switch");
+  assert.equal(await page.locator("#iq-reason").inputValue(),"1.2 Vのモデルでも閉じたスイッチの方が大きい。");
+  assert.equal(await page.locator(".iq-circuit").count(),2);await context.setOffline(false);
+  console.log("OK: explicit save, reload continuation, offline new assets and two-page A4 PDF with both source voltages and evidence history");
+
+  // Same-condition comparisons and retained notes after a change.
+  await open(page,"resistance");await page.screenshot({path:path.join(OUT,"desktop-predict.png"),fullPage:true});
+  await click(page,"inquiry-choice","b:0");assert((await plain(page.locator(".iq-condition-status"))).includes("同じ条件"));
+  await finishRound(page,"same","same");await page.locator("#iq-reason").fill("同じ条件は同じ値だった。");
+  await click(page,"inquiry-hint");await click(page,"inquiry-choice","b:1");assert.equal(await page.locator("#iq-results").count(),0);
+  const reset=(await exported(page)).data.records.inquiry.entries.resistance.state.rounds[0];
+  assert.equal(reset.reason,"同じ条件は同じ値だった。");assert.equal(reset.hintUsed,true);assert.deepEqual(reset.attempts,[]);assert.equal(reset.prediction,null);
+  await click(page,"inquiry-save");const both=JSON.parse(await raw(page));assert(both.entries.switch&&both.entries.resistance);
+  await open(page,"switch");await page.locator(".iq-manage summary").click();await click(page,"inquiry-delete-request");
+  await focused(page,"#iq-confirm","delete confirmation");await click(page,"inquiry-confirm-cancel");assert.equal(await page.locator("#iq-confirm").count(),0);assert(JSON.parse(await raw(page)).entries.switch);
+  await page.locator(".iq-manage summary").click();await click(page,"inquiry-delete-request");await click(page,"inquiry-delete");
+  const deleted=JSON.parse(await raw(page));assert(!deleted.entries.switch);assert.deepEqual(deleted.entries.resistance,both.entries.resistance);
+  assert(await page.locator("#iq-reason").isVisible(),"deleting a saved copy leaves current work visible");
+  assert.deepEqual(await oldRaw(page),legacy);
+  console.log("OK: same conditions, change resets, explicit cancel/delete, other notebooks and legacy records preserved");
+
+  // An unfinished printable sheet must not leak results; long writing must continue without truncation.
+  await open(page,"cell-connection");await click(page,"inquiry-print-preview");
+  assert.equal(await page.locator(".iq-print-sheet").count(),1);assert.equal(await page.locator(".iq-print-sheet .iq-table,.iq-print-sheet .iq-chart").count(),0);
+  await page.emulateMedia({media:"print"});const unfinishedPDF=path.join(OUT,"unmeasured-notebook.pdf");
+  await page.pdf({path:unfinishedPDF,preferCSSPageSize:true,printBackground:true});
+  const unfinishedText=execFileSync("pdftotext",["-layout",unfinishedPDF,"-"],{encoding:"utf8"});
+  assert(unfinishedText.includes("まだ測定していません"));assert(!unfinishedText.includes("0.218"));
+  assert(/Pages:\s+1\b/.test(execFileSync("pdfinfo",[unfinishedPDF],{encoding:"utf8"})));
+  await page.emulateMedia({media:"screen"});await open(page,"bulb-connection");await finishRound(page,"b","b");
+  const longReason=("理由の始まり。"+"条件を一つ変えて結果を比べた。".repeat(90)).slice(0,980)+"理由の最後XYZ";
+  const longQuestion=("次の問い。"+"同じにする条件を確かめて説明したい。".repeat(90)).slice(0,980)+"問いの最後ABC";
+  await page.locator("#iq-reason").fill(longReason);await page.locator("#iq-question").fill(longQuestion);await click(page,"inquiry-print-preview");
+  await page.setViewportSize({width:390,height:844});await noOverflow(page,"long print preview phone");
+  await page.emulateMedia({media:"print"});const longPDF=path.join(OUT,"long-writing-notebook.pdf");await page.pdf({path:longPDF,preferCSSPageSize:true,printBackground:true});
+  const longText=execFileSync("pdftotext",["-layout",longPDF,"-"],{encoding:"utf8"}).replace(/\s/g,"");
+  assert(longText.includes(longReason)&&longText.includes(longQuestion),"all long writing survives page breaks");
+  const longPages=Number(execFileSync("pdfinfo",[longPDF],{encoding:"utf8"}).match(/Pages:\s+(\d+)/)[1]);assert(longPages>1,"long writing continues to later pages");
+  await page.emulateMedia({media:"screen"});assert.deepEqual(await oldRaw(page),legacy);
+  console.log("OK: unmeasured PDF hides results; long writing continues intact across "+longPages+" pages");
+
+  // A corrupt/future stored record is never silently repaired or overwritten.
+  for(const invalid of ["{broken",'{"schemaVersion":999,"entries":{}}']){
+   const c=await contextWith(invalid),p=await c.newPage();await open(p);await click(p,"inquiry-predict","a");await click(p,"inquiry-save");
+   assert.equal(await raw(p),invalid);assert((await plain(p.locator("#iq-save-status"))).includes("保存でき"));assert.deepEqual(await oldRaw(p),legacy);await c.close();
+  }
+  const q=await contextWith(null,true),qp=await q.newPage();await open(qp);await click(qp,"inquiry-predict","a");await click(qp,"inquiry-save");
+  assert.equal(await raw(qp),null);assert((await plain(qp.locator("#iq-save-status"))).includes("保存でき"));assert.deepEqual(await oldRaw(qp),legacy);await q.close();
+
+  // Two genuine tabs share storage; a stale writer must leave the other tab's result unchanged.
+  const multi=await contextWith(),first=await multi.newPage(),second=await multi.newPage();
+  await open(first,"cell-count");await finishRound(first,"b","b");await first.locator("#iq-reason").fill("first tab unsaved");
+  await open(second,"cell-count");await finishRound(second,"b","b");await second.locator("#iq-reason").fill("second tab saved");await click(second,"inquiry-save");
+  const other=await raw(second);assert(other);await click(first,"inquiry-save");assert.equal(await raw(first),other);
+  assert((await plain(first.locator("#iq-save-status"))).includes("保存でき"));assert.equal(await first.locator("#iq-reason").inputValue(),"first tab unsaved");
+  assert.deepEqual(await oldRaw(first),legacy);await multi.close();
+  console.log("OK: malformed/future data, quota failures and multi-tab conflicts preserve original storage and unsaved edits");
+  const layouts=await layoutExtensions();
+  assert.deepEqual(errors,[],"browser JavaScript errors");assert.deepEqual(missing,[],"missing local assets");
+  fs.writeFileSync(path.join(OUT,"acceptance.json"),JSON.stringify({widths:[320,375,390,768,1024,1440],layouts,pdfPages:2,keyboard:true,reducedMotion:true,legacyUnchanged:true,offline:true,storageFailures:["malformed","future","quota","multi-tab"],browser:"Chromium",note:"Synthetic browser tests; physical devices, printing and learning effectiveness unverified."},null,2));
+  console.log("OK: inquiry browser acceptance complete; artifacts in visual-qa/inquiry");
+ }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve))}
+}
+main().catch(error=>{console.error(error);process.exitCode=1});
