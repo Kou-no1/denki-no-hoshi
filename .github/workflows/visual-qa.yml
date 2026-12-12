@@ -5,6 +5,7 @@ on:
       - fix/visual-quality-v0.7
       - feature/invention-condition-map
       - feature/guided-inquiry-v0.8
+      - feature/guided-inquiry-v0.9
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +24,7 @@ jobs:
       - run: node tests.cjs
       - run: node tests-pwa.cjs
       - run: node tests-inquiry.cjs
+      - run: node tests-inquiry-extension.cjs
       - run: node tests-inquiry-backup.cjs
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium

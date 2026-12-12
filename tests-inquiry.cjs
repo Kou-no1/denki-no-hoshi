@@ -16,7 +16,7 @@ function expected(id,choice,voltage){
 function measured(id="switch",prediction="unsure"){return Inquiry.measure(Inquiry.predict(Inquiry.start(id),prediction))}
 function transfer(id){const first=measured(id);return Inquiry.next(Inquiry.answer(first,Inquiry.derive(first).winner))}
 let numericalCases=0;
-for(const id of Inquiry.ids)for(const voltage of [1.5,1.2]){
+for(const id of Comparison.scenes.map(s=>s.id))for(const voltage of [1.5,1.2]){
  for(const choice of [0,1]){
   const model=Comparison.measure(id,choice,Circuit,{cellVoltage:voltage}),formula=expected(id,choice,voltage);
   for(const field of ["current","voltage","power"])near(model[field],formula[field],id+" "+choice+" "+voltage+" "+field);

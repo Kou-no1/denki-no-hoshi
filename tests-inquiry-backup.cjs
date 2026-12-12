@@ -86,14 +86,14 @@ assert.equal(Object.keys(repeated.changes).length,0);assert.equal(repeated.confl
 const duplicateBefore=raw(mixed);assert(BK.apply(mixed,repeated).ok);assert.deepEqual(raw(mixed),duplicateBefore);
 
 // Every allowed theme fits without removing or evicting another note.
-const full=fixtureStore();assert.equal(Object.keys(full.entries).length,5);
+const full=fixtureStore();assert.equal(Object.keys(full.entries).length,11);
 const fullTarget=storage(oldRaw),fullPlan=BK.plan(BK.snapshot(fullTarget),parse({inquiry:full}));
-assert.equal(fullPlan.added.inquiry,5);assert(BK.apply(fullTarget,fullPlan).ok);assert.equal(BK.summarize(BK.snapshot(fullTarget).data).inquiry,5);
+assert.equal(fullPlan.added.inquiry,11);assert(BK.apply(fullTarget,fullPlan).ok);assert.equal(BK.summarize(BK.snapshot(fullTarget).data).inquiry,11);
 assert.deepEqual(legacyRaw(fullTarget),beforeOld);
 const sixth=clone(full);sixth.entries.unknown=clone(full.entries.switch);
 assert.throws(()=>parse({inquiry:sixth}),/inquiry/);
 const summaryHTML=BK.renderSummary(merge);
-assert(summaryHTML.includes("比較実験ノート 1件"));assert(summaryHTML.includes("全5件まで"));
+assert(summaryHTML.includes("比較実験ノート 1件"));assert(summaryHTML.includes("全11件まで"));
 assert(BK.page(BK.summarize(BK.snapshot(fullTarget).data)).includes("保存ボタンで残した内容が対象"));
 console.log("OK: v1 backup compatibility, two-round notes, current-first merge, duplicates and five-theme capacity");
 
@@ -202,6 +202,6 @@ const rebased=storage({...oldRaw,[prefix+"inquiry"]:JSON.stringify(current)}),re
 rebaseGuard.read("inquiry",IQ.emptyStore());const rebasePlan=BK.plan(BK.snapshot(rebased),parse({inquiry:full}));assert(BK.apply(rebased,rebasePlan).ok);
 assert.equal(rebaseGuard.write("inquiry",twoRounds),false);rebaseGuard.rebase(BK.snapshot(rebased));
 const rebasedStore=JSON.parse(rebased.getItem(prefix+"inquiry"));assert(rebaseGuard.write("inquiry",IQ.save(rebasedStore,checkpoint("switch","QA after restore"),later)));
-assert.equal(Object.keys(JSON.parse(rebased.getItem(prefix+"inquiry")).entries).length,5);assert.deepEqual(legacyRaw(rebased),beforeOld);
+assert.equal(Object.keys(JSON.parse(rebased.getItem(prefix+"inquiry")).entries).length,11);assert.deepEqual(legacyRaw(rebased),beforeOld);
 console.log("OK: rollback before/after commit, concurrent-update preservation and guard rebase");
 console.log("PASS: inquiry backup isolation and compatibility");
