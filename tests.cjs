@@ -1693,3 +1693,58 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(IL.clearFreePixels(state).design.pixels,".".repeat(25));const removed=IL.toggleFreeSensor(state,"temp");assert(!Object.hasOwn(removed.design.rules,"temp"));assert(!Object.hasOwn(removed.trial,"temp"));
  }
  console.log("OK: free invention sensor selection, custom LED pattern, mocked code, strict backup and unchanged legacy records");
+
+
+ // Every combination uses an actual in-range input, independent of fixed grading scenes.
+ {
+ const id=IL.freeId;
+ let state=IL.start(id);
+ for(const sid of ["temp","sound","button"])state=IL.toggleFreeSensor(state,sid);
+ for(const [sid,op,v] of [["light","lte",80],["temp","gte",30],["sound","lt",70],["button","eq",1]]){
+  if(sid!=="button")state=IL.change(state,sid+":op",op);
+  state=IL.change(state,sid+":value",v);
+ }
+ const initial=JSON.stringify(state);
+ for(const join of ["and","or"]){
+  const next=IL.change(state,"join",join),rows=IL.conditionScenes(id,next.design);
+  assert.equal(rows.length,16);assert.equal(new Set(rows.map(r=>r.key)).size,16);
+  assert.equal(rows.filter(r=>r.on).length,join==="and"?1:15);
+  for(const row of rows){
+   const v=row.inputs, bits=[v.light<=80,v.temp>=30,v.sound<70,v.button===1];
+   assert.equal(row.key,bits.map(Number).join(""));
+   assert.equal(row.on,join==="and"?bits.every(Boolean):bits.some(Boolean));
+   assert.equal(row.on,IL.evaluate(id,next.design,v));
+   assert.equal(v.light,bits[0]?80:81);assert.equal(v.temp,bits[1]?30:29);
+   assert.equal(v.sound,bits[2]?69:70);assert.equal(v.button,bits[3]?1:0);
+   const selected=IL.selectConditionScene(next,row.key);
+   assert.equal(JSON.stringify(selected.trial),JSON.stringify(v));
+   for(const key of ["design","dirty","tested","message","caseIndex"])assert.equal(JSON.stringify(selected[key]),JSON.stringify(next[key]));
+  }
+ }
+ assert.equal(JSON.stringify(state),initial);assert.equal(IL.selectConditionScene(state,"2222"),state);
+ assert.equal(IL.selectConditionScene(state,1111),state);assert.equal(IL.conditionScenes("unknown",{}).length,0);
+ // Independently enumerate each sensor's full integer domain across every legal threshold.
+ let checked=0;
+ for(const sid of Object.keys(IL.sensors)){
+  const s=IL.sensors[sid],ops=sid==="button"?["eq"]:["lt","lte","gt","gte"];
+  for(const op of ops)for(let threshold=s.min;threshold<=s.max;threshold++){
+   const design=IL.normalizeDesign(id,{rules:{[sid]:{op,value:threshold}}});
+   const rows=IL.conditionScenes(id,design),match=v=>op==="lt"?v<threshold:op==="lte"?v<=threshold:op==="gt"?v>threshold:op==="gte"?v>=threshold:v===threshold;
+   const domain=Array.from({length:s.max-s.min+1},(_,i)=>i+s.min);
+   for(const ok of [false,true]){
+    const eligible=domain.filter(v=>match(v)===ok),row=rows.find(r=>r.key===String(Number(ok)));
+    assert.equal(!!row,eligible.length>0);
+    if(row){const v=row.inputs[sid];assert(eligible.includes(v));assert.equal(Math.abs(v-threshold),Math.min(...eligible.map(x=>Math.abs(x-threshold))));assert.equal(row.on,ok)}
+    checked++;
+   }
+  }
+ }
+ assert.equal(checked,4508);
+ const fixed={...IL.start("eco-light"),tested:true,message:"keep"};
+ const selected=IL.selectConditionScene(fixed,IL.conditionScenes(fixed.id,fixed.design)[0].key);
+ assert.equal(selected.tested,true);assert.equal(selected.dirty,false);assert.equal(selected.message,"keep");
+ assert.equal(JSON.stringify(IL.report(fixed.id,selected.design)),JSON.stringify(IL.report(fixed.id,fixed.design)));
+ assert(IL.conditionMap(state).includes('data-target="1111"'));
+ assert(IL.conditionMap(IL.clearFreePixels(state)).includes("模様が空"));
+ console.log("OK: condition map, 4508 sensor truth-value checks, 16 combinations for AND/OR, no design or grading mutation");
+ }
