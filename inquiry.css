@@ -51,3 +51,32 @@
  .iq-print-evidence{break-inside:avoid}.iq-print-evidence p{margin:1.5mm 0}.iq-print-writing{margin:3mm 0;padding:2mm 3mm;border:1px solid #666;break-inside:auto}.iq-print-writing h3{break-after:avoid}.iq-print-writing p{min-height:12mm;margin:2mm 0;orphans:2;widows:2}.iq-print-foot{font-size:7.5pt;line-height:1.35;margin-top:3mm;padding-top:2mm;break-inside:avoid}.iq-print-foot p{margin:1mm 0}
  .iq-print-sheet ruby rt{font-size:.52em}.iq-print-blank{min-height:22mm}
 }
+
+/* Direct visual selection and session-only time observation. Print uses the original static diagrams. */
+.iq-apparatus-toggle{display:block;width:100%;min-width:0;padding:8px;background:#fff;border:2px solid #8ca5b4;border-radius:12px;color:#233f50;cursor:pointer;scroll-margin:12px}
+.iq-apparatus-toggle:hover{border-color:#2c536b;background:#f8fbfc}
+.iq-apparatus-toggle:focus-visible,.iq-time-lab button:focus-visible,.iq-time-lab input:focus-visible{outline:3px solid #9b5a18;outline-offset:3px}
+.iq-apparatus-picture{display:block;pointer-events:none}.iq-apparatus-picture .cl-diagram{display:block;width:100%}
+.iq-apparatus-next{display:flex;gap:6px 10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:9px 5px 3px;font-size:13px;text-align:left}
+.iq-apparatus-next>span{font-weight:700;color:#27566a;overflow-wrap:anywhere}
+.iq-grade-filters{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px}
+.iq-grade-filters button{justify-content:center;text-align:center;overflow-wrap:anywhere}
+.iq-time-lab{margin:16px 0;background:#f5f8fa;border:1px solid #9db4c1;border-radius:12px;padding:14px;min-width:0}
+.iq-time-lab summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px}
+.iq-time-lab summary:before{content:"＋";font-weight:700;color:#27566a}.iq-time-lab[open] summary:before{content:"−"}
+.iq-time-head{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:baseline}
+.iq-time-head label{font-weight:700}.iq-time-head output{font-variant-numeric:tabular-nums;color:#27566a;font-weight:700}
+.iq-time-lab input[type=range]{display:block;width:100%;min-height:48px;margin:4px 0;accent-color:#27566a}
+.iq-time-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 12px}
+.iq-time-presets button,.iq-time-play{min-height:48px;white-space:normal;overflow-wrap:anywhere}
+.iq-time-presets button{padding:8px;border:1px solid #8ca5b4;background:#fff;border-radius:9px;color:#233f50;font-weight:700}
+.iq-time-play[hidden]{display:none!important}.iq-time-play{width:100%;margin-bottom:12px}
+.iq-time-tracks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.iq-time-track{min-width:0;display:grid;gap:6px;align-content:start;background:#fff;border:1px solid #a8bcc7;border-radius:10px;padding:12px;text-align:center;overflow-wrap:anywhere}
+.iq-time-symbol{font-size:42px;line-height:1.2;color:#aa681d}.iq-time-lab[data-iq-observation=lamp] .iq-time-symbol{color:#d69523;text-shadow:0 0 12px #f3c966}
+.iq-time-lab[data-iq-observation=lamp] [data-ended=true] .iq-time-symbol{color:#667681;text-shadow:none}
+.iq-time-track[data-ended=true]{border-style:dashed}.iq-time-meter{display:block;height:16px;border:1px solid #90a6b4;background:#e3e9ed;border-radius:4px;overflow:hidden}
+.iq-time-meter i{display:block;height:100%;background:#366b87}.iq-time-track:nth-child(2) .iq-time-meter i{background:#956725;background-image:repeating-linear-gradient(45deg,transparent,transparent 4px,#d6b777 4px,#d6b777 6px)}
+.iq-time-value{font-size:13px}.iq-time-value strong{display:block;font-size:17px;font-variant-numeric:tabular-nums}.iq-time-track small{font-size:12px;color:#435a68}
+@media(max-width:600px){.iq-grade-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.iq-time-lab{padding:10px}.iq-time-track{padding:8px}.iq-apparatus-next{font-size:12px}}
+@media print{.iq-time-lab,.iq-apparatus-next{display:none!important}}

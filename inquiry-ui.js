@@ -4,7 +4,7 @@ const InquiryUI=(()=>{
  const fmt=n=>Number.isFinite(n)?n.toFixed(3):"—";
  const grades={g3:"小3・入門",g4:"小4",g5:"小5",g6:"小6",mid:"中学・発展",high:"高校・物理"};
  const answerLabels={a:"Aのほうが大きい",b:"Bのほうが大きい",same:"AとBは同じ",unsure:"まだわからない"};
- const safety="画面内の低電圧モデルです。実物の配線は先生・保護者と器具の定格・説明書を確認。家庭用電源、ショート、電池の種類・状態が違う並列接続は試さないでください。";
+ const safety="画面内の学習モデルです。実物の配線は先生・保護者と器具の定格・説明書を確認。家庭用電源、ショート、電池の種類・状態が違う並列接続は試さないでください。";
  const model="豆電球は固定抵抗10 Ω、電池1個の内部抵抗は0.15 Ω。電力は明るさの目安で、実物の明るさ・温度・電池の寿命を再現するものではありません。";
  function entry(course=null,store=null){
   if(course&&!InquiryLab.scenes.some(s=>s.course===course))return "";
@@ -33,17 +33,77 @@ const InquiryUI=(()=>{
  }
  function condition(d){
   const r=d.current,s=d.scene;
-  return `<section class="iq-panel iq-conditions"><div class="iq-panel-title"><span class="iq-number">1</span><h2>くらべる条件をえらぶ</h2></div><dl class="iq-condition-summary"><div><dt>変える条件</dt><dd>${esc(s.variable)}</dd></div><div><dt>同じにする条件</dt><dd>${esc(s.fixedLabel)}</dd></div></dl><p class="iq-condition-status">${d.controlled?"AとBは、一つの条件が違うよ。":"AとBは同じ条件。まず同じ結果になるか確かめてもいいよ。"}</p><div class="iq-circuit-pair">${["a","b"].map(k=>`<section class="iq-circuit"><h3>条件 ${k.toUpperCase()}</h3><div class="iq-options" role="group" aria-label="条件 ${k.toUpperCase()}">${s.options.map((o,i)=>`<button data-action="inquiry-choice" data-target="${k}:${i}" aria-pressed="${r[k]===i}"><span class="iq-choice-mark" aria-hidden="true">${r[k]===i?"✓":"○"}</span><span class="iq-option-label">${esc(o)}</span></button>`).join("")}</div>${InquiryLab.diagram(s,r[k],r.measured,r.measured?d.measurements[k]:null,d.settings)}</section>`).join("")}</div><p class="iq-note">測定後に条件を変えると、この回の予想と根拠の回答をやり直します。書いた文は残るので、条件に合わせて見直してね。</p></section>`;
+  return `<section class="iq-panel iq-conditions"><div class="iq-panel-title"><span class="iq-number">1</span><h2>くらべる条件をえらぶ</h2></div><dl class="iq-condition-summary"><div><dt>変える条件</dt><dd>${esc(s.variable)}</dd></div><div><dt>同じにする条件</dt><dd>${esc(s.fixedLabel)}</dd></div></dl><p class="iq-condition-status">${d.controlled?"AとBは、一つの条件が違うよ。":"AとBは同じ条件。まず同じ結果になるか確かめてもいいよ。"}</p><div class="iq-circuit-pair">${["a","b"].map(k=>`<section class="iq-circuit"><h3>条件 ${k.toUpperCase()}</h3><div class="iq-options" role="group" aria-label="条件 ${k.toUpperCase()}">${s.options.map((o,i)=>`<button data-action="inquiry-choice" data-target="${k}:${i}" aria-pressed="${r[k]===i}"><span class="iq-choice-mark" aria-hidden="true">${r[k]===i?"✓":"○"}</span><span class="iq-option-label">${esc(o)}</span></button>`).join("")}</div>${`<button type="button" class="iq-apparatus-toggle" data-action="inquiry-toggle" data-target="${k}" aria-label="条件 ${k.toUpperCase()} を ${esc(s.options[1-r[k]])} に変える"><span class="iq-apparatus-picture" aria-hidden="true">${InquiryLab.diagram(s,r[k],r.measured,r.measured?d.measurements[k]:null,d.settings)}</span><span class="iq-apparatus-next"><b>図を押して切り替え</b><span>${esc(s.options[1-r[k]])} へ →</span></span></button>`}</section>`).join("")}</div><p class="iq-note">図または上のボタンで条件を変えられます。測定後に条件を変えると、この回の予想と根拠の回答をやり直します。書いた文は残るので、条件に合わせて見直してね。</p></section>`;
  }
  function prediction(d){
   const r=d.current,s=d.scene;
   if(r.measured)return `<section class="iq-prediction-record"><strong>測る前の予想</strong><span>${answerLabels[r.prediction]}</span><span>予想と違っても大丈夫。結果を手がかりに考えよう。</span></section>`;
   return `<section class="iq-panel" id="iq-predict"><div class="iq-panel-title"><span class="iq-number">2</span><h2>予想してから測る</h2></div><p>${esc(s.metric)}は、どちらが大きくなるかな？</p><div class="iq-predictions" role="group" aria-label="測る前の予想">${Object.entries(answerLabels).map(([id,label])=>`<button data-action="inquiry-predict" data-target="${id}" aria-pressed="${r.prediction===id}">${esc(label)}</button>`).join("")}</div><button class="primary iq-main-action" data-action="inquiry-measure" ${r.prediction===null?"disabled":""}>AとBを測ってくらべる</button>${r.prediction===null?'<p class="iq-note">予想を一つえらぼう。「まだわからない」でも進めるよ。</p>':""}</section>`;
  }
+
+ function observation(d){
+  const config=InquiryLab.observationConfig(d);
+  if(!config)return "";
+  const initial=InquiryLab.observationFrame(config,0),lamp=config.kind==="lamp";
+  return `<details class="iq-time-lab" data-iq-observation="${config.kind}"><summary>${lamp?"点灯時間を動かして観察する":"充電の経過を動かして観察する"}</summary><p class="iq-note">${lamp?"同じ量のエネルギーから始め、消灯する時点を比べよう。":"A・Bは0 Vから充電を開始し、それぞれの測定時点で表示を止めるモデルです。"}</p><div class="iq-time-head"><label for="iq-time-position">時間を動かす</label><output id="iq-time-readout">0.000 / ${fmt(config.maxTime)} 秒</output></div><input id="iq-time-position" type="range" min="0" max="1000" step="1" value="0" aria-valuetext="0秒"><div class="iq-time-presets" role="group" aria-label="観察する時点"><button type="button" data-iq-seek="start">最初</button><button type="button" data-iq-seek="a">Aの${lamp?"消灯":"測定"}時点</button><button type="button" data-iq-seek="b">Bの${lamp?"消灯":"測定"}時点</button><button type="button" data-iq-seek="end">最後</button></div><button type="button" class="secondary iq-time-play" data-iq-play aria-pressed="false">再生する（全体を約6秒）</button><div class="iq-time-tracks">${initial.tracks.map(track=>`<div class="iq-time-track" data-iq-track="${track.side}" data-ended="false"><strong>${track.side.toUpperCase()}：${esc(track.label)}</strong><span class="iq-time-symbol" aria-hidden="true">${lamp?"●":"▯"}</span><b data-iq-state>${lamp?"点灯中":"充電中"}</b><span class="iq-time-meter" aria-hidden="true"><i data-iq-fill style="width:${track.fraction*100}%"></i></span><span class="iq-time-value">${lamp?"残りのエネルギー":"電圧"} <strong data-iq-value>${fmt(track.value)} ${track.unit}</strong></span><small>${lamp?"消灯":"測定"}時点 ${fmt(track.end)} 秒</small></div>`).join("")}</div><p class="iq-note">再生時間は実際の時間と異なります。観察用の時刻は保存や判定に加えません。</p></details>`;
+ }
+ function hydrate(root,state){
+  const panel=root?.querySelector?.("[data-iq-observation]");
+  if(!panel||panel.dataset.iqBound||!state)return;
+  const config=InquiryLab.observationConfig(InquiryLab.derive(state));
+  if(!config)return;
+  panel.dataset.iqBound="1";
+  const range=panel.querySelector("#iq-time-position"),out=panel.querySelector("#iq-time-readout"),play=panel.querySelector("[data-iq-play]");
+  let elapsed=0,frameId=null,startAt=null,startElapsed=0;
+  const reduced=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduced)play.hidden=true;
+  function paint(time){
+   const frame=InquiryLab.observationFrame(config,time);if(!frame)return;
+   elapsed=frame.elapsed;
+   range.value=String(Math.round(1000*elapsed/frame.maxTime));
+   range.setAttribute("aria-valuetext",fmt(elapsed)+"秒");
+   out.textContent=fmt(elapsed)+" / "+fmt(frame.maxTime)+" 秒";
+   for(const track of frame.tracks){
+    const card=panel.querySelector('[data-iq-track="'+track.side+'"]');
+    card.dataset.ended=String(track.ended);
+    card.querySelector("[data-iq-state]").textContent=frame.kind==="lamp"?(track.ended?"消灯":"点灯中"):(track.ended?"測定時点":"充電中");
+    card.querySelector("[data-iq-fill]").style.width=(100*track.fraction)+"%";
+    card.querySelector("[data-iq-value]").textContent=fmt(track.value)+" "+track.unit;
+   }
+  }
+  function pause(){
+   if(frameId!==null)cancelAnimationFrame(frameId);
+   frameId=null;startAt=null;play.setAttribute("aria-pressed","false");play.textContent="再生する（全体を約6秒）";
+  }
+  function tick(now){
+   if(!panel.isConnected||!panel.open||document.hidden){pause();return}
+   if(startAt===null)startAt=now;
+   const time=Math.min(config.maxTime,startElapsed+(now-startAt)*config.maxTime/6000);
+   paint(time);
+   if(time>=config.maxTime)pause();else frameId=requestAnimationFrame(tick);
+  }
+  range.addEventListener("input",()=>{pause();paint(Number(range.value)*config.maxTime/1000)});
+  panel.addEventListener("click",event=>{
+   const button=event.target.closest("[data-iq-seek],[data-iq-play]");if(!button||!panel.contains(button))return;
+   if(button.hasAttribute("data-iq-seek")){
+    const target=button.dataset.iqSeek;pause();
+    const time=target==="start"?0:target==="end"?config.maxTime:config.tracks.find(t=>t.side===target)?.end;
+    if(Number.isFinite(time))paint(time);
+   }else if(!reduced){
+    if(frameId!==null){pause();return}
+    if(elapsed>=config.maxTime)paint(0);
+    startElapsed=elapsed;startAt=null;play.setAttribute("aria-pressed","true");play.textContent="一時停止";
+    frameId=requestAnimationFrame(tick);
+   }
+  });
+  panel.addEventListener("toggle",()=>{if(!panel.open)pause()});
+  paint(0);
+ }
+
  function results(d){
   if(!d.current.measured)return "";
   const r=d.current,checked=r.attempts.length>0;
-  return `<section class="iq-panel iq-result" id="iq-results" tabindex="-1"><div class="iq-panel-title"><span class="iq-number">3</span><h2>結果から根拠をえらぶ</h2></div>${readings(d)}${chart(d)}<p class="iq-note">小数第3位までのモデル値。比較は丸める前の値で行います。</p><fieldset class="iq-evidence"><legend>表とグラフから言えることは？</legend><div class="iq-evidence-options">${["a","b","same"].map(id=>`<button data-action="inquiry-answer" data-target="${id}" aria-pressed="${r.evidence===id}" ${r.attempts.length>=InquiryLab.maxAttempts?"disabled":""}>${answerLabels[id]}</button>`).join("")}</div></fieldset>${checked?`<div class="iq-feedback" id="iq-feedback" tabindex="-1" role="status"><strong>${d.evidenceCorrect?"測定結果と合っているね。":"表の数をもう一度見てみよう。"}</strong><p>${d.scene.circuit?(d.scene.key==="current"?"電流":"電力"):esc(d.scene.metric)}は A ${fmt(d.measurements.a[d.scene.key])} ${d.scene.unit}、B ${fmt(d.measurements.b[d.scene.key])} ${d.scene.unit}。${answerLabels[d.winner]}という結果だよ。</p><p>${d.controlled?esc(d.scene.explain):"今回は同じ条件を選んだので、結果も同じ。違いを調べるときは、条件を一つ変えてみよう。"}</p></div>`:""}${r.attempts.length>=InquiryLab.maxAttempts?'<p class="iq-note">この条件では12回確認したよ。説明を読んで次へ進むか、条件を変えて試してみよう。</p>':""}</section>`;
+  return `<section class="iq-panel iq-result" id="iq-results" tabindex="-1"><div class="iq-panel-title"><span class="iq-number">3</span><h2>結果から根拠をえらぶ</h2></div>${readings(d)}${chart(d)}${observation(d)}<p class="iq-note">小数第3位までのモデル値。比較は丸める前の値で行います。</p><fieldset class="iq-evidence"><legend>表とグラフから言えることは？</legend><div class="iq-evidence-options">${["a","b","same"].map(id=>`<button data-action="inquiry-answer" data-target="${id}" aria-pressed="${r.evidence===id}" ${r.attempts.length>=InquiryLab.maxAttempts?"disabled":""}>${answerLabels[id]}</button>`).join("")}</div></fieldset>${checked?`<div class="iq-feedback" id="iq-feedback" tabindex="-1" role="status"><strong>${d.evidenceCorrect?"測定結果と合っているね。":"表の数をもう一度見てみよう。"}</strong><p>${d.scene.circuit?(d.scene.key==="current"?"電流":"電力"):esc(d.scene.metric)}は A ${fmt(d.measurements.a[d.scene.key])} ${d.scene.unit}、B ${fmt(d.measurements.b[d.scene.key])} ${d.scene.unit}。${answerLabels[d.winner]}という結果だよ。</p><p>${d.controlled?esc(d.scene.explain):"今回は同じ条件を選んだので、結果も同じ。違いを調べるときは、条件を一つ変えてみよう。"}</p></div>`:""}${r.attempts.length>=InquiryLab.maxAttempts?'<p class="iq-note">この条件では12回確認したよ。説明を読んで次へ進むか、条件を変えて試してみよう。</p>':""}</section>`;
  }
  function notes(d){
   if(!d.current.attempts.length)return "";
@@ -74,6 +134,6 @@ const InquiryUI=(()=>{
  function printPreview(state){
   return `<section class="iq-print-preview"><div class="iq-print-toolbar no-print"><h1>実験ノートを見くらべる</h1><p>測定した条件・結果と、自分のことばを残そう。印刷後に絵や気づきを書き足せるよ。</p><div class="iq-bottom-actions"><button class="primary" data-action="print">印刷 / PDFに保存</button><button class="secondary" data-action="inquiry-return">実験にもどる</button><button class="secondary" data-action="inquiry-export">JSONで書き出す</button></div><p class="iq-note">通常は実験1回につきA4縦1ページ。長い記述は次のページに続きます。書き出し・印刷だけでは端末内には保存されません。</p></div>${Array.from({length:state.round+1},(_,i)=>printRound(state,i)).join("")}</section>`;
  }
- return {entry,catalog,render,printPreview,readings,chart};
+ return {entry,catalog,render,printPreview,readings,chart,observation,hydrate};
 })();
 if(typeof module!=="undefined")module.exports=InquiryUI;

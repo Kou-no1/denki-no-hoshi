@@ -242,6 +242,72 @@ async function main(){
   }
   console.log("OK: all seventeen non-circuit inquiry topics, grade entry, both rounds, metric, print and unchanged legacy data");
 
+
+  // Direct diagram toggles on every theme, then time observation without changes to stored data.
+  {
+   const c=await contextWith(),p=await c.newPage();
+   try{
+    await p.setViewportSize({width:390,height:844});
+    for(const id of Inquiry.ids){
+     await open(p,id);
+     const before=await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+     const toggle=action(p,"inquiry-toggle","a");
+     assert.equal(await toggle.count(),1);
+     assert((await toggle.getAttribute("aria-label")).includes(Inquiry.scene(id,0).options[1]));
+     const first=await toggle.locator("svg").getAttribute("aria-label");
+     await toggle.click();
+     assert.equal(await action(p,"inquiry-choice","a:1").getAttribute("aria-pressed"),"true");
+     assert((await plain(p.locator(".iq-condition-status"))).includes("同じ条件"));
+     assert.notEqual(await toggle.locator("svg").getAttribute("aria-label"),first);
+     assert(await toggle.evaluate(el=>el===document.activeElement));
+     await toggle.press("Enter");
+     assert.equal(await action(p,"inquiry-choice","a:0").getAttribute("aria-pressed"),"true");
+     assert.equal(await p.locator("#iq-results,[data-iq-observation]").count(),0);
+     assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+     await noOverflow(p,"diagram switch "+id);
+    }
+   }finally{await c.close()}
+  }
+  for(const id of ["charge-time","lamp-duration"]){
+   const c=await contextWith(),p=await c.newPage();
+   try{
+    await p.setViewportSize({width:320,height:800});await open(p,id);
+    await p.emulateMedia({reducedMotion:"reduce"});
+    await click(p,"inquiry-predict","unsure");await click(p,"inquiry-measure");
+    const panel=p.locator("[data-iq-observation]");
+    assert.equal(await panel.count(),1);
+    await panel.locator("summary").click();
+    assert(await panel.locator("[data-iq-play]").isHidden());
+    const before=await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+    const a=panel.locator('[data-iq-track="a"]'),b=panel.locator('[data-iq-track="b"]');
+    const earlier=id==="charge-time"?"a":"b",early=earlier==="a"?a:b,late=earlier==="a"?b:a;
+    await panel.locator('[data-iq-seek="'+earlier+'"]').click();
+    assert.equal(await early.getAttribute("data-ended"),"true");assert.equal(await late.getAttribute("data-ended"),"false");
+    assert.equal(await early.locator("[data-iq-value]").textContent(),id==="lamp-duration"?"0.000 J":Inquiry.derive(Inquiry.start(id)).measurements.a.value.toFixed(3)+" V");
+    await panel.locator('[data-iq-seek="end"]').click();
+    assert.equal(await a.getAttribute("data-ended"),"true");assert.equal(await b.getAttribute("data-ended"),"true");
+    await panel.locator("#iq-time-position").evaluate(el=>{el.value="0";el.dispatchEvent(new Event("input",{bubbles:true}))});
+    assert.equal(await a.getAttribute("data-ended"),"false");assert.equal(await b.getAttribute("data-ended"),"false");
+    assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+    await noOverflow(p,id+" time observation 320");
+    await panel.screenshot({path:path.join(OUT,"timeline-"+id+"-320.png")});
+    await click(p,"inquiry-toggle","a");
+    assert.equal(await p.locator("#iq-results,[data-iq-observation]").count(),0);
+    assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+    await p.emulateMedia({reducedMotion:"no-preference"});await p.setViewportSize({width:1280,height:900});await open(p,id);
+    await click(p,"inquiry-predict","unsure");await click(p,"inquiry-measure");
+    await panel.locator("summary").click();
+    const play=panel.locator("[data-iq-play]");assert(await play.isVisible());
+    await play.click();await p.waitForFunction(()=>Number(document.querySelector("#iq-time-position").value)>0);
+    await play.click();const frozen=await panel.locator("#iq-time-position").inputValue();await p.waitForTimeout(150);assert.equal(await panel.locator("#iq-time-position").inputValue(),frozen);
+    await play.click();await panel.locator("summary").click();assert.equal(await play.getAttribute("aria-pressed"),"false");
+    await panel.locator("summary").click();await play.click();await click(p,"inquiry-toggle","a");
+    assert.equal(await p.locator("[data-iq-observation]").count(),0);
+    assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   }finally{await c.close()}
+  }
+  console.log("OK: all 22 direct apparatus toggles, focus, hidden results, two timelines, reduced motion, seek/play/pause and storage isolation");
+
   const layouts=await layoutExtensions();
   assert.deepEqual(errors,[],"browser JavaScript errors");assert.deepEqual(missing,[],"missing local assets");
   fs.writeFileSync(path.join(OUT,"acceptance.json"),JSON.stringify({widths:[320,375,390,768,1024,1440],layouts,pdfPages:2,keyboard:true,reducedMotion:true,legacyUnchanged:true,offline:true,storageFailures:["malformed","future","quota","multi-tab"],browser:"Chromium",note:"Synthetic browser tests; physical devices, printing and learning effectiveness unverified."},null,2));
