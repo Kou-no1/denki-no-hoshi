@@ -26,3 +26,5 @@ const Experiments = (function labs(){
  };
  return L;
 })();
+
+if(typeof module!=="undefined")module.exports=Experiments;

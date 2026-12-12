@@ -382,11 +382,11 @@ function diagnosisHTML(result){
  }
  function inquiryList(filter=null){
   resetNav();course=null;inquiryConfirm=null;
-  setPage(homeLink()+storageWarning()+InquiryUI.catalog(inquiryStore,["g3","g4","mid"].includes(filter)?filter:null,inquirySessions));
+  setPage(homeLink()+storageWarning()+InquiryUI.catalog(inquiryStore,["g3","g4","g5","g6","mid"].includes(filter)?filter:null,inquirySessions));
  }
  function inquiryOpen(id){
   if(!InquiryLab.ids.includes(id))id=InquiryLab.ids[0];
-  resetNav();course=ComparisonLab.scene(id).course;
+  resetNav();course=InquiryLab.scene(id).course;
   inquiryState=inquirySessions[id]||InquiryLab.resume(inquiryStore,id)||InquiryLab.start(id);
   if(!inquirySessions[id]&&!inquiryStore.entries[id])inquiryDirty.add(id);
   inquirySessions[id]=inquiryState;inquiryHintOpen=false;inquiryMessage="";inquiryConfirm=null;
@@ -437,7 +437,7 @@ function diagnosisHTML(result){
   setPage(homeLink()+InquiryUI.printPreview(inquiryState),false);
  }
  function inquiryReturn(){
-  if(!inquiryState)return;course=ComparisonLab.scene(inquiryState.id).course;
+  if(!inquiryState)return;course=InquiryLab.scene(inquiryState.id).course;
   setPage(homeLink()+'<div id="inquiry-workspace">'+inquiryContent()+'</div>');
  }
  function inquiryDelete(){
