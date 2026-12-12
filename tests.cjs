@@ -9,7 +9,7 @@ const polarityBoard=l=>{
  return {parts,reversed};
 };
 const app=read("app.js").replace(/\n\s*home\(\);\s*\n}\)\(\);\s*$/,"\n return {begin,home,coursePage,comparePage,bookList,bookDetail,inventOpen,inventList,inventRange,inventText,backupPage,action,save,setAlbumsForTest:v=>{albums=v},getInvent:()=>({inventState,inventStore}),getBook:()=>({bookTopic,bookGrade,bookCategory,bookProgress,bookAnswers}),getCompareState:()=>compareState,boardHTML,boardGoal,programGoal,programTrace,setProgramValue,getProg:()=>progState,missionGoalState,labGraphView,setLab:s=>{labState=s},codeText,Routing,missionVisual,missionPreviewSpec,missionPreviewMarkup,labPresets,labSnap,apparatusValue,apparatusSolar,angleDelta,chargeElapsed,craneNext,lampComparison,lampElapsed,placementCandidate,findPlacement,addBoardPart,connectBoardTerminals,selectBoardPart,getBoard:()=>({parts,wires}),setBoard:(p,w)=>{parts=p;wires=w},setProg:s=>{progState=s}};\n})();");
-vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("inquiry-lab.js")+"\n"+read("inquiry-ui.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
+vm.runInContext(read("circuit.js")+"\n"+read("lessons.js")+"\n"+read("experiments.js")+"\n"+read("learning-nav.js")+"\n"+read("visual-kit.js")+"\n"+read("comparison-lab.js")+"\n"+read("electricity-book.js")+"\n"+read("invention-lab.js")+"\n"+read("inquiry-lab.js")+"\n"+read("inquiry-ui.js")+"\n"+read("research-lab.js")+"\n"+read("backup.js")+"\nvar testApp="+app+"\nvar data={Circuit,Curriculum,Experiments,ComparisonLab,ElectricityBook,InventionLab,DenkiBackup,DenkiVisual,testApp};",ctx);
 const {Circuit:C,Curriculum:D,Experiments:E,testApp:A}=ctx.data;
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 const p=(id,type,value)=>({id,type,value});
@@ -365,9 +365,9 @@ A.home();assert(fake.innerHTML.includes('data-action="backup-page"'));
 const manifest=JSON.parse(read("manifest.webmanifest"));
 assert.equal(manifest.start_url,"./");assert.equal(manifest.scope,"./");assert.equal(manifest.icons.length,2);
 const html=read("index.html"),sw=read("sw.js");
-for(const path of ["style.css","inquiry.css","inquiry-lab.js","inquiry-ui.js","circuit.js","lessons.js","experiments.js","learning-nav.js","visual-kit.js","comparison-lab.js","electricity-book.js","invention-lab.js","backup.js","app.js","pwa.js"]){
- assert(html.includes("./"+path+"?v=0.11.0"),path+" version");
- assert(sw.includes('"./'+path+'?v=0.11.0"'),path+" precache");
+for(const path of ["style.css","inquiry.css","inquiry-lab.js","inquiry-ui.js","research-lab.js","circuit.js","lessons.js","experiments.js","learning-nav.js","visual-kit.js","comparison-lab.js","electricity-book.js","invention-lab.js","backup.js","app.js","pwa.js"]){
+ assert(html.includes("./"+path+"?v=0.12.0"),path+" version");
+ assert(sw.includes('"./'+path+'?v=0.12.0"'),path+" precache");
 }
 assert(!sw.includes("skipWaiting("));assert(sw.includes('url.origin!==scope.origin'));assert(sw.includes('key.startsWith(prefix)'));
 console.log("OK: backup validation, legacy and duplicate merge, conflicts, stale plans, rollback, capacity and precache manifest");
@@ -406,7 +406,7 @@ for(const [id,c] of Object.entries(DV.crops)){assert(c[0]>=0&&c[1]>=0&&c[2]>0&&c
 for(const id of DV.courseIds){const def=DV.demos[id];assert(def.choices.length>=2);for(let i=0;i<def.choices.length;i++){const m=DV.model(id,i);assert(m.art&&m.metrics&&m.observation,id);assert(DV.demo(id,i).includes('data-demo-id="'+id+'"'))}}
 for(const item of EB.items){const a=DV.bookArt(item);assert(a.includes('data-visual-id'));assert(a.includes('data-visual-kind'))}
 for(const t of IL.tasks)assert(DV.taskArt(t.id).includes('data-visual-id="'+t.id+'"'));
-assert(sw.includes('"./assets/course-illustrations.png?v=0.11.0"'));
+assert(sw.includes('"./assets/course-illustrations.png?v=0.12.0"'));
 console.log("OK: explicit image crops, all 8 interactive course demos, 27 topic visuals, ten invention concepts");
 
 for(const l of D.lessons.filter(l=>l.kind==="lab")){const ex=E[l.experiment],s=Object.fromEntries(ex.controls.map(c=>[c.key,c.start]));const h=DV.labVisual(l.experiment,s,ex.calc(s),"");assert(h.includes("dv-lab-"),l.id+" lab visual");A.begin(l);const direct=["generator","solar","induction","charge","coil","coilCurrent","energy"].includes(l.experiment);assert.equal(fake.innerHTML.includes('id="lab-support"'),direct);assert.equal(fake.innerHTML.includes("dv-lab-"),!direct);assert(fake.innerHTML.includes('id="lab-result"'));if(direct)assert(fake.innerHTML.includes('id="lab-support-content"></div>'))}

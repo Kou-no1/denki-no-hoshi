@@ -1,7 +1,7 @@
 /* Backups use synthetic records only. No browser or existing learner storage. */
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),assert=require("node:assert/strict");
 const context=vm.createContext({console});
-const modules=["circuit.js","lessons.js","experiments.js","learning-nav.js","visual-kit.js","comparison-lab.js","inquiry-lab.js","electricity-book.js","invention-lab.js","backup.js"];
+const modules=["circuit.js","lessons.js","experiments.js","learning-nav.js","visual-kit.js","comparison-lab.js","inquiry-lab.js","electricity-book.js","invention-lab.js","research-lab.js","backup.js"];
 vm.runInContext(modules.map(file=>fs.readFileSync(path.join(__dirname,file),"utf8")).join("\n")+"\nthis.subject={DenkiBackup,InquiryLab,InventionLab};",context);
 const {DenkiBackup:BK,InquiryLab:IQ,InventionLab:IL}=context.subject;
 const clone=value=>JSON.parse(JSON.stringify(value)),prefix=BK.prefix;
@@ -41,7 +41,7 @@ const oldRecords={
 const oldRaw=Object.fromEntries(Object.entries(oldRecords).map(([key,value])=>[prefix+key,JSON.stringify(value,null,2)]));
 
 // A v1 file from before inquiry existed remains valid and does not create the new key.
-assert.deepEqual(clone(BK.keys),[...legacyKeys,"inquiry"]);
+assert.deepEqual(clone(BK.keys),[...legacyKeys,"inquiry","research"]);
 assert.deepEqual(clone(parse(oldRecords).records),clone(oldRecords));
 const legacy=storage({"unrelated-key":"QA leave untouched"});
 const legacyPlan=BK.plan(BK.snapshot(legacy),parse(oldRecords));

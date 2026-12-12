@@ -308,6 +308,45 @@ async function main(){
   }
   console.log("OK: all 22 direct apparatus toggles, focus, hidden results, two timelines, reduced motion, seek/play/pause and storage isolation");
 
+
+  // Research: create a multi-condition project and keep existing inquiry/learner records unchanged.
+  for(const id of ["coil-turns","generator-speed","solar-light","charge-time"]){
+   const c=await contextWith(),p=await c.newPage();
+   try{
+    await p.setViewportSize({width:390,height:844});await home(p);await click(p,"research-list");await click(p,"research-open",id);
+    const before=await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith("denki-v1:"))));
+    assert.equal(await p.locator(".rs-choice").count(),5);assert.equal(await p.locator(".rs-chart").count(),0);
+    assert(await action(p,"research-measure","0").isDisabled());
+    await click(p,"research-choice","2");assert(await action(p,"research-predict","increase").isDisabled());
+    await click(p,"research-choice","1");await click(p,"research-choice","3");
+    await p.locator("#rs-question").fill("QA "+id);
+    await click(p,"research-predict","unsure");await click(p,"research-measure","0");
+    assert(await action(p,"research-choice","1").isDisabled());assert(await action(p,"research-measure","0").isDisabled());
+    assert.equal(await p.locator(".rs-chart .rs-bar").count(),1);
+    for(const i of [1,3,4])await click(p,"research-measure",String(i));
+    assert.equal(await p.locator(".rs-chart .rs-bar").count(),4);
+    await p.locator("#rs-conclusion").fill("QA measured "+id);
+    await noOverflow(p,id+" research");
+    assert.deepEqual(await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith("denki-v1:")))),before);
+    await click(p,"research-save");
+    const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem("denki-v1:research")));
+    assert.equal(saved.entries[id].state.measured.length,4);assert.equal(saved.entries[id].state.question,"QA "+id);
+    assert.deepEqual(await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith("denki-v1:")&&k!=="denki-v1:research"))),before);
+    const pending=p.waitForEvent("download");await click(p,"research-export");const dl=await pending;assert(JSON.parse(fs.readFileSync(await dl.path(),"utf8")).records.research.entries[id]);
+    await p.screenshot({path:path.join(OUT,"research-"+id+"-mobile.png"),fullPage:true});
+    await click(p,"research-print");assert.equal(await p.locator(".iq-print-sheet").count(),2);
+    await p.setViewportSize({width:1280,height:900});await p.emulateMedia({media:"print"});
+    const pdf=path.join(OUT,"research-"+id+".pdf");await p.pdf({path:pdf,preferCSSPageSize:true,printBackground:true});
+    const txt=execFileSync("pdftotext",["-layout",pdf,"-"],{encoding:"utf8"});assert(txt.includes("QA "+id));assert(txt.includes("実物の観察欄"));assert(/Pages:\s+2\b/.test(execFileSync("pdfinfo",[pdf],{encoding:"utf8"})));
+    await p.emulateMedia({media:"screen"});await click(p,"research-return");
+    await p.reload();await click(p,"research-list");await click(p,"research-open",id);assert.equal(await p.locator("#rs-question").inputValue(),"QA "+id);
+    if(id==="charge-time"){await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction(()=>!!navigator.serviceWorker.controller);await c.setOffline(true);await p.reload();await click(p,"research-list");await click(p,"research-open",id);assert.equal(await p.locator("#rs-conclusion").inputValue(),"QA measured "+id);await c.setOffline(false)}
+    await p.locator(".rs-save details summary").click();await click(p,"research-delete-request");await click(p,"research-cancel");assert(await p.evaluate(()=>JSON.parse(localStorage.getItem("denki-v1:research")).entries[Object.keys(JSON.parse(localStorage.getItem("denki-v1:research")).entries)[0]]));
+    await p.locator(".rs-save details summary").click();await click(p,"research-restart-request");await click(p,"research-confirm");assert.equal(await p.locator(".rs-chart").count(),0);assert.equal(await p.locator("#rs-question").inputValue(),"");assert.equal(await p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem("denki-v1:research")).entries).length),1);
+   }finally{await c.close()}
+  }
+  console.log("OK: four research projects, chosen conditions, predictions, partial results, explicit save, JSON, A4, restart and offline");
+
   const layouts=await layoutExtensions();
   assert.deepEqual(errors,[],"browser JavaScript errors");assert.deepEqual(missing,[],"missing local assets");
   fs.writeFileSync(path.join(OUT,"acceptance.json"),JSON.stringify({widths:[320,375,390,768,1024,1440],layouts,pdfPages:2,keyboard:true,reducedMotion:true,legacyUnchanged:true,offline:true,storageFailures:["malformed","future","quota","multi-tab"],browser:"Chromium",note:"Synthetic browser tests; physical devices, printing and learning effectiveness unverified."},null,2));
