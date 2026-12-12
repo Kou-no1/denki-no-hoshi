@@ -347,6 +347,53 @@ async function main(){
   }
   console.log("OK: four research projects, chosen conditions, predictions, partial results, explicit save, JSON, A4, restart and offline");
 
+
+  // Classroom: matching worksheet conditions, protected projection, no learner-storage writes.
+  {
+   const c=await contextWith(),p=await c.newPage();
+   try{
+    const ids=["circuit-switch","board-material","circuit-cell-count","circuit-cell-connection","board-motor","lab-coil","lab-coil-current","board-poles","lab-generator","lab-solar","lab-charge","lab-energy","program-light","program-temperature","program-sound","program-button","program-blink"];
+    await p.setViewportSize({width:1280,height:900});await home(p);
+    const before=await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+    await click(p,"classroom-list");assert.equal(await p.locator('.tc-topic').count(),17);
+    for(const id of ids){
+     await click(p,"classroom-open",id);assert.equal(await p.locator('[data-tc-mode="prepare"]').count(),1);
+     await click(p,"classroom-project");assert.equal(await p.locator('[data-tc-mode="projection"]').count(),1);
+     assert.equal(await p.locator('#tc-result,.tc-teacher-panel,[data-sheet-visual="outputs"]').count(),0);
+     await click(p,"classroom-next");assert.equal(await p.locator('#tc-result').count(),0);
+     await click(p,"classroom-next");assert.equal(await p.locator('#tc-result').count(),0);
+     await click(p,"classroom-reveal");assert.equal(await p.locator('#tc-result').count(),1);assert.equal(await p.locator('#tc-result table tbody tr').count()>0,true);
+     if(id==="lab-coil-current"){assert((await plain(p.locator("#tc-result"))).includes("0.8 A"))}
+     if(id==="lab-energy"){const s=await plain(p.locator("#tc-result"));assert(s.includes("20")&&s.includes("120"))}
+     await click(p,"classroom-next");assert.equal(await p.locator('#tc-result').count(),1);
+     await click(p,"classroom-step","1");assert.equal(await p.locator('#tc-result,[data-sheet-visual="outputs"]').count(),0);
+     await click(p,"classroom-step","2");assert.equal(await p.locator('#tc-result').count(),0);
+     await click(p,"classroom-reveal");await click(p,"classroom-hide");assert.equal(await p.locator('#tc-result').count(),0);
+     await click(p,"classroom-prepare");await click(p,"classroom-print");
+     assert.equal(await p.locator(".iq-print-sheet").count(),1);
+     assert.equal(await p.locator('[data-sheet-visual="outputs"]').count(),0);
+     await p.emulateMedia({media:"print"});const pdf=path.join(OUT,"classroom-"+id+".pdf");await p.pdf({path:pdf,preferCSSPageSize:true,printBackground:true});
+     const info=execFileSync("pdfinfo",[pdf],{encoding:"utf8"}),txt=execFileSync("pdftotext",["-layout",pdf,"-"],{encoding:"utf8"});
+     assert(/Pages:\s+1\b/.test(info),id+" teacher plan should fit on A4: "+info);assert(txt.includes("授業進行の目安")&&txt.includes("45分"));
+     await p.emulateMedia({media:"screen"});await click(p,"classroom-return");
+     await click(p,"classroom-project");assert.equal(await p.locator("#tc-result").count(),0);
+     if(["circuit-switch","lab-coil-current","program-blink"].includes(id)){
+      await p.screenshot({path:path.join(OUT,"classroom-"+id+"-projection.png"),fullPage:true});
+      await p.setViewportSize({width:320,height:800});await noOverflow(p,id+" classroom 320");await click(p,"classroom-reveal");await noOverflow(p,id+" classroom results 320");
+      await p.setViewportSize({width:1280,height:900});await click(p,"classroom-hide");
+     }
+     await click(p,"classroom-prepare");await click(p,"classroom-list");await p.locator('.iq-grade-filters [data-action="classroom-list"]:not([data-target])').click();
+    }
+    assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+    await click(p,"classroom-open","lab-coil");await click(p,"classroom-project");await click(p,"classroom-step","2");await click(p,"classroom-reveal");await click(p,"classroom-prepare");
+    await click(p,"worksheet-open","lab-coil");assert.equal(await p.locator("#ea-worksheet").count(),1);
+    await click(p,"worksheet-list");await click(p,"classroom-list");await click(p,"classroom-open","lab-coil");assert.equal(await p.locator('.tc-stage[data-target="2"]').getAttribute("aria-current"),"step");
+    await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction(()=>!!navigator.serviceWorker.controller);await c.setOffline(true);await p.reload();await click(p,"classroom-list");await click(p,"classroom-open","lab-coil");await click(p,"classroom-project");await click(p,"classroom-step","2");await click(p,"classroom-reveal");assert.equal(await p.locator("#tc-result").count(),1);await c.setOffline(false);
+    assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   }finally{await c.close()}
+  }
+  console.log("OK: 17 classroom projections and one-page teacher plans, hidden/revealed answers, worksheet return, narrow and offline, zero learner data writes");
+
   const layouts=await layoutExtensions();
   assert.deepEqual(errors,[],"browser JavaScript errors");assert.deepEqual(missing,[],"missing local assets");
   fs.writeFileSync(path.join(OUT,"acceptance.json"),JSON.stringify({widths:[320,375,390,768,1024,1440],layouts,pdfPages:2,keyboard:true,reducedMotion:true,legacyUnchanged:true,offline:true,storageFailures:["malformed","future","quota","multi-tab"],browser:"Chromium",note:"Synthetic browser tests; physical devices, printing and learning effectiveness unverified."},null,2));
