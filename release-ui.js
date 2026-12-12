@@ -52,12 +52,23 @@ const ReleaseUI=(()=>{
   const d=workIndex(data);
   return d.dirty?'<section class="rc-pending" role="status"><strong>未保存の編集が '+d.dirty+' 件あります</strong><p>全体バックアップには保存済みの内容だけが入ります。更新・再読み込み・画面を閉じる前に、必要な編集を保存するか書き出してください。</p><button class="secondary" data-action="work-page">未保存の研究・設計を確認</button></section>':"";
  }
+
+ function draftPanel(data){
+  const d=workIndex(data);
+  return '<section class="iq-panel rc-draft-panel"><h2>作業中の編集を守る</h2><p>未保存の探究・自由研究・発明設計を、専用のJSONファイルにまとめて退避できます。退避しても端末の保存済み記録は変わらず、未保存の表示も残ります。</p><p class="iq-note">発明は設計だけが対象です。回路作品の作成途中や一時的な実験入力は対象外。メモも含まれるため、共有端末では先生・保護者とファイルを管理してください。</p><button type="button" class="primary" data-action="draft-export" '+(d.dirty?"":"disabled")+'>未保存の編集 '+d.dirty+'件をまとめて退避</button><h3>退避した編集を開く</h3><p>専用ファイルを選んで確認すると、編集を画面内に戻せます。同じテーマの現在の未保存編集を優先し、保存済みの記録は上書きしません。必要な記録だけ各画面で保存してください。</p><label for="rc-draft-file">作業中の編集の退避ファイル（JSON）</label><input id="rc-draft-file" type="file" accept=".json,application/json"><p id="rc-draft-status" role="status"></p><div id="rc-draft-plan"></div><p class="iq-note">通常の全体バックアップとは別形式です。データは端末内で処理します。</p></section>';
+ }
+ function draftPreview(p){
+  const labels={inquiry:"探究実験",research:"自由研究",inventions:"発明設計"};
+  return '<section id="rc-draft-preview" tabindex="-1" class="rc-draft-preview"><h3>読み込む前に確認</h3><table class="iq-table"><thead><tr><th scope="col">種類</th><th scope="col">画面に戻す</th><th scope="col">現在の編集を残す</th></tr></thead><tbody>'+Object.entries(labels).map(([k,l])=>'<tr><th scope="row">'+l+'</th><td>'+p.counts[k].added+'件</td><td>'+p.counts[k].skipped+'件</td></tr>').join("")+'</tbody></table><p>戻す編集 '+p.added+'件・現在の未保存編集を優先して読み込まないもの '+p.skipped+'件。保存済みの記録は変更しません。</p><div class="rc-record-grid"><button type="button" class="primary" data-action="draft-apply" '+(p.added?"":"disabled")+'>確認して画面に戻す</button><button type="button" class="secondary" data-action="draft-cancel">やめる</button></div></section>';
+ }
+ const workBack=()=>'<button type="button" class="secondary rc-work-back" data-action="work-page">研究記録・発明へ →</button>';
+
  function workPage(data){
   const d=workIndex(data);
   const groups=d.groups.map(g=>'<section class="iq-panel rc-record-group" data-work-group="'+g.id+'"><header><h2>'+g.label+'</h2><p>'+g.hint+' ・ 保存済み '+g.saved+'件'+(g.dirty?' ／ 未保存 '+g.dirty+'件':'')+'</p></header>'+(g.items.length?'<div class="rc-record-grid">'+g.items.map(row=>'<button type="button" class="rc-record" data-action="'+g.open+'" data-target="'+esc(row.id)+'" data-work-id="'+esc(row.id)+'" data-work-saved="'+row.saved+'" data-work-dirty="'+row.dirty+'"><span class="rc-record-status">'+(row.dirty?(row.saved?"保存済み＋未保存の編集":"未保存・画面内のみ"):"保存済み")+'</span><strong>'+esc(row.title)+'</strong><span>'+esc(row.progress)+'</span><b>続きからひらく →</b></button>').join("")+'</div>':'<p class="iq-note">まだ記録がありません。</p>')+'<button class="secondary" data-action="'+g.list+'">このテーマ一覧へ →</button></section>').join("");
-  return '<section class="iq-shell rc-work"><header class="lesson-head"><p class="eyebrow">MY SCIENCE RECORDS</p><h1>研究記録・発明</h1><p>保存済みの記録と、この画面セッションに残っている未保存の編集をまとめました。</p></header><div class="rc-work-counts"><div><small>保存済み</small><strong data-work-count="saved">'+d.saved+'件</strong></div><div><small>未保存の編集</small><strong data-work-count="dirty">'+d.dirty+'件</strong></div></div><p class="iq-note">同じテーマに保存済みと未保存の編集がある場合は、両方の件数に含まれます。ここでの件数は学習能力の評価ではありません。</p>'+pendingWork(data)+groups+'<section class="iq-panel"><h2>端末の記録を守る</h2><p>回路作品・ミッション・図鑑の記録も全体バックアップに含まれます。記録一覧には、文章や個人名を表示しません。</p><div class="rc-record-grid"><button class="secondary" data-action="album">回路作品アルバム</button><button class="secondary" data-action="backup-page">全体バックアップ・復元</button></div></section></section>';
+  return '<section class="iq-shell rc-work"><header class="lesson-head"><p class="eyebrow">MY SCIENCE RECORDS</p><h1>研究記録・発明</h1><p>保存済みの記録と、この画面セッションに残っている未保存の編集をまとめました。</p></header><div class="rc-work-counts"><div><small>保存済み</small><strong data-work-count="saved">'+d.saved+'件</strong></div><div><small>未保存の編集</small><strong data-work-count="dirty">'+d.dirty+'件</strong></div></div><p class="iq-note">同じテーマに保存済みと未保存の編集がある場合は、両方の件数に含まれます。ここでの件数は学習能力の評価ではありません。</p>'+pendingWork(data)+groups+draftPanel(data)+'<section class="iq-panel"><h2>端末の記録を守る</h2><p>回路作品・ミッション・図鑑の記録も全体バックアップに含まれます。記録一覧には、文章や個人名を表示しません。</p><div class="rc-record-grid"><button class="secondary" data-action="album">回路作品アルバム</button><button class="secondary" data-action="backup-page">全体バックアップ・復元</button></div></section></section>';
  }
 
- return {canonical,publicURL,shareData,share,shareButton,entry,support,assetReview,workIndex,workEntry,workPage,pendingWork};
+ return {canonical,publicURL,shareData,share,shareButton,entry,support,assetReview,workIndex,workEntry,workPage,pendingWork,draftPanel,draftPreview,workBack};
 })();
 if(typeof module!=="undefined")module.exports=ReleaseUI;

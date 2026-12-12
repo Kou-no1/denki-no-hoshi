@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'release/v1.0.0-rc.1'
+      - 'release/v1.0.0-rc.2'
   workflow_dispatch:
 permissions:
   contents: read

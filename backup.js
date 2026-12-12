@@ -50,6 +50,44 @@ const DenkiBackup=(function backupFactory(){
   for(const [k,v] of Object.entries(b.records))validate(k,v);
   return b;
  }
+
+ // A separate file for unsaved work. Never accepted by the ordinary backup restore.
+ const draftKeys=["inquiry","research","inventions"],draftKind="session-drafts";
+ const iso=s=>typeof s==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s;
+ const draftRows=(records,k)=>records[k]?.[k==="inventions"?"designs":"entries"]||{};
+ function validateDraftBundle(b){
+  check(fields(b,["appId","schemaVersion","kind","createdAt","records"])&&Object.keys(b).length===5&&b.appId===appId&&b.schemaVersion===1&&b.kind===draftKind&&iso(b.createdAt)&&fields(b.records,draftKeys),"作業中の編集の退避ファイルではありません。");
+  let n=0;
+  for(const k of Object.keys(b.records)){
+   validate(k,b.records[k]);
+   const rows=Object.values(draftRows(b.records,k));
+   check(rows.length>0&&rows.every(r=>iso(r.savedAt)),"退避ファイルの記録日時を確認できません。");n+=rows.length;
+  }
+  check(n>0&&n<=InquiryLab.ids.length+ResearchLab.ids.length+InventionLab.tasks.length+1,"退避する記録件数を確認できません。");
+  return b;
+ }
+ function makeDraftBundle(records,createdAt){
+  return validateDraftBundle({appId,schemaVersion:1,kind:draftKind,createdAt,records:copy(records)});
+ }
+ function parseDraftBundle(text){
+  check(typeof text==="string"&&text.length<=maxChars,"退避ファイルが大きすぎるか、読み込めません。");
+  let b;try{b=JSON.parse(text)}catch{throw Error("JSONファイルを読み込めません。")}
+  return validateDraftBundle(b);
+ }
+ function planDraftBundle(bundle,busy={}){
+  validateDraftBundle(bundle);
+  const incoming={},counts={};let added=0,skipped=0;
+  for(const k of draftKeys){
+   const rows=draftRows(bundle.records,k),blocked=new Set(Array.isArray(busy[k])?busy[k]:[]),kept={};let n=0,m=0;
+   for(const [id,r] of Object.entries(rows)){
+    if(blocked.has(id)){m++;continue}
+    kept[id]=copy(r);n++;
+   }
+   incoming[k]=kept;counts[k]={added:n,skipped:m};added+=n;skipped+=m;
+  }
+  return {incoming,counts,added,skipped};
+ }
+
  function summarize(data){
   const d=defaults();return {completed:Object.keys(data.completed??d.completed).length,albums:(data.albums??d.albums).length,encyclopedia:Object.keys((data.encyclopedia??d.encyclopedia).mastered).length,inventions:Object.keys((data.inventions??d.inventions).designs).length,inquiry:Object.keys((data.inquiry??d.inquiry).entries).length,research:Object.keys((data.research??d.research).entries).length};
  }
@@ -139,6 +177,6 @@ function rawRecovery(storage,createdAt){
  function page(summary,message="",p=null){
   return `<section class="bk-shell"><header class="lesson-head"><p class="eyebrow">LOCAL DATA / BACKUP</p><h1>学習記録を守る</h1><p>保存済みの学習や作品を、ファイルにまとめて残そう。</p></header><p class="bk-message" id="backup-message" role="status">${esc(message)}</p><section class="bk-panel"><h2>この端末の保存済み記録</h2>${summary?`<div class="bk-grid">${Object.keys(labels).map(k=>`<div><span>${labels[k]}</span><strong>${summary[k]}件</strong></div>`).join("")}</div>`:"<p>保存領域を確認できません。元のデータは変更していません。</p>"}</section><section class="bk-panel"><h2>1. バックアップを保存する</h2><p>学習記録・回路作品・図鑑・発明設計・比較実験ノート・自由研究・学年と動きの設定を1つのJSONファイルに保存します。未保存の編集は含みません。比較実験ノートは各テーマ1件、全${InquiryLab.ids.length}件まで、保存ボタンで残した内容が対象です。共有端末のファイルや学習メモは、先生・保護者と管理してください。</p><button class="primary" data-action="backup-export">バックアップ（JSON）を保存する</button><p class="tiny">端末内で処理し、サーバーへ送信しません。</p>${!summary?`<p>通常のバックアップができないときは、元の保存内容を調査用ファイルに退避できます。このファイルは通常の復元には使えません。</p><button class="secondary" data-action="backup-raw-export">調査用の元データを保存する</button>`:""}</section><section class="bk-panel"><h2>2. ファイルから追加復元する</h2><p>先に現在のバックアップを保存しておくと安心です。現在の記録は残し、ファイルにしかない記録を追加します。</p><label class="bk-file-label" for="backup-file">復元するJSONファイルをえらぶ</label><input id="backup-file" type="file" accept=".json,application/json" aria-describedby="backup-file-help"><p id="backup-file-help" class="tiny">でんきのほしのバックアップ形式 v1・最大5 MB</p><div id="backup-plan">${p?renderSummary(p):""}</div></section><section class="bk-panel"><h2>オフラインで学ぶ</h2><p>初回は通信が必要です。アプリの準備が完了し、次に開くときにオフライン対応が有効になります。ホーム画面への追加はブラウザのメニューから行えます。</p><p>外部の公式動画・MakeCode・参照サイトはオフライン対象外です。ブラウザのデータ消去や端末の設定により学習記録・キャッシュは失われることがあります。</p></section></section>`;
  }
- return {keys,prefix,maxChars,validate,snapshot,makeBackup,parse,summarize,plan,apply,page,renderSummary,createGuard,rawRecovery};
+ return {keys,prefix,maxChars,validate,snapshot,makeBackup,parse,summarize,plan,apply,page,renderSummary,createGuard,rawRecovery,makeDraftBundle,parseDraftBundle,planDraftBundle};
 })();
 if(typeof module!=="undefined")module.exports=DenkiBackup;
