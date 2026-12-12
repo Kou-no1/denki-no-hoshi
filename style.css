@@ -1415,3 +1415,17 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 #release-share-manual[hidden]{display:none!important}.release-review .ea-draft-preview{margin:18px 0}
 @media(max-width:600px){.release-support-grid{grid-template-columns:1fr}.release-support-grid>button{width:100%}}
 @media print{.release-support,.release-review,.release-share,#release-share-manual,.release-share-status{display:none!important}}
+
+/* Release candidate: one local record entry, no personal memo preview. */
+.rc-record-entry{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:2px solid #3d6478;background:#edf3f6;color:#213e50;padding:14px 18px;border-radius:15px;min-height:76px;margin:14px 0}
+.rc-record-symbol{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:12px;background:#d6e6ec;font-size:31px;color:#284e63}
+.rc-record-entry>span:last-child{display:grid;gap:3px;min-width:0}.rc-record-entry strong{font-size:20px;line-height:1.5}.rc-record-entry small{font-size:14px;font-weight:700}.rc-record-entry>span:last-child>span{font-size:14px}
+.rc-work-counts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.rc-work-counts>div{display:grid;gap:5px;background:#eaf1f3;border:1px solid #a5bbc6;border-radius:12px;padding:16px;min-width:0;color:#203b4a}.rc-work-counts strong{font-size:25px}
+.rc-record-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.rc-record{display:grid;gap:6px;min-width:0;text-align:left;align-content:start;padding:14px;background:#fffdf8;color:#243e4e;border:2px solid #9eb3c0;border-radius:11px;min-height:108px}
+.rc-record strong{font-size:18px;overflow-wrap:anywhere}.rc-record b{color:#28556c;font-size:14px}.rc-record-status{font-size:13px;font-weight:700;color:#35566a}
+.rc-record[data-work-dirty=true]{border-color:#967143;background:#fff5e3}.rc-record[data-work-dirty=true] .rc-record-status{color:#704b17}
+.rc-pending{margin:12px 0;padding:14px 16px;background:#fff4dd;color:#533b16;border:1px solid #b18c4d;border-radius:10px}.rc-pending p{margin:5px 0 10px}.rc-pending button{min-height:48px}
+.rc-work .rc-record-group>header p{font-size:14px;margin-top:4px}.rc-record-grid>button{min-width:0;min-height:52px}
+@media(max-width:600px){.rc-record-grid{grid-template-columns:1fr}.rc-record-entry{padding:11px;gap:10px}.rc-record-entry strong{font-size:17px}.rc-record-symbol{width:46px;height:46px;font-size:26px}}
+@media print{.rc-record-entry,.rc-work,.rc-pending{display:none!important}}

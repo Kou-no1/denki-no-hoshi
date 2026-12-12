@@ -11,6 +11,11 @@ async function run(){
  assert.equal(await R.share(url,{clipboard:{writeText:async()=>{throw Error("blocked")}}}),"manual");
  assert.equal(await R.share(url,{}),"manual");
  assert(R.support(url).includes('data-action="share-material"'));assert(!R.support("http://localhost").includes('data-action="share-material"'));assert(!R.support(url).includes("data-draft-preview"));assert(R.support(url).includes("data-action=\"asset-review\""));
- console.log("OK: canonical-only share, stripped URL, cancellation, clipboard and manual fallback");
+
+ const data={inquiry:[{id:"switch",title:"<script>QA</script>",saved:true,dirty:true,progress:"1 / 2 回",note:"PRIVATE DO NOT RENDER"},{id:"cell-count",title:"Saved",saved:true,dirty:false},{id:"empty",title:"Empty",saved:false,dirty:false}],research:[{id:"charge-time",title:"研究",saved:false,dirty:true}],invention:[{id:"eco-light",title:"発明",saved:true,dirty:false}]};
+ const before=JSON.stringify(data),d=R.workIndex(data);assert.equal(d.saved,3);assert.equal(d.dirty,2);assert.equal(d.total,4);assert.equal(d.groups[0].items[0].id,"switch");
+ const html=R.workPage(data);assert(html.includes("&lt;script&gt;QA&lt;/script&gt;"));assert(!html.includes("<script>"));assert(!html.includes("PRIVATE DO NOT RENDER"));assert(!html.includes('data-work-id="empty"'));assert(html.includes('data-action="inquiry-open"'));assert(html.includes('data-action="research-open"'));assert(html.includes('data-action="invent-open"'));
+ assert.equal(JSON.stringify(data),before);assert.equal(R.pendingWork({}),"");assert(R.pendingWork(data).includes("未保存の編集が 2 件"));assert(R.workEntry(data).includes("保存済み 3件"));assert.equal(R.workIndex({}).total,0);
+ console.log("OK: canonical-only share, cancel/fallback, local record index, escaped labels, no memo disclosure or mutation");
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

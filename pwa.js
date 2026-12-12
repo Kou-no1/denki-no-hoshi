@@ -7,7 +7,7 @@
  const ownController=()=>{const worker=navigator.serviceWorker.controller;return !!worker&&worker.scriptURL===new URL("./sw.js",document.baseURI).href};
  const update=()=>{
   if(failed)target.textContent="オフライン：準備できませんでした。通信・端末設定を確認してください。";
-  else if(waiting)target.textContent="新しい版を準備しました。このアプリを開いている全画面を閉じて、開き直してください。";
+  else if(waiting)target.textContent="新しい版を準備しました。必要な研究・設計を保存または書き出し、全画面を閉じて開き直してください。";
   else if(ownController())target.textContent=navigator.onLine===false?"オフラインで利用中":"オフライン対応済み（端末の保存設定によります）";
   else if(ready)target.textContent="オフライン準備済み。次に開くと有効になります。";
   else target.textContent="オフライン用のデータを準備中…";

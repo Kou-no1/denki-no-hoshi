@@ -1,0 +1,59 @@
+/* Cross-engine integrated smoke. Only synthetic local data. */
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http");
+const engines=require("playwright"),engine=process.argv[2]||"chromium";
+assert(["chromium","firefox","webkit"].includes(engine));
+const root=__dirname,scope="/denki-no-hoshi/",out=path.join(root,"visual-qa","rc-"+engine);
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp"};
+let base;
+const server=http.createServer((req,res)=>{
+ let name;try{const u=new URL(req.url,"http://localhost");if(!u.pathname.startsWith(scope))throw Error();name=decodeURIComponent(u.pathname.slice(scope.length))||"index.html"}catch{res.writeHead(404);res.end();return}
+ const f=path.resolve(root,name);if(!f.startsWith(root+path.sep)||!mime[path.extname(f)]||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);res.end();return}
+ res.writeHead(200,{"Content-Type":mime[path.extname(f)],"Cache-Control":"no-cache"});fs.createReadStream(f).pipe(res);
+});
+const action=(p,a,t)=>p.locator('[data-action="'+a+'"]'+(t===undefined?"":'[data-target="'+t+'"]')).first(),click=(p,a,t)=>action(p,a,t).click();
+const raw=p=>p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+const oldKeys=["completed","albums","encyclopedia","inventions","learning-nav","course-motion"];
+const oldRaw=p=>p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem("denki-v1:"+k)])),oldKeys);
+const noOverflow=async(p,where)=>{const r=await p.evaluate(()=>({vw:innerWidth,w:document.documentElement.scrollWidth}));assert(r.w<=r.vw+2,where+" "+JSON.stringify(r))};
+const counts=async(p,s,d)=>{assert.equal(await p.locator('[data-work-count="saved"]').textContent(),s+"件");assert.equal(await p.locator('[data-work-count="dirty"]').textContent(),d+"件")};
+async function main(){
+ fs.mkdirSync(out,{recursive:true});await new Promise((r,j)=>{server.once("error",j);server.listen(0,"127.0.0.1",r)});base="http://127.0.0.1:"+server.address().port+scope;
+ let browser;const errors=[],bad=[];
+ try{
+  browser=await engines[engine].launch({headless:true});
+  const c=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce",acceptDownloads:true});
+  const p=await c.newPage();p.on("pageerror",e=>errors.push(String(e)));p.on("response",r=>{if(r.url().startsWith(base)&&r.status()>=400)bad.push(r.status()+" "+r.url())});
+  await p.goto(base);await action(p,"work-page").waitFor();
+  await p.evaluate(()=>{localStorage.setItem("denki-v1:completed",'{ "3-1": true }');localStorage.setItem("denki-v1:learning-nav",'{"schemaVersion":1,"course":null,"last":null}');localStorage.setItem("denki-v1:course-motion","false")});
+  await p.reload();await action(p,"work-page").waitFor();
+  const legacy=await oldRaw(p),before=await raw(p);await click(p,"work-page");await counts(p,0,0);assert.equal(await p.locator(".rc-record").count(),0);assert.equal(await raw(p),before);
+  await click(p,"inquiry-list");await click(p,"inquiry-open","switch");
+  assert.equal(await p.locator("#iq-results").count(),0);
+  await click(p,"inquiry-predict","unsure");await click(p,"inquiry-measure");await click(p,"inquiry-answer","b");
+  await p.locator("#iq-reason").fill("QA private notebook");await click(p,"home");await click(p,"work-page");await counts(p,0,1);
+  assert.equal(await p.locator('.rc-record[data-work-id="switch"]').getAttribute("data-work-dirty"),"true");assert(!((await p.locator(".rc-work").textContent()).includes("QA private notebook")));assert.equal(await raw(p),before);
+  await click(p,"inquiry-open","switch");assert.equal(await p.locator("#iq-reason").inputValue(),"QA private notebook");await click(p,"inquiry-save");
+  await click(p,"home");await click(p,"work-page");await counts(p,1,0);await click(p,"research-list");await click(p,"research-open","charge-time");
+  await click(p,"research-predict","increase");await click(p,"research-measure","0");await click(p,"research-save");
+  await click(p,"home");await click(p,"work-page");await counts(p,2,0);await click(p,"invent-list");await click(p,"invent-open","eco-light");await p.locator("#iv-note").fill("QA private design");
+  await p.locator('[data-action="invent-save"]').first().click();await click(p,"invent-list");await click(p,"home");await click(p,"work-page");await counts(p,3,0);
+  await click(p,"inquiry-open","switch");await p.locator("#iq-reason").fill("QA unsaved edit");await click(p,"home");await click(p,"work-page");await counts(p,3,1);
+  assert.equal(await p.locator('.rc-record[data-work-id="switch"]').getAttribute("data-work-saved"),"true");
+  const recordsBefore=await raw(p);
+  for(const width of [320,390,1280]){await p.setViewportSize({width,height:844});await noOverflow(p,"records "+width);const targets=await p.locator(".rc-record").evaluateAll(nodes=>nodes.map(x=>{const r=x.getBoundingClientRect();return [r.width,r.height]}));assert(targets.every(([w,h])=>w>=48&&h>=48))}
+  await p.screenshot({path:path.join(out,"record-index.png"),fullPage:true});
+  await click(p,"backup-page");assert(await p.locator(".rc-pending").isVisible());assert.equal(await raw(p),recordsBefore);
+  await click(p,"work-page");await click(p,"inquiry-open","switch");assert.equal(await p.locator("#iq-reason").inputValue(),"QA unsaved edit");await click(p,"inquiry-save");
+  await click(p,"home");await click(p,"classroom-list");await click(p,"classroom-open","lab-coil");await click(p,"classroom-project");await click(p,"classroom-step","2");assert.equal(await p.locator("#tc-result").count(),0);await click(p,"classroom-reveal");assert.equal(await p.locator("#tc-result").count(),1);await click(p,"classroom-step","1");assert.equal(await p.locator("#tc-result").count(),0);
+  await click(p,"classroom-prepare");await click(p,"home");await click(p,"work-page");await counts(p,3,0);
+  const after=await oldRaw(p);for(const key of oldKeys.filter(x=>x!=="inventions"))assert.equal(after[key],legacy[key],"unchanged "+key);
+  await p.reload();await click(p,"work-page");await counts(p,3,0);await click(p,"inquiry-open","switch");assert.equal(await p.locator("#iq-reason").inputValue(),"QA unsaved edit");
+  await click(p,"home");await click(p,"book-open","all");assert.equal(await p.locator("[data-draft-preview]").count(),0);await click(p,"appliance-open");assert.equal(await p.locator("[data-draft-preview]").count(),0);
+  await click(p,"book-back");await click(p,"home");await click(p,"support-page");await click(p,"asset-review","apparatus");assert.equal(await p.locator("[data-draft-preview]").count(),1);
+  assert.deepEqual(errors,[],"browser errors");assert.deepEqual(bad,[],"missing local files");
+  // Offline tests remain part of the full Chromium suite; engine smoke does not infer Safari/device support.
+  fs.writeFileSync(path.join(out,"result.json"),JSON.stringify({engine,recordIndex:true,storage:true,projection:true,reviewIsolation:true,viewports:[320,390,1280],physicalDevice:false},null,2));
+  await c.close();console.log("OK "+engine+": integrated records, saved and unsaved sessions, reload, projection, isolated reviews and three widths");
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
