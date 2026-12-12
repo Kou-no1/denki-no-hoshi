@@ -382,7 +382,7 @@ function diagnosisHTML(result){
  }
  function inquiryList(filter=null){
   resetNav();course=null;inquiryConfirm=null;
-  setPage(homeLink()+storageWarning()+InquiryUI.catalog(inquiryStore,["g3","g4","g5","g6","mid"].includes(filter)?filter:null,inquirySessions));
+  setPage(homeLink()+storageWarning()+InquiryUI.catalog(inquiryStore,["g3","g4","g5","g6","mid","high"].includes(filter)?filter:null,inquirySessions));
  }
  function inquiryOpen(id){
   if(!InquiryLab.ids.includes(id))id=InquiryLab.ids[0];

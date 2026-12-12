@@ -6,9 +6,10 @@ const expected={
  "generator-speed":[[1,2],[1.5,3]],
  "solar-light":[[.25,.75],[.2,.8]],
  "charge-time":[[3*(1-Math.exp(-1)),3*(1-Math.exp(-3))],[3*(1-Math.exp(-.5)),3*(1-Math.exp(-2))]],
- "lamp-duration":[[2/.05,2/.3],[6/.05,6/.3]]
+ "lamp-duration":[[2/.05,2/.3],[6/.05,6/.3]],
+"power-voltage":[[1.5,3],[2,4]],"magnet-distance":[[20,10],[13.333333333333334,6.666666666666667]],"induction-speed":[[0.4,1.2],[0.8,1.6]],"ac-amplitude":[[1.414213562373095,2.82842712474619],[2.1213203435596424,4.242640687119285]],"coulomb-distance":[[3.5950199999999994,0.8987549999999999],[1.5977866666666667,0.39944666666666667]],"field-gap":[[3000,1500],[2000,1000]],"cap-gap":[[26.562,13.281],[17.708,8.854]],"rc-resistance":[[1,2],[1.5,3]],"rlc-frequency":[[0.07379732040017051,0.49956986435657474],[0.49956986435657474,0.10423127208685656]],"transformer-turns":[[3,6],[9,18]],"lorentz-angle":[[0,1.602176634],[0.801088317,1.602176634]]
 };
-assert.equal(I.ids.length,11);
+assert.equal(I.ids.length,22);
 let pairs=0,store=I.emptyStore();
 for(const [id,values] of Object.entries(expected)){
  const start=I.start(id);assert(start);
@@ -32,6 +33,6 @@ for(const [id,values] of Object.entries(expected)){
   }
  }
 }
-assert.equal(pairs,48);assert.equal(Object.keys(store.entries).length,6);
+assert.equal(pairs,136);assert.equal(Object.keys(store.entries).length,17);
 I.validateStore(JSON.parse(JSON.stringify(store)));
-console.log("OK: 6 new inquiry topics, 48 independent comparison pairs, diagrams and saved round compatibility");
+console.log("OK: 17 non-circuit inquiry topics, 136 independent comparison pairs, diagrams and saved round compatibility");
