@@ -4,6 +4,7 @@ on:
     branches:
       - 'release/v1.0.0-rc.4'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -26,7 +27,7 @@ jobs:
       - name: Upload only verified RC distribution
         uses: actions/upload-artifact@v4
         with:
-          name: denki-no-hoshi-1.0.0-rc.4-web
+          name: denki-no-hoshi-1.0.0-web-candidate
           path: |
             release-candidate/*-web.zip
             release-candidate/release-manifest.json

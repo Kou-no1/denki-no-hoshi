@@ -1,7 +1,7 @@
 /* Real-browser upgrade with unchanged v0.6.1 source and synthetic records only. */
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http");
 const {chromium}=require("playwright");
-const root=__dirname,oldRoot=path.resolve(root,".qa-legacy"),scope="/denki-no-hoshi/",oldV="0.6.1",newV="1.0.0-rc.4";
+const root=__dirname,oldRoot=path.resolve(root,".qa-legacy"),scope="/denki-no-hoshi/",oldV="0.6.1",newV="1.0.0";
 assert(fs.readFileSync(path.join(oldRoot,"index.html"),"utf8").includes("v"+oldV));
 let serving=oldRoot,base;
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp"};
@@ -63,7 +63,7 @@ async function main(){
   keys=await r.evaluate(()=>caches.keys());assert(keys.includes(other)&&keys.includes("qa-unrelated-app")&&keys.includes(prefix+newV)&&!keys.includes(prefix+oldV));
   assert.deepEqual(await oldBytes(r),legacy);assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
   await c.setOffline(false);await c.close();
-  console.log("OK: real v0.6.1 -> v1.0.0-rc.4 waiting/activation with two tabs, six legacy keys byte-identical, offline new features, full backup and unrelated caches preserved");
+  console.log("OK: real v0.6.1 -> v1.0.0 waiting/activation with two tabs, six legacy keys byte-identical, offline new features, full backup and unrelated caches preserved");
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

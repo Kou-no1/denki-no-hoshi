@@ -26,7 +26,7 @@ class ReleasePackageTest(unittest.TestCase):
 
     def test_policy(self):
         version, urls = pack.inspect(self.files)
-        self.assertEqual(version, "1.0.0-rc.4")
+        self.assertEqual(version, "1.0.0")
         self.assertEqual(len(self.files), 26)
         self.assertEqual(len(urls), 25)
         for extra in ("docs/draft.md", "tests.cjs", "paid.pdf", "assets/book/unreviewed.webp", "learner.json"):
@@ -37,9 +37,9 @@ class ReleasePackageTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             pack.inspect(files)
         for path, a, b in [
-            ("index.html", b'./app.js?v=1.0.0-rc.4', b'https://example.invalid/app.js'),
-            ("index.html", b'./app.js?v=1.0.0-rc.4', b'./app.js?v=0.6.1'),
-            ("sw.js", b' "./app.js?v=1.0.0-rc.4",', b''),
+            ("index.html", b'./app.js?v=1.0.0', b'https://example.invalid/app.js'),
+            ("index.html", b'./app.js?v=1.0.0', b'./app.js?v=0.6.1'),
+            ("sw.js", b' "./app.js?v=1.0.0",', b''),
             ("sw.js", b'const reviewedBookAssetFiles=[];', b'const reviewedBookAssetFiles=["./draft.webp"];'),
             ("visual-kit.js", b'const reviewedBookAssets=[];', b'const reviewedBookAssets=[{}];'),
             ("manifest.webmanifest", b'"scope": "./"', b'"scope": "/"'),

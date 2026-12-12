@@ -1,0 +1,47 @@
+name: v1.0 final candidate gate (no deploy)
+on:
+  push:
+    branches:
+      - 'release/v1.0.0'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model-and-full-browser:
+    uses: ./.github/workflows/visual-qa.yml
+  three-engines:
+    uses: ./.github/workflows/rc-browser-matrix.yml
+  package:
+    uses: ./.github/workflows/rc-package.yml
+  final-candidate:
+    needs: [model-and-full-browser, three-engines, package]
+    if: github.ref == 'refs/heads/release/v1.0.0' && success()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Obtain the exact tested RC.4 runtime
+        uses: actions/checkout@v4
+        with:
+          ref: 47787a7eaf98420b36ca2f687b51f6767fedcaf3
+          path: .qa-rc4
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: denki-no-hoshi-1.0.0-web-candidate
+          path: final-candidate
+      - run: python3 tools/build-release-package.py verify --out final-candidate --extract .qa-final-site
+      - name: Verify frozen runtime and same-commit package evidence
+        run: python3 tools/check-final-candidate.py --root . --reference .qa-rc4 --extracted .qa-final-site --candidate final-candidate --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: denki-no-hoshi-1.0.0-reviewed-candidate
+          path: |
+            final-candidate/denki-no-hoshi-1.0.0-web.zip
+            final-candidate/release-manifest.json
+            final-candidate/package-browser-qa.json
+            final-candidate/final-gate.json
+          retention-days: 30
+          if-no-files-found: error
