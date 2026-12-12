@@ -209,6 +209,8 @@ async function main(){
    try{
     await p.setViewportSize({width:390,height:844});await home(p);
     await p.locator('.grade-entry[data-course="'+grade+'"]').click();
+    const gradeBaseline=await oldRaw(p);
+    assert.deepEqual(gradeBaseline,{...legacy,"denki-v1:learning-nav":JSON.stringify({schemaVersion:1,course:grade,last:null})});
     await click(p,"inquiry-list",grade);assert.equal(await p.locator(".iq-theme").count(),grade==="g5"?2:4);
     await click(p,"inquiry-open",id);assert.equal(await p.locator("#iq-results").count(),0);
     assert.equal(await p.locator(".iq-circuit svg").count(),2);
@@ -230,7 +232,7 @@ async function main(){
     await p.emulateMedia({media:"screen"});await click(p,"inquiry-return");
     assert.equal(await p.locator("#iq-reason").inputValue(),"QA "+id);
     await open(p,id);assert.equal(await p.locator("#iq-reason").inputValue(),"QA "+id);
-    assert.deepEqual(await oldRaw(p),legacy);
+    assert.deepEqual(await oldRaw(p),gradeBaseline);
    }finally{await c.close()}
   }
   console.log("OK: all six new inquiry topics, grade entry, both rounds, metric, print and unchanged legacy data");
