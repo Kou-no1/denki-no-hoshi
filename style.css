@@ -1405,3 +1405,13 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 .iv-map-out{font-size:12px;line-height:1.4}
 @media(max-width:375px){.iv-map-grid{grid-template-columns:minmax(0,1fr)}}
 @media print{.iv-condition-map{display:none!important}}
+
+/* Release support / separate local review. */
+.release-support-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.release-support-grid>button{min-height:60px;min-width:0}.release-support .iq-theme{padding:16px}.release-support .iq-panel>button{margin:12px 0}
+.release-share{min-height:48px;padding:9px 14px;border:1px solid #b2c7d1;background:#e5eef1;color:#24485c;border-radius:9px;margin:8px 0;white-space:normal}
+.release-share-status{font-size:14px;overflow-wrap:anywhere}
+#release-share-manual input{display:block;width:min(100%,440px);margin:6px 0;padding:9px;border:1px solid #7896a7;border-radius:8px;color:#203b4a;background:#fff}
+#release-share-manual[hidden]{display:none!important}.release-review .ea-draft-preview{margin:18px 0}
+@media(max-width:600px){.release-support-grid{grid-template-columns:1fr}.release-support-grid>button{width:100%}}
+@media print{.release-support,.release-review,.release-share,#release-share-manual,.release-share-status{display:none!important}}
