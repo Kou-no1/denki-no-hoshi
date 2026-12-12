@@ -1656,12 +1656,12 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert(IL.code("study-light",{...expectedDesigns["study-light"],join:"or"}).split(" || ").length===3);
  // Old five-task records remain byte-for-byte equivalent after normalization, new IDs are backup-compatible.
  const legacyIds=["streetlight","temperature","sound-indicator","button-signal","eco-light"];
- let legacy={schemaVersion:1,designs:{}};
- for(const id of legacyIds)legacy=IL.saveRecord(legacy,id,expectedDesigns[id],"2026-12-11T00:00:00.000Z");
- assert.equal(JSON.stringify(IL.normalizeStore(legacy)),JSON.stringify(legacy));
- const extended=IL.saveRecord(legacy,"study-light",expectedDesigns["study-light"],"2026-12-12T00:00:00.000Z");
+ let legacyInventionStore={schemaVersion:1,designs:{}};
+ for(const id of legacyIds)legacyInventionStore=IL.saveRecord(legacyInventionStore,id,expectedDesigns[id],"2026-12-11T00:00:00.000Z");
+ assert.equal(JSON.stringify(IL.normalizeStore(legacyInventionStore)),JSON.stringify(legacyInventionStore));
+ const extended=IL.saveRecord(legacyInventionStore,"study-light",expectedDesigns["study-light"],"2026-12-12T00:00:00.000Z");
  assert.equal(Object.keys(extended.designs).length,6);
  const extraBackup={appId:"denki-no-hoshi",schemaVersion:1,createdAt:"2026-12-12",records:{inventions:extended}};
  assert.equal(BK.parse(JSON.stringify(extraBackup)).records.inventions.designs["study-light"].design.rules.sound.value,70);
- assert(IL.list(legacy).includes('data-iv-level="3"'));
- console.log("OK: five new inventions, complete discrete input domains, three-rule AND/OR, legacy records and backup");
+ assert(IL.list(legacyInventionStore).includes('data-iv-level="3"'));
+ console.log("OK: five new inventions, complete discrete input domains, three-rule AND/OR, legacyInventionStore records and backup");
