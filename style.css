@@ -1349,3 +1349,16 @@ ruby{ruby-align:center;ruby-position:over}rt{font-size:.56em;line-height:1.05;fo
 @media(max-width:800px){.iv-workbench{grid-template-columns:1fr}.iv-workbench>.iv-panel{margin-bottom:0}}
 @media(max-width:375px){.iv-workbench>.iv-panel{padding:8px}.iv-preview-inner{grid-template-columns:minmax(0,1fr)}.iv-pattern-choices button{font-size:11px}}
 @media print{.iv-workbench{display:block}.iv-trial-controls input{display:none!important}.iv-workbench>.iv-panel{break-inside:auto}.iv-pattern-grid i.lit{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* Three progressive invention levels; old cards keep their existing navigation. */
+.iv-level{margin:14px 0 20px;padding:12px;border:1px solid #bdcfd2;border-radius:12px;background:#f4f8f7}
+.iv-level-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:5px}
+.iv-level-head h2{margin:0;font-size:clamp(18px,3vw,24px)}
+.iv-level-head>span{font-size:12px;color:#365b68}
+.iv-level>p{margin:5px 0 9px;font-size:13px;color:#46616c}
+.iv-task-meta{font-size:12px;font-weight:700;color:#385c69}
+.iv-level .iv-task{gap:8px;min-width:0}
+.iv-level .iv-task>.dv-concept{min-height:98px}
+.iv-workbench .iv-join button{min-height:48px}
+@media(max-width:375px){.iv-level{padding:7px}.iv-level .iv-task-grid{grid-template-columns:minmax(0,1fr)}}
+@media print{.iv-level{display:none!important}}

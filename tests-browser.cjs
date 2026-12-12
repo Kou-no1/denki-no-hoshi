@@ -1061,6 +1061,18 @@ async function main(){
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);await noOverflow(page,"invention workbench "+width);
   }
   console.log("OK: invention direct choices, LED patterns, free trial, AND trace, test isolation and storage");
+  // New progressive invention challenges: OR truth table and three-input AND, no automatic record writes.
+  for(const width of [320,1280]){
+   await page.setViewportSize({width,height:900});await openHome();await click(page,"invent-list");
+   const list=page.locator(".iv-level");assert.equal(await list.count(),3);assert.equal(await list.nth(0).locator(".iv-task").count(),4);assert.equal(await list.nth(1).locator(".iv-task").count(),5);assert.equal(await list.nth(2).locator(".iv-task").count(),1);await noOverflow(page,"progressive inventions "+width);
+   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await click(page,"invent-open","manual-assist");await click(page,"invent-op","light:lte");await click(page,"invent-value","light:80");await click(page,"invent-value","button:1");await click(page,"invent-join","or");await click(page,"invent-pattern","lamp");await click(page,"invent-test");await waitVisible(page,"#iv-result.iv-pass");
+   await click(page,"invent-trial","free");await click(page,"invent-trial-value","light:81");await click(page,"invent-trial-value","button:1");assert.equal(await page.locator("#iv-preview .iv-trace").getAttribute("data-trace-on"),"true");await click(page,"invent-trial-value","light:80");assert.equal(await page.locator("#iv-preview .iv-trace").getAttribute("data-trace-on"),"true");
+   await click(page,"invent-list");await click(page,"invent-open","study-light");await click(page,"invent-op","light:lte");await click(page,"invent-value","light:80");await click(page,"invent-op","sound:lte");await click(page,"invent-value","sound:70");await click(page,"invent-value","button:1");await click(page,"invent-join","and");await click(page,"invent-pattern","lamp");await click(page,"invent-test");await waitVisible(page,"#iv-result.iv-pass");
+   await click(page,"invent-trial","free");await click(page,"invent-trial-value","light:80");await click(page,"invent-trial-value","sound:70");await click(page,"invent-trial-value","button:1");const trace=page.locator("#iv-preview .iv-trace");assert.equal(await trace.getAttribute("data-trace-on"),"true");assert.equal(await trace.locator('[data-rule-ok="true"]').count(),3);
+   await click(page,"invent-trial-value","sound:71");assert.equal(await trace.getAttribute("data-trace-on"),"false");assert.equal(await trace.locator('[data-rule-ok="true"]').count(),2);await noOverflow(page,"three-rule invention "+width);assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+  }
+  console.log("OK: progressive invention groups, inclusive OR, three-input AND, boundaries and storage");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){
@@ -1114,10 +1126,10 @@ async function main(){
    const comparisons=await page.locator(".cl-topics [data-target]").evaluateAll(nodes=>nodes.map(x=>x.dataset.target));assert.equal(comparisons.length,5);
    for(const id of comparisons){await click(page,"compare-open",id);await click(page,"compare-predict","skip");await click(page,"compare-measure");await waitVisible(page,"#compare-result");await noOverflow(page,"compare "+id+" "+width);if(width===1280)await capture("compare-"+id,".cl-pair");counts.comparisons++}
    await openHome();await click(page,"invent-list");await capture("inventions-"+width);
-   const inventions=await page.locator(".iv-task").evaluateAll(nodes=>nodes.map(x=>x.dataset.target));assert.equal(inventions.length,5);
+   const inventions=await page.locator(".iv-task").evaluateAll(nodes=>nodes.map(x=>x.dataset.target));assert.equal(inventions.length,10);
    for(const id of inventions){await click(page,"invent-open",id);await waitVisible(page,"#invent-workspace");await noOverflow(page,"invention "+id+" "+width);if(width===1280)await capture("invent-"+id,"#iv-preview");counts.inventions++;await click(page,"invent-list")}
   }
-  assert.equal(counts.courses,14);assert.equal(counts.missions,78);assert.equal(counts.topics,54);assert.equal(counts.comparisons,10);assert.equal(counts.inventions,10);
+  assert.equal(counts.courses,14);assert.equal(counts.missions,78);assert.equal(counts.topics,54);assert.equal(counts.comparisons,10);assert.equal(counts.inventions,20);
   fs.writeFileSync(path.join(out,"coverage.json"),JSON.stringify(counts,null,2));console.log("VISUAL COVERAGE "+JSON.stringify(counts));assert.deepEqual(errors,[],"browser JS errors after visual audit");assert.deepEqual(badLocal,[],"missing local assets after visual audit");
   await context.close();console.log("OK: browser 6 viewport widths, circuit, encyclopedia, comparison, invention, download/restore and offline");
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}

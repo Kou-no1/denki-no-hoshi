@@ -447,7 +447,7 @@ const DenkiVisual=(function visualFactory(){
  return bookCrops[id]?photo(bookCrops[id],item.name,"dv-book-art"):conceptArt(concept[id]||[item.name,"しくみ","実験","確かめる"],id);
 }
  function bookCaption(item){return bookCrops[item.id]?"器具の外観イメージ（生成イラスト・配線指示ではありません）":"働き・関係を表す学習図（実物の断面ではありません）"}
- const tasks={streetlight:["明るさ","暗いとき","ライト","点灯"],temperature:["温度","高いとき","注意","表示"],"sound-indicator":["音","大きいとき","合図","表示"],"button-signal":["ボタン","押したとき","合図","表示"],"eco-light":["暗さ ＋ 利用中","AND","ライト","点灯"]};
+ const tasks={streetlight:["明るさ","暗いとき","ライト","点灯"],temperature:["温度","高いとき","注意","表示"],"sound-indicator":["音","大きいとき","合図","表示"],"button-signal":["ボタン","押したとき","合図","表示"],"eco-light":["暗さ ＋ 利用中","AND","ライト","点灯"],"manual-assist":["暗さ ＋ ボタン","OR","ライト","点灯"],"dual-signal":["音 ＋ ボタン","OR","合図","表示"],"warm-use":["温度 ＋ 利用中","AND","注意","表示"],"quiet-reading":["暗さ ＋ 静か","AND","合図","表示"],"study-light":["暗さ・静か・利用中","3条件","ライト","点灯"]};
  function taskArt(id){return conceptArt(tasks[id]||tasks.streetlight,id)}
  const demos={
   g3:{title:"スイッチで電気の通り道を変える",choices:["切（開く）","入（閉じる）"],lesson:"3-3",note:"画面内の簡易回路。電球の明るさは電力を目安にしているよ。"},

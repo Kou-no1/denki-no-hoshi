@@ -232,14 +232,19 @@ assert(!shownText().includes("端末に記録を保存できませんでした")
 console.log("OK: encyclopedia key isolation, persistence and failed-storage feedback");
 
 const IL=ctx.data.InventionLab;
-assert.equal(IL.tasks.length,5);
-assert.equal(new Set(IL.tasks.map(t=>t.id)).size,5);
+assert.equal(IL.tasks.length,10);
+assert.equal(new Set(IL.tasks.map(t=>t.id)).size,10);
 const expectedDesigns={
  streetlight:{rules:{light:{op:"lte",value:80}},pattern:"lamp"},
  temperature:{rules:{temp:{op:"gte",value:30}},pattern:"alert"},
  "sound-indicator":{rules:{sound:{op:"gte",value:150}},pattern:"check"},
  "button-signal":{rules:{button:{op:"eq",value:1}},pattern:"check"},
- "eco-light":{rules:{light:{op:"lte",value:80},button:{op:"eq",value:1}},join:"and",pattern:"lamp"}
+ "eco-light":{rules:{light:{op:"lte",value:80},button:{op:"eq",value:1}},join:"and",pattern:"lamp"},
+ "manual-assist":{"rules":{"light":{"op":"lte","value":80},"button":{"op":"eq","value":1}},"join":"or","pattern":"lamp"},
+ "dual-signal":{"rules":{"sound":{"op":"gte","value":150},"button":{"op":"eq","value":1}},"join":"or","pattern":"check"},
+ "warm-use":{"rules":{"temp":{"op":"gte","value":30},"button":{"op":"eq","value":1}},"join":"and","pattern":"alert"},
+ "quiet-reading":{"rules":{"light":{"op":"lte","value":80},"sound":{"op":"lte","value":70}},"join":"and","pattern":"check"},
+ "study-light":{"rules":{"light":{"op":"lte","value":80},"sound":{"op":"lte","value":70},"button":{"op":"eq","value":1}},"join":"and","pattern":"lamp"}
 };
 for(const t of IL.tasks){
  assert(EB.get(t.book));assert(D.lessons.some(l=>l.id===t.lesson));
@@ -262,7 +267,7 @@ for(const t of IL.tasks){
   A.action("invent-value",id+":"+rule.value);
  }
  A.action("invent-pattern",design.pattern);
- if(t.sensorIds.length===2)A.action("invent-join","and");
+ if(t.sensorIds.length>=2)A.action("invent-join",design.join||"and");
  A.action("invent-test");
  assert.equal(A.getInvent().inventState.tested,true);
  assert(IL.report(t.id,A.getInvent().inventState.design).passed);
@@ -283,13 +288,13 @@ const beforeInventions=stored.get("denki-v1:inventions"),beforeBook=stored.get("
 A.inventOpen("streetlight");A.inventRange("light",75);assert.equal(A.getInvent().inventState.tested,false);
 rejectWrites=true;A.action("invent-save");assert(A.getInvent().inventState.dirty);assert.equal(stored.get("denki-v1:inventions"),beforeInventions);
 rejectWrites=false;A.inventRange("light",80);A.action("invent-save");assert(!A.getInvent().inventState.dirty);
-assert.equal(Object.keys(JSON.parse(stored.get("denki-v1:inventions")).designs).length,5);
+assert.equal(Object.keys(JSON.parse(stored.get("denki-v1:inventions")).designs).length,10);
 assert.equal(stored.get("denki-v1:encyclopedia"),beforeBook);
 assert.equal(stored.get("denki-v1:completed"),oldKeys[0]);assert.equal(stored.get("denki-v1:albums"),oldKeys[1]);
 A.inventList();assert(fake.innerHTML.includes('data-target="eco-light"'));
 A.home();assert(fake.innerHTML.includes('data-action="invent-list"'));
 A.coursePage("g6");assert(fake.innerHTML.includes('data-action="invent-list"'));
-console.log("OK: five invention challenges, boundary cases, AND/OR, MakeCode generation, storage isolation and failed-save recovery");
+console.log("OK: ten invention challenges, boundary cases, AND/OR, MakeCode generation, storage isolation and failed-save recovery");
 
 function simulateExport(id,design,values){
  let output=null,pause=null,cycles=0;
@@ -307,7 +312,7 @@ for(const t of IL.tasks){
  assert(IL.report(t.id,restored.design).passed,t.id+" restored design");
  assert(!restored.dirty);
  for(const s of t.tests)simulateExport(t.id,design,s.inputs);
- if(t.sensorIds.length===2)for(const s of t.tests)simulateExport(t.id,{...design,join:"or"},s.inputs);
+ if(t.sensorIds.length>=2)for(const s of t.tests)simulateExport(t.id,{...design,join:design.join==="or"?"and":"or"},s.inputs);
 }
 const printable=IL.render({...IL.start("streetlight"),design:IL.normalizeDesign("streetlight",{note:"<example>\nsecond line",prediction:"prediction"})});
 assert(printable.includes('id="iv-print-note"'));assert(printable.includes("&lt;example&gt;"));assert(printable.includes('id="iv-print-prediction"'));
@@ -402,7 +407,7 @@ for(const id of DV.courseIds){const def=DV.demos[id];assert(def.choices.length>=
 for(const item of EB.items){const a=DV.bookArt(item);assert(a.includes('data-visual-id'));assert(a.includes('data-visual-kind'))}
 for(const t of IL.tasks)assert(DV.taskArt(t.id).includes('data-visual-id="'+t.id+'"'));
 assert(sw.includes('"./assets/course-illustrations.png?v=0.7.0"'));
-console.log("OK: explicit image crops, all 8 interactive course demos, 27 topic visuals, five invention concepts");
+console.log("OK: explicit image crops, all 8 interactive course demos, 27 topic visuals, ten invention concepts");
 
 for(const l of D.lessons.filter(l=>l.kind==="lab")){const ex=E[l.experiment],s=Object.fromEntries(ex.controls.map(c=>[c.key,c.start]));const h=DV.labVisual(l.experiment,s,ex.calc(s),"");assert(h.includes("dv-lab-"),l.id+" lab visual");A.begin(l);const direct=["generator","solar","induction","charge","coil","coilCurrent","energy"].includes(l.experiment);assert.equal(fake.innerHTML.includes('id="lab-support"'),direct);assert.equal(fake.innerHTML.includes("dv-lab-"),!direct);assert(fake.innerHTML.includes('id="lab-result"'));if(direct)assert(fake.innerHTML.includes('id="lab-support-content"></div>'))}
 console.log("OK: all 17 lab visual panels");
@@ -1627,4 +1632,36 @@ console.log("OK: motor cutaway draft and reciprocal magnetic principles without 
  assert.equal(IL.conditionTrace("eco-light",{...expectedDesigns["eco-light"],join:"or"},{light:10,button:0}).on,true);
  assert.equal(IL.conditionTrace("eco-light",expectedDesigns["eco-light"],{light:10}).on,false);
  A.inventOpen("eco-light");const invBefore=stored.get("denki-v1:inventions");A.action("invent-trial","free");A.action("invent-trial-value","light:81");assert.equal(A.getInvent().inventState.trial.light,81);assert.equal(stored.get("denki-v1:inventions"),invBefore);A.action("invent-case","0");assert.equal(A.getInvent().inventState.trial,null);
- console.log("OK: five invention workbenches, condition trace, free inputs, fixed test isolation and storage safety");
+ console.log("OK: ten invention workbenches, condition trace, free inputs, fixed test isolation and storage safety");
+
+ // Exhaustive representable input domains for the five new designs, not only the fixed lesson cases.
+ const extraLogic={
+  "manual-assist":v=>v.light<=80||v.button===1,
+  "dual-signal":v=>v.sound>=150||v.button===1,
+  "warm-use":v=>v.temp>=30&&v.button===1,
+  "quiet-reading":v=>v.light<=80&&v.sound<=70,
+  "study-light":v=>v.light<=80&&v.sound<=70&&v.button===1
+ };
+ for(const [id,expected] of Object.entries(extraLogic)){
+  const task=IL.get(id),design=expectedDesigns[id],wrong={...design,join:design.join==="and"?"or":"and"};
+  assert(IL.report(id,design).passed);assert(!IL.report(id,wrong).passed);
+  assert(task.tests.every(s=>s.expected===expected(s.inputs)));
+  const visit=(i,values)=>{if(i===task.sensorIds.length){assert.equal(IL.evaluate(id,design,values),expected(values),id);return}const sid=task.sensorIds[i],s=IL.sensors[sid];for(let v=s.min;v<=s.max;v++)visit(i+1,{...values,[sid]:v})};
+  visit(0,{});
+ }
+ const three=IL.start("study-light");
+ assert.equal(IL.change(three,"join","or").design.join,"or");
+ assert.equal(IL.normalizeDesign("study-light",{...expectedDesigns["study-light"],join:"or"}).join,"or");
+ assert(IL.code("study-light",expectedDesigns["study-light"]).split(" && ").length===3);
+ assert(IL.code("study-light",{...expectedDesigns["study-light"],join:"or"}).split(" || ").length===3);
+ // Old five-task records remain byte-for-byte equivalent after normalization, new IDs are backup-compatible.
+ const legacyIds=["streetlight","temperature","sound-indicator","button-signal","eco-light"];
+ let legacy={schemaVersion:1,designs:{}};
+ for(const id of legacyIds)legacy=IL.saveRecord(legacy,id,expectedDesigns[id],"2026-12-11T00:00:00.000Z");
+ assert.equal(JSON.stringify(IL.normalizeStore(legacy)),JSON.stringify(legacy));
+ const extended=IL.saveRecord(legacy,"study-light",expectedDesigns["study-light"],"2026-12-12T00:00:00.000Z");
+ assert.equal(Object.keys(extended.designs).length,6);
+ const extraBackup={appId:"denki-no-hoshi",schemaVersion:1,createdAt:"2026-12-12",records:{inventions:extended}};
+ assert.equal(BK.parse(JSON.stringify(extraBackup)).records.inventions.designs["study-light"].design.rules.sound.value,70);
+ assert(IL.list(legacy).includes('data-iv-level="3"'));
+ console.log("OK: five new inventions, complete discrete input domains, three-rule AND/OR, legacy records and backup");
