@@ -562,7 +562,9 @@ function inventOpen(id){
 function inventUpdate(next,actionName,target){
  if(!next)return;inventState=next;inventSessions[next.id]=next;
  const node=$("#invent-workspace");if(!node)return;
+ const mapWasOpen=!!$("#iv-condition-map")?.open;
  node.innerHTML=annotate(InventionLab.render(next,!!inventStore.designs[next.id]));
+ const map=$("#iv-condition-map");if(map)map.open=mapWasOpen;
  if(actionName==="invent-test"){const result=$("#iv-result");if(result){result.focus({preventScroll:true});result.scrollIntoView({block:"nearest"});return}}
  if(actionName==="invent-save"){const status=$("#iv-save-state");if(status){status.setAttribute("tabindex","-1");status.focus({preventScroll:true});return}}
  const button=[...node.querySelectorAll("[data-action]")].find(el=>el.dataset.action===actionName&&(target===undefined||el.dataset.target===target));button?.focus({preventScroll:true});
@@ -581,6 +583,7 @@ function inventRange(sid,value){
  const out=$("#iv-value-"+sid),s=InventionLab.sensors[sid];if(out&&s)out.textContent=inventState.design.rules[sid].value+s.unit;
  app.querySelectorAll('[data-action="invent-value"]').forEach(el=>{const [id,v]=el.dataset.target.split(":");if(id===sid)el.setAttribute("aria-pressed",String(Number(v)===inventState.design.rules[sid].value))});
  const preview=$("#iv-preview");if(preview)preview.innerHTML=annotate(InventionLab.preview(inventState));
+ const conditionMap=$("#iv-condition-map-content");if(conditionMap)conditionMap.innerHTML=annotate(InventionLab.conditionMap(inventState));
  const report=$("#iv-report");if(report)report.innerHTML=annotate(InventionLab.renderReport(inventState));
  const status=$("#iv-save-state");if(status&&inventState.dirty)status.textContent="編集途中・未保存";
  const code=$("#invent-workspace pre");if(code)code.textContent=InventionLab.code(inventState.id,inventState.design);
@@ -593,6 +596,7 @@ function inventTrialRange(sid,value){
  const slider=$("#iv-trial-"+sid);if(slider)slider.value=String(next.trial[sid]);
  app.querySelectorAll('[data-action="invent-trial-value"]').forEach(el=>{const [id,v]=el.dataset.target.split(":");if(id===sid)el.setAttribute("aria-pressed",String(Number(v)===next.trial[sid]))});
  const preview=$("#iv-preview");if(preview)preview.innerHTML=annotate(InventionLab.preview(next));
+ const conditionMap=$("#iv-condition-map-content");if(conditionMap)conditionMap.innerHTML=annotate(InventionLab.conditionMap(next));
 }
 function inventSave(){
  if(!inventState)return;
@@ -1741,6 +1745,7 @@ function backupCancel(){
     case "invent-join":inventChange("join",target,name,target);break;
     case "invent-case":if(inventState)inventUpdate(InventionLab.selectCase(inventState,Number(target)),name,target);break;
     case "invent-trial":if(inventState)inventUpdate(InventionLab.selectTrial(inventState),name,target);break;
+    case "invent-condition-scene":if(inventState)inventUpdate(InventionLab.selectConditionScene(inventState,target),name,target);break;
     case "invent-trial-value":if(inventState){const [sid,v,...rest]=String(target).split(":");if(!rest.length&&v!==undefined&&v.trim()!=="")inventUpdate(InventionLab.changeTrial(inventState,sid,Number(v)),name,target)}break;
     case "invent-test":if(inventState&&inventState.id!==InventionLab.freeId)inventUpdate({...inventState,tested:true},name);break;
     case "invent-save":inventSave();break;
