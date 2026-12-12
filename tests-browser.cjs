@@ -1088,8 +1088,22 @@ async function main(){
   console.log("OK: free creation, custom LED editing, live output, no implicit save and session retention");
 
   // Combination cards stay optional; selection changes trial input, never the saved design.
+  async function checkMapFocus(target,label){
+   const card=page.locator('[data-action="invent-condition-scene"][data-target="'+target+'"]');
+   const bounds=await card.evaluate(el=>{const r=el.getBoundingClientRect();return {focused:document.activeElement===el,top:r.top,bottom:r.bottom,height:innerHeight}});
+   assert(bounds.focused&&bounds.top>=0&&bounds.bottom<=bounds.height,label+" focused card outside viewport: "+JSON.stringify(bounds));
+  }
   for(const width of [320,1280]){
-   await page.setViewportSize({width,height:900});await openHome();await click(page,"invent-list");await click(page,"invent-open","free-invention");await waitVisible(page,".iv-free-sensors");
+   await page.setViewportSize({width,height:width===320?700:900});await openHome();await click(page,"invent-list");await click(page,"invent-open","eco-light");
+   const storedBefore=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await page.locator("#iv-condition-map summary").click();
+   await action(page,"invent-condition-scene","11").scrollIntoViewIfNeeded();await click(page,"invent-condition-scene","11");
+   await checkMapFocus("11","first fixed-task selection "+width);
+   await page.keyboard.press("Shift+Tab");await page.keyboard.press("Enter");await checkMapFocus("10","keyboard selection "+width);
+   assert.equal(await action(page,"invent-condition-scene","10").getAttribute("aria-pressed"),"true");
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),storedBefore);
+   await page.screenshot({path:path.join(ROOT,"visual-qa","invention-condition-map-focus-"+width+".png")});
+   await openHome();await click(page,"invent-list");await click(page,"invent-open","free-invention");await waitVisible(page,".iv-free-sensors");
    const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
    for(const sid of ["temp","sound","button"])await click(page,"invent-free-sensor",sid);
    await click(page,"invent-op","light:lte");await click(page,"invent-value","light:80");
@@ -1103,6 +1117,8 @@ async function main(){
    assert.equal(await map.locator('[data-target="1111"]').getAttribute("aria-pressed"),"true");
    assert.equal(await page.locator("#iv-trial-light").inputValue(),"80");assert.equal(await page.locator("#iv-trial-sound").inputValue(),"69");
    assert.equal(await page.locator("#iv-preview .iv-led.lit").count(),1);
+   await checkMapFocus("1111","four-input selection "+width);
+   await page.screenshot({path:path.join(ROOT,"visual-qa","invention-condition-map-four-inputs-"+width+".png")});
    await click(page,"invent-condition-scene","0000");assert.equal(await page.locator("#iv-preview .iv-led.lit").count(),0);
    await click(page,"invent-join","or");assert.equal(await map.locator('[data-iv-condition-output="true"]').count(),15);
    await click(page,"invent-condition-scene","1000");assert.equal(await page.locator("#iv-preview .iv-led.lit").count(),1);
@@ -1117,7 +1133,7 @@ async function main(){
    assert(await page.locator("#iv-result.iv-pass").isVisible());assert.equal(await page.locator("#iv-preview .iv-led.lit").count(),0);
    assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
   }
-  console.log("OK: combination explorer on 320/1280px, boundary reachability, live trial and grading retention");
+  console.log("OK: combination explorer on 320/1280px, visible click/keyboard focus, boundary reachability, live trial and grading retention");
   // Audit actual decoded and painted images, not merely the presence of CSS classes.
   const out=path.join(ROOT,"visual-qa");fs.mkdirSync(out,{recursive:true});
   async function checkArt(label){

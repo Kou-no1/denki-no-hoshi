@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/visual-quality-v0.7
+      - feature/invention-condition-map
   workflow_dispatch:
 permissions:
   contents: read
