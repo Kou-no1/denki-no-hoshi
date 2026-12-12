@@ -391,6 +391,7 @@ function diagnosisHTML(result){
   if(!inquirySessions[id]&&!inquiryStore.entries[id])inquiryDirty.add(id);
   inquirySessions[id]=inquiryState;inquiryHintOpen=false;inquiryMessage="";inquiryConfirm=null;
   setPage(homeLink()+'<div id="inquiry-workspace">'+inquiryContent()+'</div>');
+  InquiryUI.hydrate($("#inquiry-workspace"),inquiryState);
  }
  function inquiryFocus(selector){
   const el=$(selector);if(!el)return;el.focus({preventScroll:true});el.scrollIntoView({block:"start"});
@@ -401,6 +402,7 @@ function diagnosisHTML(result){
   inquiryState=next;inquirySessions[next.id]=next;
   const node=$("#inquiry-workspace");if(!node)return;
   node.innerHTML=annotate(inquiryContent());
+  InquiryUI.hydrate(node,inquiryState);
   if(focusSelector){inquiryFocus(focusSelector);return}
   const button=[...node.querySelectorAll("[data-action]")].find(el=>el.dataset.action===focusAction&&(focusTarget===undefined||el.dataset.target===focusTarget));
   if(button){button.focus({preventScroll:true});button.scrollIntoView({block:"nearest"})}
@@ -439,6 +441,7 @@ function diagnosisHTML(result){
  function inquiryReturn(){
   if(!inquiryState)return;course=InquiryLab.scene(inquiryState.id).course;
   setPage(homeLink()+'<div id="inquiry-workspace">'+inquiryContent()+'</div>');
+  InquiryUI.hydrate($("#inquiry-workspace"),inquiryState);
  }
  function inquiryDelete(){
   if(!inquiryState||inquiryConfirm!=="delete")return;
@@ -1861,6 +1864,7 @@ function backupCancel(){
     case "kettle-water":case "kettle-power":case "lamp-hours":case "lamp-count":case "lamp-rate":householdEnergyAction(name,target);break;
     case "inquiry-list":inquiryList(target);break;
     case "inquiry-open":inquiryOpen(target);break;
+    case "inquiry-toggle":if(inquiryState&&["a","b"].includes(target)){const side=target;inquiryUpdate(InquiryLab.choose(inquiryState,side,1-inquiryState.rounds[inquiryState.round][side]),name,target)}break;
     case "inquiry-choice":if(inquiryState){const [side,value]=String(target).split(":");inquiryUpdate(InquiryLab.choose(inquiryState,side,+value),name,target)}break;
     case "inquiry-predict":if(inquiryState)inquiryUpdate(InquiryLab.predict(inquiryState,target),name,target);break;
     case "inquiry-measure":if(inquiryState)inquiryUpdate(InquiryLab.measure(inquiryState),name,target,"#iq-results");break;

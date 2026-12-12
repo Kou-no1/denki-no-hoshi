@@ -914,15 +914,32 @@ const InquiryLab=(function inquiryFactory(){
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
  function diagram(s,choice,measured=false,result=null,settings={}){
   if(s.circuit)return comparison.diagram(s.id,choice,measured,result,settings);
-  const label=s.options[choice],art=s.art;
+  const label=s.options[choice],art=s.art,input=s.inputs[choice];
   let shape="";
-  if(art==="coil")shape='<path d="M45 79H275" stroke="#8c9da3" stroke-width="18" stroke-linecap="round"/><path d="M35 110V80H60'+Array.from({length:7},()=> 'c-9 -34 35 -34 26 0').join("")+'H285V110" stroke="#a2662d" stroke-width="5" fill="none"/>';
-  if(art==="generator")shape='<rect x="88" y="38" width="144" height="78" rx="12" fill="#e0e9ed" stroke="#36576c" stroke-width="3"/><circle cx="160" cy="77" r="24" fill="#fff" stroke="#36576c" stroke-width="3"/><path d="M160 77L182 59H207V44" stroke="#36576c" fill="none" stroke-width="6" stroke-linecap="round"/><circle cx="207" cy="44" r="6" fill="#a2662d"/>';
-  if(art==="solar")shape='<g fill="none" stroke="#a2662d" stroke-width="3"><circle cx="71" cy="42" r="17"/><path d="M71 14V5M43 42H34M99 42H108M51 22L43 14M91 22L99 14M71 70V79M88 61L110 85"/></g><rect x="125" y="39" width="125" height="81" rx="4" fill="#36576c" stroke="#203d4d" stroke-width="3"/><path d="M125 66H250M125 93H250M156 39V120M187 39V120M218 39V120" stroke="#d6e6ed" fill="none" stroke-width="2"/>';
-  if(art==="capacitor")shape='<path d="M47 80H85M85 45V115M99 45V115M99 80H137" stroke="#36576c" fill="none" stroke-width="5"/><circle cx="211" cy="80" r="39" fill="#fff" stroke="#36576c" stroke-width="3"/><path d="M211 54V80L229 92" stroke="#a2662d" stroke-width="4" fill="none" stroke-linecap="round"/>';
+
+  // Input diagrams depict settings, not the unrevealed measurement.
+  if(art==="coil"){
+   const turns=s.experiment==="coil"?input.n:100,loops=Math.round(turns/20),left=74,right=246;
+   shape='<path d="M42 77H278" stroke="#7d929d" stroke-width="21" stroke-linecap="round"/><g stroke="#a2662d" stroke-width="4" fill="none" data-iq-coil-turns="'+turns+'">'+Array.from({length:loops},(_,i)=>'<ellipse cx="'+(left+(right-left)*i/Math.max(1,loops-1))+'" cy="77" rx="10" ry="35"/>').join("")+'</g><path d="M74 111V128H43M246 111V128H277" stroke="#a2662d" stroke-width="4" fill="none"/><text x="160" y="27" text-anchor="middle" style="font-size:13px" fill="#36576c">'+(s.experiment==="coil"?"電流 0.5 A":"巻き数 100 回")+'</text>';
+   if(s.experiment==="coilCurrent"){
+    const w=190*input.i;
+    shape+='<rect x="65" y="130" width="190" height="7" rx="3" fill="#d8e3e8"/><rect x="65" y="130" width="'+w+'" height="7" rx="3" fill="#36576c" data-iq-current-setting="'+input.i+'"/>';
+   }
+  }
+  if(art==="generator"){
+   const ticks=Math.round(input.rpm/30);
+   shape='<rect x="83" y="36" width="154" height="82" rx="12" fill="#e0e9ed" stroke="#36576c" stroke-width="3"/><circle cx="160" cy="77" r="25" fill="#fff" stroke="#36576c" stroke-width="3"/><path d="M160 77L182 59H207V44" stroke="#36576c" fill="none" stroke-width="6" stroke-linecap="round"/><circle cx="207" cy="44" r="6" fill="#a2662d"/><g stroke="#a2662d" stroke-width="3" fill="none" data-iq-crank-setting="'+input.rpm+'">'+Array.from({length:ticks},(_,i)=>'<path d="M'+(36+i*8)+' 52v45" stroke-dasharray="8 6"/>').join("")+'</g><text x="160" y="132" text-anchor="middle" style="font-size:12px" fill="#435a68">回す速さの目安</text>';
+  }
+  if(art==="solar"){
+   const rays=Math.round(input.sun/10);
+   shape='<g fill="none" stroke="#a2662d" stroke-width="3"><circle cx="51" cy="43" r="17"/><path d="M51 15V6M23 43H14M79 43H88M31 23L23 15M71 23L79 15M51 71V80"/></g><g data-iq-light-setting="'+input.sun+'" stroke="#b47b26" stroke-width="3" fill="none">'+Array.from({length:rays},(_,i)=>{const y=35+90*i/Math.max(1,rays-1);return '<path d="M88 '+y+'H137m0 0-7-4m7 4-7 4"/>'}).join("")+'</g><rect x="148" y="35" width="115" height="90" rx="4" fill="#36576c" stroke="#203d4d" stroke-width="3"/><path d="M148 65H263M148 95H263M177 35V125M206 35V125M235 35V125" stroke="#d6e6ed" fill="none" stroke-width="2"/>';
+  }
+  if(art==="capacitor"){
+   const angle=input.t/10*2*Math.PI,x=211+28*Math.sin(angle),y=77-28*Math.cos(angle);
+   shape='<path d="M40 77H79M79 42V112M94 42V112M94 77H133" stroke="#36576c" fill="none" stroke-width="5"/><circle cx="211" cy="77" r="39" fill="#fff" stroke="#36576c" stroke-width="3"/><g stroke="#627c88" stroke-width="2">'+Array.from({length:10},(_,i)=>{const a=i*Math.PI/5;return '<path d="M'+(211+32*Math.sin(a))+' '+(77-32*Math.cos(a))+'L'+(211+37*Math.sin(a))+' '+(77-37*Math.cos(a))+'"/>'}).join("")+'</g><path d="M211 77L'+x+' '+y+'" stroke="#a2662d" stroke-width="4" stroke-linecap="round" data-iq-charge-setting="'+input.t+'"/><circle cx="211" cy="77" r="4" fill="#36576c"/><text x="211" y="128" text-anchor="middle" style="font-size:12px" fill="#435a68">一周10秒</text>';
+  }
   if(art==="energy")shape=label==="LED"?'<path d="M65 80H127M127 52V108L182 80ZM182 52V108M182 80H250M192 46L213 25M213 25L202 27M213 25L211 36M216 55L237 34M237 34L226 36M237 34L235 45" stroke="#36576c" stroke-width="4" fill="none"/>':'<path d="M65 80H119M201 80H255" stroke="#36576c" stroke-width="4"/><circle cx="160" cy="80" r="41" fill="#fff" stroke="#36576c" stroke-width="3"/><path d="M136 56L184 104M184 56L136 104" stroke="#36576c" stroke-width="4"/>';
 
-  const input=s.inputs[choice];
   if(art==="power")shape='<rect x="28" y="47" width="95" height="64" rx="9" fill="#e7eef2" stroke="#36576c" stroke-width="3"/><text x="75" y="75" text-anchor="middle" style="font-size:14px" fill="#36576c">電圧</text><text x="75" y="96" text-anchor="middle" style="font-size:20px;font-weight:bold" fill="#36576c">'+input.v+' V</text><path d="M124 79H194" stroke="#36576c" stroke-width="3"/><rect x="195" y="62" width="94" height="34" rx="5" fill="#fff" stroke="#36576c" stroke-width="3"/><text x="242" y="84" text-anchor="middle" style="font-size:16px" fill="#36576c">0.5 A</text>';
   if(art==="distance"||art==="charges"){
    const x=63+input.d*(art==="charges"?6.2:31);
@@ -950,7 +967,7 @@ const InquiryLab=(function inquiryFactory(){
    const a=input.angle*Math.PI/180,x=78+93*Math.cos(a),y=114-93*Math.sin(a);
    shape='<path d="M78 114H250m0 0-10-6m10 6-10 6" stroke="#36576c" stroke-width="3" fill="none"/><path d="M78 114L'+x+' '+y+'" stroke="#a2662d" stroke-width="4"/><circle cx="'+x+'" cy="'+y+'" r="4" fill="#a2662d"/><text x="255" y="108" style="font-size:16px" fill="#36576c">B</text><text x="'+(x+5)+'" y="'+(y-8)+'" style="font-size:16px" fill="#a2662d">v</text>';
   }
-  return '<svg class="cl-diagram" viewBox="0 0 320 204" role="img" aria-label="'+esc(s.title+" "+label+"・条件の模式図")+'"><rect x="8" y="8" width="304" height="188" rx="12" fill="#fffdf8" stroke="#a5bac4"/>'+shape+'<text x="160" y="151" text-anchor="middle" style="font-size:19px;font-weight:bold" fill="#254c5c">'+esc(label)+'</text><text x="160" y="178" text-anchor="middle" style="font-size:13px" fill="#435a68">条件の模式図（数・速さは表示値）</text></svg>';
+  return '<svg class="cl-diagram" viewBox="0 0 320 204" role="img" aria-label="'+esc(s.title+" "+label+"・条件の模式図")+'"><rect x="8" y="8" width="304" height="188" rx="12" fill="#fffdf8" stroke="#a5bac4"/>'+shape+'<text x="160" y="151" text-anchor="middle" style="font-size:19px;font-weight:bold" fill="#254c5c">'+esc(label)+'</text><text x="160" y="178" text-anchor="middle" style="font-size:13px" fill="#435a68">条件の模式図（実物・実測ではない）</text></svg>';
  }
  const ids=scenes.map(s=>s.id),choices=["a","b","same"],predictions=[...choices,"unsure"];
  const maxAttempts=12,maxNoteChars=1000;
@@ -1047,6 +1064,32 @@ const InquiryLab=(function inquiryFactory(){
    independentEvidence:!!first&&first.answer===winner&&current.attempts.length===1&&!current.hintUsed,
    ...progress(state),round:roundIndex,stage:current.attempts.length?"complete":current.measured?"explain":current.prediction!==null?"observe":"predict"};
  }
+
+ // Observation playback is derived from a measured round only. It has no storage or grading.
+ function observationConfig(d){
+  if(!d?.current?.measured||!["charge-time","lamp-duration"].includes(d.scene?.id))return null;
+  const kind=d.scene.id==="charge-time"?"charge":"lamp";
+  const tracks=["a","b"].map(side=>{
+   const choice=d.current[side],input=d.scene.inputs[choice],end=kind==="charge"?input.t:d.measurements[side].value;
+   return {side,label:d.scene.options[choice],end,energy:kind==="lamp"?input.energy:null,final:d.measurements[side].value};
+  });
+  return {kind,tracks,maxTime:Math.max(...tracks.map(t=>t.end))};
+ }
+ function observationFrame(config,time){
+  if(!config||!["charge","lamp"].includes(config.kind)||!Number.isFinite(time)||!Number.isFinite(config.maxTime)||config.maxTime<=0)return null;
+  const elapsed=Math.max(0,Math.min(config.maxTime,time));
+  const tracks=config.tracks.map(track=>{
+   const t=Math.min(track.end,elapsed),ended=elapsed>=track.end;
+   if(config.kind==="charge"){
+    const value=ended?track.final:experiments.charge.calc({t,mode:0}).value;
+    return {...track,time:t,ended,value,fraction:value/3,unit:"V"};
+   }
+   const value=ended?0:Math.max(0,track.energy*(1-t/track.end));
+   return {...track,time:t,ended,value,fraction:value/track.energy,unit:"J"};
+  });
+  return {kind:config.kind,elapsed,maxTime:config.maxTime,tracks};
+ }
+
  const emptyStore=()=>({schemaVersion:1,entries:{}});
  function validDate(value){
   return typeof value==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
@@ -1066,6 +1109,6 @@ const InquiryLab=(function inquiryFactory(){
  }
  function resume(store,id){validateStore(store);return own(store.entries,id)?clone(store.entries[id].state):null}
  function remove(store,id){validateStore(store);const result=clone(store);if(ids.includes(id))delete result.entries[id];return result}
- return {ids,scenes,scene,diagram,maxAttempts,maxNoteChars,start,choose,predict,measure,answer,hint,note,next,restart,derive,progress,validateState,emptyStore,validateStore,save,resume,remove};
+ return {ids,scenes,scene,diagram,observationConfig,observationFrame,maxAttempts,maxNoteChars,start,choose,predict,measure,answer,hint,note,next,restart,derive,progress,validateState,emptyStore,validateStore,save,resume,remove};
 })();
 if(typeof module!=="undefined")module.exports=InquiryLab;
