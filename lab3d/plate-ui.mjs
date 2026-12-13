@@ -1,0 +1,35 @@
+import {plateModel} from "./plate-model.mjs";
+const M=plateModel(Experiments),$=id=>document.getElementById(id);
+let s=M.initial(),view=null,token=0,loading=false;
+const predictions=[["A","Aが大きい"],["B","Bが大きい"],["same","同じ"],["unknown","まだ分からない"]];
+function button(parent,id,label,fn){const b=document.createElement("button");b.dataset.value=String(id);b.textContent=label;b.setAttribute("aria-pressed","false");b.onclick=fn;parent.append(b)}
+for(const [id,t] of Object.entries(M.tasks))button($("topics"),id,t.title,()=>change("task",id));
+for(const [id,l] of predictions)button($("predictions"),id,l,()=>change("predict",id));
+for(const p of M.parts)button($("parts"),p.id,p.name,()=>change("part",p.id));
+function change(action,value){const before=s;s=M.change(s,action,value);if(action==="task"||action==="reset"||(action==="condition"&&s!==before))$("reason").value="";render()}
+function fmt(v){return Number(v.toPrecision(5)).toLocaleString("ja-JP",{maximumFractionDigits:5})}
+function diagram(g){const gap=g.spacing*51, left=90-gap/2,right=90+gap/2,h=g.sideLength*55,y=85-h/2,face=g.sideLength*50;const color=id=>s.selected===id?"#9b5309":"#466473";
+ const arrows=g.arrows?[-.3,0,.3].map(f=>{const yy=85+h*f;return '<path d="M'+(left+6)+' '+yy+'H'+(right-6)+'" stroke="#326e80" stroke-width="1.8" marker-end="url(#arr)"/>'}).join(""):"";
+ $("diagram").innerHTML='<svg viewBox="0 0 360 205" role="img" aria-label="平行板の横から見た図と正面図。極板間隔 '+g.gapDisplay+' '+g.gapUnit+'。面積 '+g.area+' 平方センチメートル。電場はプラスからマイナスへ。"><defs><marker id="arr" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#326e80"/></marker></defs><g font-size="12" fill="#18323e" text-anchor="middle"><text x="90" y="18">横から見る</text><text x="270" y="18">板の正面を見る</text></g><rect x="'+(left-5)+'" y="'+y+'" width="5" height="'+h+'" fill="#bf5040" stroke="'+color("positive")+'"/><rect x="'+right+'" y="'+y+'" width="5" height="'+h+'" fill="#367d9d" stroke="'+color("negative")+'"/>'+arrows+'<g font-size="13" text-anchor="middle" font-weight="bold"><text x="'+(left-8)+'" y="'+(y-5)+'" fill="#973a29">＋</text><text x="'+(right+8)+'" y="'+(y-5)+'" fill="#266680">−</text></g><path d="M'+left+' '+(y+h+9)+'H'+right+'" stroke="'+color("gap")+'" stroke-width="2"/><rect x="'+(270-face/2)+'" y="'+(85-face/2)+'" width="'+face+'" height="'+face+'" fill="#bf5040" fill-opacity=".76" stroke="'+color("positive")+'" stroke-width="2"/><text x="270" y="91" font-size="18" text-anchor="middle" fill="white">＋</text><g font-size="12" fill="#18323e" text-anchor="middle"><text x="90" y="172">間隔 '+g.gapDisplay+' '+g.gapUnit+'</text><text x="270" y="172">面積 '+g.area+' cm²'+(g.cap?"":"（説明用）")+'</text><text x="180" y="194">'+(g.cap?"間隔を5倍に強調した模式図":"端効果を無視した模式図")+'</text></g></svg>';
+}
+function result(t){const el=$("result");el.replaceChildren();if(!s.measured)return;const p=M.pair(s.id,s.b);const headline=document.createElement("p");headline.className="plate-result";headline.textContent=p.A.label+"：A "+fmt(p.A.value)+" "+p.A.unit+" ／ B "+fmt(p.B.value)+" "+p.B.unit+"。"+(p.comparison==="same"?"同じ値。":p.comparison+"が大きい。");el.append(headline);
+ const table=document.createElement("table");table.className="plate-table";const rows=[["比較","条件A","条件B"],[p.A.label+"（"+p.A.unit+"）",fmt(p.A.value),fmt(p.B.value)]];if(p.A.charge!==null)rows.push(["電荷量（pC）",fmt(p.A.charge),fmt(p.B.charge)],["エネルギー（pJ）",fmt(p.A.energy),fmt(p.B.energy)]);
+ for(const [i,r] of rows.entries()){const tr=document.createElement("tr");for(const [j,v] of r.entries()){const cell=document.createElement(i===0||j===0?"th":"td");if(i===0)cell.scope="col";else if(j===0)cell.scope="row";cell.textContent=v;tr.append(cell)}table.append(tr)}el.append(table);
+ const note=document.createElement("p");note.className="measure-note";note.textContent=p.A.model+(p.A.charge!==null?" 電位差3 V一定のとき、Q=CV、U=CV²/2。pC・pJは1兆分の1の単位。":" Eは電場の強さ（V/m）。");el.append(note);
+}
+function render(){const t=M.task(s.id),g=M.scene(s),part=M.parts.find(p=>p.id===s.selected);
+ $("question").textContent=t.question;$("fixed").textContent="そろえる条件："+t.fixedText;
+ const key=$("conditions").dataset.task;if(key!==s.id){$("conditions").replaceChildren();for(const v of t.values)button($("conditions"),v,"B "+v+" "+t.unit,()=>change("condition",v));$("conditions").dataset.task=s.id}
+ for(const [id,val] of [["topics",s.id],["conditions",s.b],["predictions",s.prediction],["parts",s.selected]])for(const b of $(id).children)b.setAttribute("aria-pressed",String(b.dataset.value===String(val)));document.querySelectorAll("[data-side]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.side===s.side)));
+ $("condition").textContent="A "+t.a+" "+t.unit+" ／ B "+s.b+" "+t.unit;$("measure").disabled=s.prediction===null;
+ $("arrows").setAttribute("aria-pressed",String(g.arrows));$("arrows").textContent=g.arrows?"電場の矢印を隠す":"電場の矢印を表示";
+ $("scene-label").textContent="条件"+s.side+"：面積 "+g.area+" cm²"+(g.cap?"":"（説明用）")+"、間隔 "+g.gapDisplay+" "+g.gapUnit+"、電位差 "+g.voltage+" V";
+ $("scale-note").textContent=g.cap?"観察しやすいよう板の間隔だけ5倍に強調。面積と間隔の数値は元の条件です。":"板の面積100 cm²は表示用。電場は理想的な一様電場として計算し、端の影響は含めません。";
+ $("part-detail").replaceChildren();const name=document.createElement("strong");name.textContent=part.name;const p=document.createElement("p");p.textContent=part.description;$("part-detail").append(name,p);
+ diagram(g);view?.update(g);result(t);
+}
+function stop3d(msg="2D図解に戻りました。"){token++;loading=false;view?.dispose();view=null;$("viewport").hidden=true;$("diagram").hidden=false;$("camera").hidden=true;$("stop3d").hidden=true;$("start3d").disabled=false;$("view-status").textContent=msg}
+$("start3d").onclick=async()=>{if(loading||view)return;const g=++token;loading=true;$("start3d").disabled=true;$("stop3d").hidden=false;$("view-status").textContent="3Dを準備中…";try{const {createPlateView}=await import("./plate-view.mjs");if(g!==token)return;$("viewport").hidden=false;view=createPlateView($("viewport"),()=>stop3d("3D表示が停止したため、2Dで学習を続けます。"));view.update(M.scene(s));$("diagram").hidden=true;$("camera").hidden=false;$("view-status").textContent="3D表示中。視点ボタンや横ドラッグで観察。"}catch{if(g===token)stop3d("3Dを利用できません。2Dで同じ課題を学習できます。")}finally{if(g===token)loading=false}};
+$("stop3d").onclick=()=>stop3d();for(const b of document.querySelectorAll("[data-move]"))b.onclick=()=>view?.move(b.dataset.move);document.querySelectorAll("[data-side]").forEach(b=>b.onclick=()=>change("side",b.dataset.side));for(const action of ["measure","arrows","reset"])$(action).onclick=()=>change(action);window.addEventListener("pagehide",()=>stop3d());
+$("offline").onclick=async()=>{try{if(!("serviceWorker"in navigator))throw Error();const reg=await navigator.serviceWorker.register("./sw.js",{scope:"./"});const worker=reg.installing||reg.waiting||reg.active;if(!worker)throw Error();const report=()=>{$("offline-status").textContent=worker.state==="activated"?"オフライン用キャッシュを準備しました。":"準備状態："+worker.state};worker.addEventListener("statechange",report);report()}catch{$("offline-status").textContent="準備できませんでした。接続して学習してください。"}};
+render();

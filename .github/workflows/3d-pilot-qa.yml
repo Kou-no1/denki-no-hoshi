@@ -20,6 +20,7 @@ jobs:
       - run: node lab3d/motor-tests.mjs
       - run: node lab3d/generator-tests.mjs
       - run: node lab3d/induction-tests.mjs
+      - run: node lab3d/plate-tests.mjs
       - run: node tests.cjs
       - run: node tests-pwa.cjs
       - run: npm install --no-save --no-package-lock playwright@1.51.1
@@ -28,6 +29,7 @@ jobs:
       - run: node lab3d/motor-browser-test.mjs
       - run: node lab3d/generator-browser-test.mjs
       - run: node lab3d/induction-browser-test.mjs
+      - run: node lab3d/plate-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
