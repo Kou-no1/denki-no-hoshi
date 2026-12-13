@@ -34,5 +34,6 @@ export function inductionModel(experiments){
   }
  }
  function result(s){const {A,B}=s.observations;if(A===null||B===null)return null;return {A,B,sign:B===0?"zero":Math.sign(A)===Math.sign(B)?"same":"reverse",size:Math.abs(B)>Math.abs(A)?"larger":Math.abs(B)<Math.abs(A)?"smaller":"same"}}
- return {magnitudes,baseline,geometry,parts,signed,voltage,initial,speed,ready,position,change,result}
+ function changedConditions(s){const out=[];if(s.magnitude!==baseline)out.push("speed");if(s.magnitude!==0&&s.direction!==1)out.push("direction");return out}
+ return {magnitudes,baseline,geometry,parts,signed,voltage,initial,speed,ready,position,change,result,changedConditions}
 }
