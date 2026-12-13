@@ -1,6 +1,6 @@
 // Independent pilot scope; never deletes existing denki-shell caches.
 const scope=new URL("./",self.location.href);
-const prefix="denki-3d-pilot:"+scope.href+":", name=prefix+"r1-r180";
+const prefix="denki-3d-pilot:"+scope.href+":", name=prefix+"r2-r180";
 const files=["./","./index.html","./lab.css","./main.mjs","./model.mjs","./view.mjs","./vendor/three.module.min.js","./vendor/three.core.min.js","../experiments.js"].map(p=>new URL(p,scope).href);
 self.addEventListener("install",e=>e.waitUntil((async()=>{const c=await caches.open(name);await c.addAll(files.map(u=>new Request(u,{cache:"reload"})))} )()));
 self.addEventListener("activate",e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==name)await caches.delete(k);await self.clients.claim()})()));

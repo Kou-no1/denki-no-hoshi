@@ -1,5 +1,5 @@
 # でんきのほし｜v2.9 3D先行開発（2026-12-13）
-基点: be2251e053160a766c726a8f936f67aae392dd07（v1.0.0固定版）。main、配信設定、既存SW、学習履歴、教材販売資産に触れない。開発ブランチ専用 lab3d/。共通マスター v2.9（2026-12-13、4-2）、docs/master-v2.8.1-development.md、docs/research-studio-v0.12.md、docs/release-v1.0.0.md、learning-nav.js、lessons.js、experiments.js、app.js を照合。個別企画S04/R09等の最新版原文の完全照合は別途。
+基点: be2251e053160a766c726a8f936f67aae392dd07（v1.0.0固定版）。main、配信設定、既存SW、学習履歴、教材販売資産に触れない。開発ブランチ専用 lab3d/。共通マスター v2.9（2026-12-13、4-2）、docs/master-v2.8.1-development.md、docs/research-studio-v0.12.md、docs/release-v1.0.0.md、learning-nav.js、lessons.js、experiments.js、app.js を照合。同じGoogle Docsの個別タブ S04 v2.0 / R09 v1.0 / A25 v2.0 / S58 v1.0 / S69 v1.0 を確認（2026-12-13）。S04の条件制御と予想→表・グラフ・説明、R09の支援と能力診断の分離、S58の機構の正本、S69の描画とモデル分離、A25の需給モデルの境界を維持する。
 
 ## 採否と優先順位
 |優先|題材・既存ID|増える価値|実装順|
@@ -24,3 +24,6 @@ Three.js r180 (0.180.0) MIT、公式タグの固定ビルド2ファイルとLICE
 Phase1は全てコード生成。モーター/発電機の外部モデルは任意、GLBを買わずに仮幾何で先行。docs/3d-model-briefs.md 参照。
 ## 起動とQA
 リポジトリルートで python3 -m http.server 8765、/lab3d/ を開く。node lab3d/tests.mjs。ブラウザは playwright@1.51.1 をテスト環境に用意し node lab3d/browser-test.mjs。学習モデル・本番・実機・科学監修は区別して報告。低性能端末、WebKit/Firefox、読み上げ、context loss強制、保存済み本番オリジンからの更新、児童初見、物理実験は未確認。正式公開・販売・サービス契約は未承認。
+
+## Phase1 検証記録
+初回コミット 6998cb7f1299f3311858287596c59241b57dd207、Actions run 49085898049 は全工程成功（モデル、既存 tests.cjs / tests-pwa.cjs、Chromium 320px 2D/3D/視点/オフライン/保存なし）。追加修正では2Dの矢印、巻き数縮約表示、数値付き比較棒、フォーカス復帰、模擬コンテキスト消失、1280pxレイアウト、画面記録を追加。追加修正の合否は対応コミットのActionsで確認。実GPU・実Chromebook・タッチ・実際のGPU context loss・音声読み上げは別途。

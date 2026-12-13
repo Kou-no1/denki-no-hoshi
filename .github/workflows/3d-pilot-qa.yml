@@ -22,3 +22,9 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node lab3d/browser-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: denki-3d-pilot-qa
+          path: lab3d-qa/
+          if-no-files-found: ignore
