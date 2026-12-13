@@ -1,0 +1,23 @@
+{
+  "name": "three",
+  "version": "0.180.0",
+  "upstream": "https://github.com/mrdoob/three.js/tree/r180",
+  "license": "MIT",
+  "files": [
+    {
+      "name": "LICENSE",
+      "gitBlobSha": "cf781430404b0ae0ba7d8dea3457a3515dd7c9b9",
+      "source": "https://github.com/mrdoob/three.js/blob/r180/LICENSE"
+    },
+    {
+      "name": "three.module.min.js",
+      "gitBlobSha": "20d3c112761a519c7780a5ccc9f72a40937fa83b",
+      "source": "https://github.com/mrdoob/three.js/blob/r180/build/three.module.min.js"
+    },
+    {
+      "name": "three.core.min.js",
+      "gitBlobSha": "70c40977daa0f6e1e312c6b58e9bfe49cb5a87a4",
+      "source": "https://github.com/mrdoob/three.js/blob/r180/build/three.core.min.js"
+    }
+  ]
+}
