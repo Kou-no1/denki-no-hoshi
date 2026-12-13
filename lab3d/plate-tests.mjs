@@ -16,4 +16,5 @@ for(const [id,t] of Object.entries(M.tasks)){
  }
 }
 let s=M.initial();for(const p of M.parts)check(M.change(s,"part",p.id).selected===p.id,"select part");check(!M.change(s,"arrows").arrows,"toggle");for(const f of [()=>M.task("missing"),()=>M.condition("area",55),()=>M.change(s,"side","X"),()=>M.change(s,"predict","X"),()=>M.change(s,"part","X")]){let ok=false;try{f()}catch{ok=true}check(ok,"reject")}
+for(const [id,t] of Object.entries(M.tasks))for(const v of t.values){const g=M.scene(M.change(M.initial(id),"condition",v));const a=90-g.spacing*24,b=90+g.spacing*24,z=M.arrowSegment(a,b);check(a<z.start&&z.start<z.end&&z.end<b,"arrow stays in gap, points positive to negative");check(z.end-z.head>=z.start&&z.stroke>0,"arrow head and stroke fit")}
 console.log(n+" plate model checks passed");

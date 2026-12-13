@@ -29,5 +29,7 @@ export function plateModel(Experiments){
  // one geometry unit per 5 cm (field); capacitor gap is exaggerated 5x for visibility.
  return {area,gap:cap?gapCm: c.d, gapUnit:cap?"mm":"cm",gapDisplay:c.d,gapCm,sideLength:Math.sqrt(area)/5,spacing:gapCm/5*(cap?5:1),voltage:cap?3:c.v,exaggeration:cap?5:1,arrows:s.arrows,selected:s.selected,cap};
  }
- return {tasks,parts,task,condition,measure,pair,initial,change,scene}
+ // Coordinates for the 2D arrows: endpoints must remain within the gap at every permitted setting.
+ function arrowSegment(left,right){if(!Number.isFinite(left)||!Number.isFinite(right)||right<=left)throw RangeError("gap");const gap=right-left,start=left+gap*.12,end=right-gap*.12;return {start,end,head:Math.min(4,gap*.26),stroke:Math.min(1.6,gap*.12)}}
+ return {tasks,parts,task,condition,measure,pair,initial,change,scene,arrowSegment}
 }
